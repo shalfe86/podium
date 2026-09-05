@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import Link from 'next/link';
 import {
   Activity,
   ArrowRight,
@@ -207,7 +206,7 @@ export function Podium({ view }: { view: View }) {
   return (
     <div className="shell">
       <aside className="rail">
-        <Link href="/" className="brand" aria-label="Podium home">
+        <a href="/" className="brand" aria-label="Podium home">
           <span className="brand-mark">
             <i />
             <i />
@@ -216,7 +215,7 @@ export function Podium({ view }: { view: View }) {
           <span className="brand-text">
             podium<span className="gold">.</span>
           </span>
-        </Link>
+        </a>
         <button className="league-switch" onClick={() => setInvite(true)}>
           <span className="league-icon">
             <Shield size={19} />
@@ -232,7 +231,7 @@ export function Podium({ view }: { view: View }) {
         <span className="eyebrow">Your league</span>
         <nav className="nav" aria-label="Main navigation">
           {nav.map((n) => (
-            <Link
+            <a
               key={n.view}
               href={n.href}
               className={view === n.view ? 'active' : ''}
@@ -241,7 +240,7 @@ export function Podium({ view }: { view: View }) {
               <n.icon size={19} />
               <span className="nav-label">{n.label}</span>
               {n.view === 'live' && isLive && <span className="live-dot" />}
-            </Link>
+            </a>
           ))}
         </nav>
         <div className="rail-bottom">
@@ -256,7 +255,7 @@ export function Podium({ view }: { view: View }) {
               Season-long bragging rights.
             </p>
           </div>
-          <Link href="/auth" className="profile">
+          <a href="/auth" className="profile">
             <span className="avatar">SH</span>
             <span style={{ flex: 1 }}>
               <strong style={{ fontSize: 13 }}>Steve Halfen</strong>
@@ -265,7 +264,7 @@ export function Podium({ view }: { view: View }) {
               </span>
             </span>
             <LogIn size={16} className="muted" />
-          </Link>
+          </a>
         </div>
       </aside>
       <div className="content">
@@ -275,20 +274,20 @@ export function Podium({ view }: { view: View }) {
             <span style={{ margin: '0 13px', color: '#4b596d' }}>/</span>{' '}
             <strong>{state.leagueName}</strong>
           </div>
-          <Link className="brand mobile-brand" href="/">
+          <a className="brand mobile-brand" href="/">
             <span className="brand-mark">
               <i />
               <i />
               <i />
             </span>
             podium<span className="gold">.</span>
-          </Link>
+          </a>
           <div className="top-actions">
             <span className="muted">2025 demo season</span>
             <span className="pill">DEMO MODE</span>
-            <Link href="/auth" className="avatar" aria-label="Sign in">
+            <a href="/auth" className="avatar" aria-label="Sign in">
               SH
-            </Link>
+            </a>
           </div>
         </header>
         <main className="page">
@@ -330,11 +329,11 @@ export function Podium({ view }: { view: View }) {
             </div>
             <div className="button-group">
               {view === 'live' ? (
-                <Link href="/lineup" className="btn">
+                <a href="/lineup" className="btn">
                   <LayoutDashboard size={14} />
                   My lineup
                   <ArrowUpRight size={14} />
-                </Link>
+                </a>
               ) : view === 'settings' ? (
                 <button className="btn" onClick={() => setInvite(true)}>
                   <Users size={15} />
@@ -466,9 +465,9 @@ export function Podium({ view }: { view: View }) {
                   {state.saved
                     ? 'You can edit until the slate locks.'
                     : 'Build all nine positions to join this week’s competition.'}{' '}
-                  <Link href="/lineup" className="gold">
+                  <a href="/lineup" className="gold">
                     Open lineup →
-                  </Link>
+                  </a>
                 </div>
               )}
               <div className="main-grid">
@@ -516,13 +515,13 @@ export function Podium({ view }: { view: View }) {
                     {state.entries[0] && (
                       <Roster entry={state.entries[0]} data={data} />
                     )}
-                    <Link
+                    <a
                       className="panel-footer"
                       style={{ justifyContent: 'center' }}
                       href="/lineup"
                     >
                       View full lineup <ArrowRight size={13} />
-                    </Link>
+                    </a>
                   </section>
                   <section className="panel">
                     <div className="panel-heading">
@@ -669,9 +668,9 @@ export function Podium({ view }: { view: View }) {
             Demo league invitations do not create real memberships. Sign in to
             create or join a connected league.
           </DialogDescription>
-          <Link href="/auth" className="btn primary">
+          <a href="/auth" className="btn primary">
             Create or join a league <ArrowRight size={15} />
-          </Link>
+          </a>
         </DialogContent>
       </Dialog>
       {toast && <output className="toast-status">{toast}</output>}
@@ -934,7 +933,7 @@ export function Builder({
                   <p className="player-name">
                     {p.name}
                     {p.status === 'Questionable' && (
-                      <span style={{ color: '#e7ba75', marginLeft: 6 }}>Q</span>
+                      <span style={{ color: '#82c3fa', marginLeft: 6 }}>Q</span>
                     )}
                   </p>
                   <p className="player-meta">
@@ -1142,7 +1141,7 @@ function Standings({
                 <tr
                   key={s.id}
                   style={
-                    s.id === 'm0' ? { background: '#c8a4640b' } : undefined
+                    s.id === 'm0' ? { background: '#559ef80b' } : undefined
                   }
                 >
                   <td>

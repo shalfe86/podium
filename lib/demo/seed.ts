@@ -120,7 +120,7 @@ export function seedDemo(): DemoState {
       'Red Zone Regulars',
       'The Underdogs',
     ][i % 10],
-    color: ['#c9a66d', '#9b8adb', '#76b8cb', '#b88e88', '#81aa8c'][i % 5],
+    color: ['#559ef8', '#82c3fa', '#3979d1', '#6aaaf6', '#2f6fc5'][i % 5],
     playerIds: combos[i % 10].map((n) => `p${n}`),
     submittedAt:
       i < 10

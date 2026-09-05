@@ -1,6 +1,5 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -271,7 +270,7 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
         data?.members.find((m) => m.user_id === l.user_id)?.profiles
           .display_name ?? 'Former member',
       teamName: '',
-      color: '#c9a66d',
+      color: '#559ef8',
       playerIds: l.lineup_players
         .sort((a, b) => a.slot - b.slot)
         .map((p) => p.player_id),
@@ -322,17 +321,17 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
   return (
     <main className="page" style={{ maxWidth: 1300 }}>
       <div className="page-heading">
-        <Link className="brand" href="/leagues">
+        <a className="brand" href="/leagues">
           podium<span className="gold">.</span>
-        </Link>
+        </a>
         <div className="button-group">
           <span className="live-label">{connection}</span>
-          <Link className="btn" href="/profile">
+          <a className="btn" href="/profile">
             Profile
-          </Link>
-          <Link className="btn" href="/leagues">
+          </a>
+          <a className="btn" href="/leagues">
             Switch league
-          </Link>
+          </a>
         </div>
       </div>
       <div className="page-heading">
