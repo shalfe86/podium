@@ -1,6 +1,21 @@
 export type Position = 'QB' | 'RB' | 'WR' | 'TE' | 'DST';
 export type Slot = Position | 'FLEX';
 export type GameStatus = 'upcoming' | 'live' | 'halftime' | 'final';
+export type ScheduleGameStatus =
+  | GameStatus
+  | 'postponed'
+  | 'delayed'
+  | 'canceled';
+export type SeasonType = 'preseason' | 'regular' | 'postseason';
+export type AvailabilityStatus =
+  | 'active'
+  | 'questionable'
+  | 'doubtful'
+  | 'out'
+  | 'inactive'
+  | 'injured_reserve'
+  | 'suspended'
+  | 'unknown';
 export interface Game {
   id: string;
   home: string;
@@ -10,6 +25,34 @@ export interface Game {
   homeScore: number;
   awayScore: number;
   clock: string;
+}
+export interface ScheduleGame {
+  id: string;
+  season: number;
+  week: number;
+  seasonType: SeasonType;
+  provider: string;
+  providerId: string | null;
+  kickoff: string;
+  status: ScheduleGameStatus;
+  homeTeam: string;
+  awayTeam: string;
+  venue: string | null;
+  broadcastInfo: Record<string, unknown>;
+  podiumEligible: boolean;
+}
+export interface PlayerAvailability {
+  playerId: string;
+  teamId: string;
+  season: number;
+  week: number;
+  status: AvailabilityStatus;
+  injuryStatus: string | null;
+  practiceStatus: string | null;
+  availableForGame: boolean;
+  provider: string;
+  providerUpdatedAt: string | null;
+  capturedAt: string;
 }
 export interface Stats {
   passingYards?: number;
@@ -42,6 +85,7 @@ export interface Player {
   average: number;
   status: string;
   number: number;
+  available?: boolean;
   stats: Stats;
 }
 export interface Entry {

@@ -45,6 +45,12 @@ export async function GET(request: Request) {
         .eq('slate_id', slate)
         .order('created_at', { ascending: false })
         .limit(20),
+      db
+        .from('slate_players')
+        .select(
+          'player_id,game_id,availability_status,available_for_game,catalog_snapshot_at,locked_at',
+        )
+        .eq('slate_id', slate),
     ]);
     for (const r of responses) if (r.error) throw r.error;
     return json({
@@ -54,6 +60,7 @@ export async function GET(request: Request) {
       distribution: responses[3].data?.[0] ?? null,
       stats: responses[4].data,
       events: responses[5].data,
+      availability: responses[6].data,
       userId: user.id,
     });
   } catch (e) {

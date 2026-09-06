@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -52,7 +53,9 @@ type Contest = {
       name: string;
       position: Player['position'];
       team_id: string;
-      injury_status: string;
+      injury_status: string | null;
+      jersey_number: number | null;
+      active: boolean;
     };
     games: {
       id: string;
@@ -90,6 +93,14 @@ type Contest = {
     delta: number;
     stats_before: Player['stats'];
     stats_after: Player['stats'];
+  }[];
+  availability?: {
+    player_id: string;
+    game_id: string;
+    availability_status: string;
+    available_for_game: boolean;
+    catalog_snapshot_at: string;
+    locked_at: string | null;
   }[];
 };
 export function ConnectedLeague({ leagueId }: { leagueId: string }) {
@@ -229,23 +240,33 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
       ? 'live'
       : (active?.status ?? 'upcoming');
   const players: Player[] =
-    contest?.pool.map((p) => ({
-      id: p.player_id,
-      name: p.nfl_players.name,
-      position: p.nfl_players.position,
-      team: p.nfl_players.team_id,
-      opponent:
-        p.games.home_team === p.nfl_players.team_id
-          ? p.games.away_team
-          : p.games.home_team,
-      gameId: p.game_id,
-      salary: p.salary,
-      average: 0,
-      status: p.nfl_players.injury_status ?? 'Healthy',
-      number: 0,
-      stats:
-        contest.stats.find((s) => s.player_id === p.player_id)?.stats ?? {},
-    })) ?? [];
+    contest?.pool.map((p) => {
+      const availability = contest.availability?.find(
+        (item) => item.player_id === p.player_id,
+      );
+      return {
+        id: p.player_id,
+        name: p.nfl_players.name,
+        position: p.nfl_players.position,
+        team: p.nfl_players.team_id,
+        opponent:
+          p.games.home_team === p.nfl_players.team_id
+            ? p.games.away_team
+            : p.games.home_team,
+        gameId: p.game_id,
+        salary: p.salary,
+        average: 0,
+        status:
+          availability?.availability_status ??
+          p.nfl_players.injury_status ??
+          'active',
+        number: p.nfl_players.jersey_number ?? 0,
+        available:
+          p.nfl_players.active && (availability?.available_for_game ?? true),
+        stats:
+          contest.stats.find((s) => s.player_id === p.player_id)?.stats ?? {},
+      };
+    }) ?? [];
   const games: Game[] = Array.from(
     new Map(
       contest?.pool.map((p) => [
@@ -321,17 +342,20 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
   return (
     <main className="page" style={{ maxWidth: 1300 }}>
       <div className="page-heading">
-        <a className="brand" href="/leagues">
+        <Link className="brand" href="/leagues">
           podium<span className="gold">.</span>
-        </a>
+        </Link>
         <div className="button-group">
           <span className="live-label">{connection}</span>
-          <a className="btn" href="/profile">
+          <Link className="btn" href="/profile">
             Profile
-          </a>
-          <a className="btn" href="/leagues">
+          </Link>
+          <Link className="btn" href="/schedule">
+            Schedule
+          </Link>
+          <Link className="btn" href="/leagues">
             Switch league
-          </a>
+          </Link>
         </div>
       </div>
       <div className="page-heading">

@@ -831,6 +831,10 @@ export function Builder({
   function add(p: Player) {
     setMessage('');
     if (ids.includes(p.id)) return;
+    if (p.available === false) {
+      setMessage(`${p.name} is not currently available for this slate.`);
+      return;
+    }
     const index = slots.findIndex(
       (s, i) =>
         !ids[i] &&
@@ -932,7 +936,7 @@ export function Builder({
                 <div>
                   <p className="player-name">
                     {p.name}
-                    {p.status === 'Questionable' && (
+                    {p.status.toLowerCase() === 'questionable' && (
                       <span style={{ color: '#82c3fa', marginLeft: 6 }}>Q</span>
                     )}
                   </p>
@@ -966,11 +970,15 @@ export function Builder({
                 </div>
                 <button
                   className="small-btn"
-                  disabled={locked || ids.includes(p.id)}
+                  disabled={
+                    locked || ids.includes(p.id) || p.available === false
+                  }
                   onClick={() => add(p)}
                   aria-label={`Add ${p.name}`}
                 >
-                  {ids.includes(p.id) ? (
+                  {p.available === false ? (
+                    'OUT'
+                  ) : ids.includes(p.id) ? (
                     <Check size={16} />
                   ) : (
                     <Plus size={16} />

@@ -162,6 +162,8 @@ export function validateLineup(
       return;
     }
     salary += p.salary;
+    if (p.available === false)
+      errors.push(`${p.name} is not available for this slate.`);
     if (!fits(ROSTER[i], p.position)) errors.push('Invalid roster position.');
     if (!games.some((g) => g.id === p.gameId && eligibleGame(g.kickoff)))
       errors.push('Player is outside the Sunday afternoon slate.');

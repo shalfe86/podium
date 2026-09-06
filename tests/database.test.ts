@@ -23,7 +23,9 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
     )
   ).rows[0].code;
   await db.query('select public.join_league($1,$2)', [other, invite]);
-  await db.exec(`insert into nfl_teams values('A','Team A'),('B','Team B');`);
+  await db.exec(
+    `insert into nfl_teams(id,name) values('A','Team A'),('B','Team B');`,
+  );
   const rule = (
     await db.query<{ id: string }>(
       'select id from fantasy_scoring_rules limit 1',
@@ -65,7 +67,23 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
       `insert into weekly_player_salaries values($1,$2,$3,5000,'test')`,
       [slate, id, game],
     );
+    await db.query(
+      `insert into slate_players(slate_id,player_id,game_id,availability_status,available_for_game) values($1,$2,$3,'active',true)`,
+      [slate, id, game],
+    );
   }
+  await db.query(
+    `update slate_players set availability_status='out',available_for_game=false where slate_id=$1 and player_id=$2`,
+    [slate, picks[0]],
+  );
+  await assert.rejects(
+    db.query('select submit_lineup($1,$2,$3,$4)', [user, league, slate, picks]),
+    /not available/,
+  );
+  await db.query(
+    `update slate_players set availability_status='active',available_for_game=true where slate_id=$1 and player_id=$2`,
+    [slate, picks[0]],
+  );
   await db.query('select submit_lineup($1,$2,$3,$4)', [
     user,
     league,
