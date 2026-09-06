@@ -153,7 +153,7 @@ export default function Auth() {
               Forgot your password?
             </button>
           )}
-          <a href="/" className="btn">
+          <a href="/demo" className="btn">
             Explore the demo instead →
           </a>
         </form>

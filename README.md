@@ -14,7 +14,7 @@ pnpm typecheck
 pnpm build
 ```
 
-The root route is an isolated demo. It does not write to Supabase. Use `/auth` and `/leagues` for real accounts and connected leagues. Demo state is stored in browser session storage; calculations are performed by `/api/demo`. Demo requests never become production submissions or awards.
+The root route leads to the real account flow. Use `/auth` and `/leagues` for real accounts and connected leagues. `/demo` is an isolated demonstration only; it does not write to Supabase. Demo state is stored in browser session storage; calculations are performed by `/api/demo`. Demo requests never become production submissions or awards.
 
 ### Production configuration
 
@@ -32,14 +32,14 @@ The connected flow uses `/leagues/[id]`: build a lineup, inspect current or hist
 
 `lib/domain/scoring.ts` contains pure functions called from server services. No production result depends on browser-calculated scores.
 
-* Classic full-PPR: 0.04 passing yards, 4 passing TD, −1 interception; 0.1 rushing/receiving yards, 6 rushing/receiving TD, 1 reception; 3-point 300 passing/100 rushing/100 receiving bonuses; −1 fumble lost; 2-point conversions; return TD; DST sacks, turnovers, defensive TD, safeties, blocked kicks, and points-allowed tiers. Negative yardage is supported. Fractional scores are rounded to hundredths.
-* Rules are versioned in `fantasy_scoring_rules`; a slate pins its rule version. Do not edit an existing version; insert a new version for future slates. Default thresholds and DST values are held in one rules object, and the feed scorer merges the stored rule configuration with those defaults.
-* Weekly points: `min(maximum, round(valid_locked_participants × percentage))`. Defaults are 60% and 10. Descending awards fill the scoring positions, then zero.
-* Tie policy: earlier final valid submission first, then lexicographic member ID. A configurable `member_id` alternative is isolated in the ranking engine. Equal fantasy scores are labeled as ties; unique finishing slots conserve the whole-number points pool.
-* Submission runs in a transaction that locks the slate row and checks the database clock, membership, nine unique picks, roster eligibility, player/game slate membership, and $50,000 cap. Submission timestamps are server-generated.
-* Kickoff freezes the participant list and weekly settings independently of later membership changes. Unsubmitted members never count.
-* Finalization confirms every eligible game is final, checks the scoring input version, and stores results atomically. Season standings aggregate final rows rather than incrementing a balance. Re-running an unchanged finalization does nothing.
-* Stat corrections and commissioner adjustments trigger new revisions. Audit records retain prior results, underlying statistics, settings, reasons, and actors. Commissioner adjustments are separate from sports statistics and replace an earlier adjustment for that member/week.
+- Classic full-PPR: 0.04 passing yards, 4 passing TD, −1 interception; 0.1 rushing/receiving yards, 6 rushing/receiving TD, 1 reception; 3-point 300 passing/100 rushing/100 receiving bonuses; −1 fumble lost; 2-point conversions; return TD; DST sacks, turnovers, defensive TD, safeties, blocked kicks, and points-allowed tiers. Negative yardage is supported. Fractional scores are rounded to hundredths.
+- Rules are versioned in `fantasy_scoring_rules`; a slate pins its rule version. Do not edit an existing version; insert a new version for future slates. Default thresholds and DST values are held in one rules object, and the feed scorer merges the stored rule configuration with those defaults.
+- Weekly points: `min(maximum, round(valid_locked_participants × percentage))`. Defaults are 60% and 10. Descending awards fill the scoring positions, then zero.
+- Tie policy: earlier final valid submission first, then lexicographic member ID. A configurable `member_id` alternative is isolated in the ranking engine. Equal fantasy scores are labeled as ties; unique finishing slots conserve the whole-number points pool.
+- Submission runs in a transaction that locks the slate row and checks the database clock, membership, nine unique picks, roster eligibility, player/game slate membership, and $50,000 cap. Submission timestamps are server-generated.
+- Kickoff freezes the participant list and weekly settings independently of later membership changes. Unsubmitted members never count.
+- Finalization confirms every eligible game is final, checks the scoring input version, and stores results atomically. Season standings aggregate final rows rather than incrementing a balance. Re-running an unchanged finalization does nothing.
+- Stat corrections and commissioner adjustments trigger new revisions. Audit records retain prior results, underlying statistics, settings, reasons, and actors. Commissioner adjustments are separate from sports statistics and replace an earlier adjustment for that member/week.
 
 ## Sports provider and catalog import
 
@@ -49,8 +49,26 @@ Set `SPORTS_DATA_URL` and `SPORTS_API_KEY` for a gateway. `GET /statistics?games
 
 ```json
 {
-  "games": [{"id":"<game UUID>","home":"PHI","away":"DAL","kickoff":"2026-10-18T17:00:00Z","status":"live","homeScore":7,"awayScore":0,"clock":"Q1 08:30"}],
-  "players": [{"gameId":"<game UUID>","playerId":"<player UUID>","updatedAt":"2026-10-18T17:20:00Z","stats":{"passingYards":100,"passingTD":1}}]
+  "games": [
+    {
+      "id": "<game UUID>",
+      "home": "PHI",
+      "away": "DAL",
+      "kickoff": "2026-10-18T17:00:00Z",
+      "status": "live",
+      "homeScore": 7,
+      "awayScore": 0,
+      "clock": "Q1 08:30"
+    }
+  ],
+  "players": [
+    {
+      "gameId": "<game UUID>",
+      "playerId": "<player UUID>",
+      "updatedAt": "2026-10-18T17:20:00Z",
+      "stats": { "passingYards": 100, "passingTD": 1 }
+    }
+  ]
 }
 ```
 

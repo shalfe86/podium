@@ -1,4 +1,5 @@
-import { Podium } from '@/components/podium';
+import { redirect } from 'next/navigation';
+
 export default function Page() {
-  return <Podium view="lineup" />;
+  redirect('/demo');
 }
