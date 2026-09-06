@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Builder } from './podium';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
 type Result = {
   user_id: string;
   slate_id: string;
@@ -103,11 +104,17 @@ type Contest = {
     locked_at: string | null;
   }[];
 };
-export function ConnectedLeague({ leagueId }: { leagueId: string }) {
+export function ConnectedLeague({
+  leagueId,
+  initialTab = 'live',
+}: {
+  leagueId: string;
+  initialTab?: LeagueTab;
+}) {
   const [data, setData] = useState<LeagueData | null>(null);
   const [contest, setContest] = useState<Contest | null>(null);
   const [slate, setSlate] = useState('');
-  const [tab, setTab] = useState('live');
+  const [tab, setTab] = useState<LeagueTab>(initialTab);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState('');
@@ -339,6 +346,26 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
   };
   const commissioner = data?.userId === data?.league.commissioner_id;
   const selectedLineup = entries.find((e) => e.id === member);
+  const completedWeeks = data?.slates
+    .filter((item) => item.status === 'final')
+    .sort((a, b) => b.week - a.week);
+  const userSeasonPoints =
+    data?.results
+      .filter((result) => !result.provisional && result.user_id === data.userId)
+      .reduce((total, result) => total + result.league_points, 0) ?? 0;
+
+  if (!data)
+    return (
+      <main className="page" style={{ maxWidth: 1300 }}>
+        <Link className="brand" href="/leagues">
+          podium<span className="gold">.</span>
+        </Link>
+        <section className="panel dashboard-loading">
+          <span className="live-dot" /> Loading your league…
+        </section>
+        {message && <output className="notice error">{message}</output>}
+      </main>
+    );
   return (
     <main className="page" style={{ maxWidth: 1300 }}>
       <div className="page-heading">
@@ -390,13 +417,37 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
         ) : null}
       </div>
       {message && <output className="notice">{message}</output>}
-      <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+      <section className="league-summary" aria-label="League overview">
+        <article>
+          <span>Members</span>
+          <strong>{data.members.length}</strong>
+        </article>
+        <article>
+          <span>Your Podium Points</span>
+          <strong>{userSeasonPoints}</strong>
+        </article>
+        <article>
+          <span>Current week</span>
+          <strong>{active ? `Week ${active.week}` : 'Not published'}</strong>
+        </article>
+        <article>
+          <span>Contest status</span>
+          <strong>{active ? phase : 'Preparing'}</strong>
+        </article>
+      </section>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as LeagueTab)}>
         <TabsList className="h-12 mb-6">
-          {['live', 'lineup', 'standings', 'members'].map((t) => (
-            <TabsTrigger className="px-5" key={t} value={t}>
-              {t === 'live' ? 'Game day' : t[0].toUpperCase() + t.slice(1)}
-            </TabsTrigger>
-          ))}
+          {(['live', 'lineup', 'standings', 'history', 'members'] as const).map(
+            (item) => (
+              <TabsTrigger className="px-5" key={item} value={item}>
+                {item === 'live'
+                  ? 'Dashboard'
+                  : item === 'members'
+                    ? 'Members & settings'
+                    : item[0].toUpperCase() + item.slice(1)}
+              </TabsTrigger>
+            ),
+          )}
         </TabsList>
       </Tabs>
       {tab === 'lineup' &&
@@ -577,6 +628,67 @@ export function ConnectedLeague({ leagueId }: { leagueId: string }) {
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+      {tab === 'history' && (
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Weekly history</h2>
+              <p>Only finalized weeks count toward season standings.</p>
+            </div>
+            <span className="pill">{completedWeeks?.length ?? 0} FINAL</span>
+          </div>
+          {completedWeeks?.length ? (
+            <div className="table-wrap">
+              <table className="standings-table">
+                <thead>
+                  <tr>
+                    <th>WEEK</th>
+                    <th>YOUR FINISH</th>
+                    <th>FPTS</th>
+                    <th>PODIUM POINTS</th>
+                    <th>PARTICIPANTS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {completedWeeks.map((week) => {
+                    const result = data.results.find(
+                      (item) =>
+                        item.slate_id === week.id &&
+                        item.user_id === data.userId &&
+                        !item.provisional,
+                    );
+                    const participants = data.results.filter(
+                      (item) => item.slate_id === week.id && !item.provisional,
+                    ).length;
+                    return (
+                      <tr key={week.id}>
+                        <td>Week {week.week}</td>
+                        <td>
+                          {result ? `#${result.finish}` : 'Did not enter'}
+                        </td>
+                        <td>
+                          {result
+                            ? Number(result.fantasy_score).toFixed(2)
+                            : '—'}
+                        </td>
+                        <td className="gold">
+                          {result ? `+${result.league_points}` : '—'}
+                        </td>
+                        <td>{participants}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="dashboard-empty">
+              <strong>Your season history will build here.</strong>
+              <p>The first finalized Sunday will appear automatically.</p>
+            </div>
+          )}
         </section>
       )}
       {tab === 'members' && (

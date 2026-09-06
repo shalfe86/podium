@@ -4,12 +4,49 @@ import { z } from 'zod';
 export async function GET() {
   try {
     const { db, user } = await requireUser();
-    const { data, error } = await db
-      .from('league_members')
-      .select('league_id,role,leagues(id,name,current_season)')
-      .eq('user_id', user.id);
-    if (error) throw error;
-    return json(data);
+    const now = new Date().toISOString();
+    const [memberships, profile, games, slates] = await Promise.all([
+      db
+        .from('league_members')
+        .select(
+          'league_id,role,joined_at,leagues(id,name,current_season,commissioner_id)',
+        )
+        .eq('user_id', user.id)
+        .order('joined_at', { ascending: true }),
+      db
+        .from('profiles')
+        .select('display_name,avatar_url')
+        .eq('id', user.id)
+        .maybeSingle(),
+      db
+        .from('nfl_schedule_games')
+        .select('id,week,kickoff,status,home_team,away_team')
+        .gte('kickoff', now)
+        .eq('season_type', 'regular')
+        .order('kickoff', { ascending: true })
+        .limit(6),
+      db
+        .from('slates')
+        .select('id,season,week,status,lock_at')
+        .neq('status', 'final')
+        .order('lock_at', { ascending: true })
+        .limit(1),
+    ]);
+    for (const response of [memberships, profile, games, slates])
+      if (response.error) throw response.error;
+    return json({
+      user: {
+        id: user.id,
+        email: user.email ?? '',
+        displayName:
+          profile.data?.display_name ??
+          user.user_metadata.display_name ??
+          'Podium member',
+      },
+      leagues: memberships.data ?? [],
+      upcomingGames: games.data ?? [],
+      activeSlate: slates.data?.[0] ?? null,
+    });
   } catch (e) {
     return failure(e);
   }
