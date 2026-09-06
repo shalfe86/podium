@@ -13,6 +13,7 @@
     "format": "oxfmt",
     "dev:sites": "vinext dev",
     "build:sites": "vinext build",
+    "sync:espn": "tsx scripts/sync-espn-catalog.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
