@@ -67,18 +67,28 @@ type Data = {
 };
 const slots = ['QB', 'RB', 'RB', 'WR', 'WR', 'WR', 'TE', 'FLEX', 'DST'];
 const nav = [
-  { label: 'Game day', href: '/', icon: Activity, view: 'live' },
+  { label: 'Game day', href: '/demo', icon: Activity, view: 'live' },
   {
     label: 'My lineup',
-    href: '/lineup',
+    href: '/demo?view=lineup',
     icon: LayoutDashboard,
     view: 'lineup',
   },
-  { label: 'Standings', href: '/standings', icon: Trophy, view: 'standings' },
-  { label: 'Weekly history', href: '/history', icon: History, view: 'history' },
+  {
+    label: 'Standings',
+    href: '/demo?view=standings',
+    icon: Trophy,
+    view: 'standings',
+  },
+  {
+    label: 'Weekly history',
+    href: '/demo?view=history',
+    icon: History,
+    view: 'history',
+  },
   {
     label: 'League settings',
-    href: '/settings',
+    href: '/demo?view=settings',
     icon: Settings,
     view: 'settings',
   },
@@ -206,7 +216,7 @@ export function Podium({ view }: { view: View }) {
   return (
     <div className="shell">
       <aside className="rail">
-        <a href="/" className="brand" aria-label="Podium home">
+        <a href="/demo" className="brand" aria-label="Podium demo home">
           <span className="brand-mark">
             <i />
             <i />
@@ -329,7 +339,7 @@ export function Podium({ view }: { view: View }) {
             </div>
             <div className="button-group">
               {view === 'live' ? (
-                <a href="/lineup" className="btn">
+                <a href="/demo?view=lineup" className="btn">
                   <LayoutDashboard size={14} />
                   My lineup
                   <ArrowUpRight size={14} />
@@ -465,7 +475,7 @@ export function Podium({ view }: { view: View }) {
                   {state.saved
                     ? 'You can edit until the slate locks.'
                     : 'Build all nine positions to join this week’s competition.'}{' '}
-                  <a href="/lineup" className="gold">
+                  <a href="/demo?view=lineup" className="gold">
                     Open lineup →
                   </a>
                 </div>
@@ -518,7 +528,7 @@ export function Podium({ view }: { view: View }) {
                     <a
                       className="panel-footer"
                       style={{ justifyContent: 'center' }}
-                      href="/lineup"
+                      href="/demo?view=lineup"
                     >
                       View full lineup <ArrowRight size={13} />
                     </a>
