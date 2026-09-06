@@ -1,0 +1,128 @@
+import Link from 'next/link';
+import { requireUser } from '@/lib/supabase/server';
+import { loadSchedule } from '@/lib/server/schedule-service';
+
+export const dynamic = 'force-dynamic';
+
+export default async function SchedulePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ season?: string; week?: string }>;
+}) {
+  const params = await searchParams;
+  const seasonValue = Number(params.season ?? new Date().getFullYear());
+  const season =
+    Number.isInteger(seasonValue) && seasonValue >= 2000 && seasonValue <= 2100
+      ? seasonValue
+      : new Date().getFullYear();
+  const weekValue = params.week ? Number(params.week) : undefined;
+  const week =
+    weekValue !== undefined &&
+    Number.isInteger(weekValue) &&
+    weekValue >= 1 &&
+    weekValue <= 22
+      ? weekValue
+      : undefined;
+  const { db } = await requireUser();
+  const schedule = await loadSchedule(db, season, week);
+
+  return (
+    <main className="page" style={{ maxWidth: 1100 }}>
+      <div className="page-heading">
+        <Link className="brand" href="/leagues">
+          podium<span className="gold">.</span>
+        </Link>
+        <div className="button-group">
+          <Link className="btn" href="/leagues">
+            Leagues
+          </Link>
+          <Link className="btn" href="/profile">
+            Profile
+          </Link>
+        </div>
+      </div>
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">{season} NFL SEASON</span>
+          <h1 style={{ marginTop: 12 }}>Full schedule.</h1>
+          <p className="heading-sub">
+            Every NFL game, with Podium’s Sunday afternoon games highlighted.
+          </p>
+        </div>
+        <form>
+          <label className="muted" style={{ fontSize: 13 }}>
+            Week{' '}
+            <select className="input" name="week" defaultValue={week ?? ''}>
+              <option value="">All weeks</option>
+              {Array.from({ length: 22 }, (_, index) => index + 1).map(
+                (value) => (
+                  <option key={value} value={value}>
+                    Week {value}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <input type="hidden" name="season" value={season} />
+          <button className="btn" type="submit" style={{ marginLeft: 8 }}>
+            View
+          </button>
+        </form>
+      </div>
+      {schedule.games.length ? (
+        <section className="panel">
+          <div className="table-wrap">
+            <table className="standings-table">
+              <thead>
+                <tr>
+                  <th>WEEK</th>
+                  <th>DATE</th>
+                  <th>MATCHUP</th>
+                  <th>STATUS</th>
+                  <th>PODIUM</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedule.games.map((game) => (
+                  <tr key={game.id}>
+                    <td>{game.week}</td>
+                    <td>
+                      {new Date(game.kickoff).toLocaleString('en-US', {
+                        timeZone: 'America/New_York',
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        timeZoneName: 'short',
+                      })}
+                    </td>
+                    <td>
+                      {game.awayTeam.abbreviation} @{' '}
+                      {game.homeTeam.abbreviation}
+                    </td>
+                    <td>{game.status.replace('_', ' ')}</td>
+                    <td>
+                      {game.podiumEligible ? (
+                        <span className="pill">Eligible</span>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <section className="panel panel-heading">
+          <div>
+            <h2>Schedule not imported yet</h2>
+            <p>Games will appear here after the first provider catalog sync.</p>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

@@ -7,13 +7,20 @@ create table public.leagues(id uuid primary key default gen_random_uuid(),name t
 create table public.league_members(league_id uuid not null references public.leagues(id) on delete cascade,user_id uuid not null references public.profiles(id),role text not null default 'member' check(role in ('commissioner','member')),joined_at timestamptz not null default now(),primary key(league_id,user_id));
 create index memberships_user on public.league_members(user_id,league_id);
 create table public.league_invites(league_id uuid primary key references public.leagues(id) on delete cascade,code text not null unique default replace(gen_random_uuid()::text,'-',''),expires_at timestamptz not null default now()+interval '30 days');
-create table public.nfl_teams(id text primary key,name text not null);
-create table public.nfl_players(id uuid primary key default gen_random_uuid(),provider_id text unique,name text not null,position text not null check(position in ('QB','RB','WR','TE','DST')),team_id text not null references public.nfl_teams(id),injury_status text);
+create table public.nfl_teams(id text primary key,name text not null,abbreviation text);
+create unique index nfl_teams_abbreviation_key on public.nfl_teams(abbreviation) where abbreviation is not null;
+create table public.nfl_players(id uuid primary key default gen_random_uuid(),provider text not null default 'manual',provider_id text,name text not null,position text not null check(position in ('QB','RB','WR','TE','DST')),team_id text not null references public.nfl_teams(id),injury_status text,jersey_number smallint,active boolean not null default true,check(jersey_number is null or jersey_number between 0 and 99));
+create unique index nfl_players_provider_external_id_key on public.nfl_players(provider,provider_id) where provider_id is not null;
 create index players_team on public.nfl_players(team_id);
 create table public.fantasy_scoring_rules(id uuid primary key default gen_random_uuid(),name text not null,version int not null,rules jsonb not null,unique(name,version));
 create table public.slates(id uuid primary key default gen_random_uuid(),season int not null,week int not null check(week between 1 and 22),name text not null default 'Sunday afternoon',lock_at timestamptz not null,status text not null default 'upcoming' check(status in ('upcoming','live','final')),scoring_rules_id uuid not null references public.fantasy_scoring_rules(id),stats_version bigint not null default 0,last_synced_at timestamptz,lease_until timestamptz,unique(season,week,name));
 create index slates_active on public.slates(lock_at) where status<>'final';
-create table public.games(id uuid primary key default gen_random_uuid(),provider_id text unique,slate_id uuid not null references public.slates(id),home_team text not null references public.nfl_teams(id),away_team text not null references public.nfl_teams(id),kickoff timestamptz not null,status text not null default 'upcoming' check(status in ('upcoming','live','halftime','final')),clock text,home_score int not null default 0,away_score int not null default 0,check(home_team<>away_team),check(extract(dow from kickoff at time zone 'America/New_York')=0 and (kickoff at time zone 'America/New_York')::time in ('13:00','16:05','16:25')));
+create table public.nfl_schedule_games(id uuid primary key default gen_random_uuid(),season int not null,week int not null check(week between 1 and 22),season_type text not null default 'regular' check(season_type in ('preseason','regular','postseason')),provider text not null default 'manual',provider_id text,kickoff timestamptz not null,status text not null default 'upcoming' check(status in ('upcoming','live','halftime','final','postponed','delayed','canceled')),home_team text not null references public.nfl_teams(id),away_team text not null references public.nfl_teams(id),venue text,broadcast_info jsonb not null default '{}'::jsonb,metadata jsonb not null default '{}'::jsonb,last_synced_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),check(home_team<>away_team));
+create unique index nfl_schedule_games_provider_key on public.nfl_schedule_games(provider,provider_id) where provider_id is not null;
+create index nfl_schedule_games_week on public.nfl_schedule_games(season,week,kickoff);
+create table public.games(id uuid primary key default gen_random_uuid(),provider text not null default 'manual',provider_id text,schedule_game_id uuid references public.nfl_schedule_games(id),slate_id uuid not null references public.slates(id),home_team text not null references public.nfl_teams(id),away_team text not null references public.nfl_teams(id),kickoff timestamptz not null,status text not null default 'upcoming' check(status in ('upcoming','live','halftime','final')),clock text,home_score int not null default 0,away_score int not null default 0,check(home_team<>away_team),check(extract(dow from kickoff at time zone 'America/New_York')=0 and (kickoff at time zone 'America/New_York')::time in ('13:00','16:05','16:25')));
+create index games_schedule_game on public.games(schedule_game_id);
+create unique index games_provider_external_id_key on public.games(provider,provider_id) where provider_id is not null;
 create index games_slate on public.games(slate_id);
 create table public.weekly_player_salaries(slate_id uuid not null references public.slates(id),player_id uuid not null references public.nfl_players(id),game_id uuid not null references public.games(id),salary int not null check(salary between 100 and 50000),source text not null,primary key(slate_id,player_id));
 create index salaries_game on public.weekly_player_salaries(game_id);
@@ -30,6 +37,26 @@ create table public.scoring_audit(id bigint generated always as identity primary
 create index audit_league_week on public.scoring_audit(league_id,slate_id,created_at);
 create table public.live_events(id bigint generated always as identity primary key,slate_id uuid not null references public.slates(id),player_id uuid not null references public.nfl_players(id),delta numeric(10,2) not null,stats_before jsonb not null,stats_after jsonb not null,created_at timestamptz not null default now());
 create index events_slate_time on public.live_events(slate_id,created_at desc);
+create table public.sports_providers(id text primary key check(length(id) between 2 and 40),name text not null check(length(name) between 2 and 80),enabled boolean not null default true,created_at timestamptz not null default now());
+create table public.provider_schedule_games(provider_id text not null references public.sports_providers(id),external_id text not null,schedule_game_id uuid not null references public.nfl_schedule_games(id) on delete cascade,metadata jsonb not null default '{}'::jsonb,first_seen_at timestamptz not null default now(),last_seen_at timestamptz not null default now(),primary key(provider_id,external_id),unique(provider_id,schedule_game_id));
+create index provider_schedule_games_podium_game on public.provider_schedule_games(schedule_game_id);
+create table public.provider_teams(provider_id text not null references public.sports_providers(id),external_id text not null,team_id text not null references public.nfl_teams(id) on delete cascade,display_name text,metadata jsonb not null default '{}'::jsonb,first_seen_at timestamptz not null default now(),last_seen_at timestamptz not null default now(),primary key(provider_id,external_id),unique(provider_id,team_id));
+create index provider_teams_podium_team on public.provider_teams(team_id);
+create table public.provider_players(provider_id text not null references public.sports_providers(id),external_id text not null,player_id uuid not null references public.nfl_players(id) on delete cascade,display_name text,metadata jsonb not null default '{}'::jsonb,first_seen_at timestamptz not null default now(),last_seen_at timestamptz not null default now(),primary key(provider_id,external_id),unique(provider_id,player_id));
+create index provider_players_podium_player on public.provider_players(player_id);
+create table public.provider_games(provider_id text not null references public.sports_providers(id),external_id text not null,game_id uuid not null references public.games(id) on delete cascade,metadata jsonb not null default '{}'::jsonb,first_seen_at timestamptz not null default now(),last_seen_at timestamptz not null default now(),primary key(provider_id,external_id),unique(provider_id,game_id));
+create index provider_games_podium_game on public.provider_games(game_id);
+create table public.provider_fetches(id bigint generated always as identity primary key,provider_id text not null references public.sports_providers(id),resource_type text not null check(resource_type in ('schedule','player_catalog','availability','scoreboard','game_summary','roster','player_stats','team_stats')),external_id text,fetched_at timestamptz not null default now(),http_status int check(http_status between 100 and 599),payload_hash text,raw_payload jsonb,parse_status text not null default 'not_parsed' check(parse_status in ('not_parsed','parsed','partial','rejected','failed')),error_message text,parser_version text,unique(provider_id,resource_type,external_id,payload_hash));
+create index provider_fetches_lookup on public.provider_fetches(provider_id,resource_type,external_id,fetched_at desc);
+create index provider_fetches_hash on public.provider_fetches(provider_id,payload_hash);
+create table public.provider_sync_attempts(id bigint generated always as identity primary key,slate_id uuid not null references public.slates(id) on delete cascade,provider_id text not null references public.sports_providers(id),started_at timestamptz not null default now(),finished_at timestamptz,status text not null check(status in ('running','succeeded','partial','failed','skipped')),games_requested int not null default 0 check(games_requested>=0),games_updated int not null default 0 check(games_updated>=0),players_updated int not null default 0 check(players_updated>=0),error_message text,metadata jsonb not null default '{}'::jsonb);
+create index provider_sync_attempts_slate on public.provider_sync_attempts(slate_id,started_at desc);
+create table public.player_availability_snapshots(id bigint generated always as identity primary key,player_id uuid not null references public.nfl_players(id) on delete cascade,team_id text not null references public.nfl_teams(id),season int not null,week int not null check(week between 1 and 22),status text not null check(status in ('active','questionable','doubtful','out','inactive','injured_reserve','suspended','unknown')),injury_status text,practice_status text,available_for_game boolean not null,provider_id text not null references public.sports_providers(id),provider_updated_at timestamptz,captured_at timestamptz not null default now(),payload_hash text,metadata jsonb not null default '{}'::jsonb);
+create index player_availability_latest on public.player_availability_snapshots(player_id,season,week,captured_at desc);
+create table public.slate_players(slate_id uuid not null references public.slates(id) on delete cascade,player_id uuid not null references public.nfl_players(id),game_id uuid not null references public.games(id),availability_status text not null default 'unknown' check(availability_status in ('active','questionable','doubtful','out','inactive','injured_reserve','suspended','unknown')),available_for_game boolean not null default true,catalog_snapshot_at timestamptz not null default now(),locked_at timestamptz,primary key(slate_id,player_id),unique(slate_id,game_id,player_id),foreign key(slate_id,player_id) references public.weekly_player_salaries(slate_id,player_id));
+create index slate_players_game on public.slate_players(slate_id,game_id);
+create index slate_players_available on public.slate_players(slate_id,available_for_game,availability_status);
+insert into public.sports_providers(id,name) values('espn','ESPN') on conflict(id) do update set name=excluded.name;
 -- RLS lookup lives outside the exposed schema to avoid recursive membership policies.
 create function private.is_member(league uuid) returns boolean language sql stable security definer set search_path='' as $$select auth.uid() is not null and exists(select 1 from public.league_members where league_id=league and user_id=auth.uid())$$;
 revoke all on function private.is_member(uuid) from public;
@@ -37,7 +64,7 @@ grant execute on function private.is_member(uuid) to authenticated;
 create function private.shares_league(other_user uuid) returns boolean language sql stable security definer set search_path='' as $$select auth.uid() is not null and exists(select 1 from public.league_members a join public.league_members b using(league_id) where a.user_id=auth.uid() and b.user_id=other_user)$$;
 revoke all on function private.shares_league(uuid) from public;
 grant execute on function private.shares_league(uuid) to authenticated;
-do $$declare t text;begin foreach t in array array['profiles','leagues','league_members','league_invites','nfl_teams','nfl_players','fantasy_scoring_rules','slates','games','weekly_player_salaries','lineups','lineup_players','weekly_point_distributions','weekly_participants','player_game_stats','weekly_results','scoring_audit','live_events'] loop execute format('alter table public.%I enable row level security',t);execute format('grant select on public.%I to authenticated',t);execute format('grant all on public.%I to service_role',t);end loop;end$$;
+do $$declare t text;begin foreach t in array array['profiles','leagues','league_members','league_invites','nfl_teams','nfl_players','fantasy_scoring_rules','slates','games','weekly_player_salaries','lineups','lineup_players','weekly_point_distributions','weekly_participants','player_game_stats','weekly_results','scoring_audit','live_events','sports_providers','provider_teams','provider_players','provider_games','provider_fetches','provider_sync_attempts','nfl_schedule_games','provider_schedule_games','player_availability_snapshots','slate_players'] loop execute format('alter table public.%I enable row level security',t);execute format('grant select on public.%I to authenticated',t);execute format('grant all on public.%I to service_role',t);end loop;end$$;
 grant usage,select on all sequences in schema public to service_role;
 create policy profile_read on public.profiles for select to authenticated using(id=(select auth.uid()) or private.shares_league(id));
 create policy profile_insert on public.profiles for insert to authenticated with check(id=(select auth.uid()));
@@ -49,6 +76,9 @@ create policy invites_read on public.league_invites for select to authenticated 
 do $$declare t text;begin foreach t in array array['nfl_teams','nfl_players','fantasy_scoring_rules','slates','games','weekly_player_salaries','player_game_stats','live_events'] loop execute format('create policy sports_read on public.%I for select to authenticated using ((select auth.uid()) is not null)',t);end loop;foreach t in array array['weekly_point_distributions','weekly_participants','weekly_results','scoring_audit'] loop execute format('create policy league_read on public.%I for select to authenticated using (private.is_member(league_id))',t);end loop;end$$;
 create policy lineup_read on public.lineups for select to authenticated using(private.is_member(league_id) and (user_id=(select auth.uid()) or exists(select 1 from public.slates s where s.id=slate_id and s.lock_at<=now())));
 create policy picks_read on public.lineup_players for select to authenticated using(exists(select 1 from public.lineups l where l.id=lineup_id));
+create policy schedule_read on public.nfl_schedule_games for select to authenticated using((select auth.uid()) is not null);
+create policy availability_read on public.player_availability_snapshots for select to authenticated using((select auth.uid()) is not null);
+create policy slate_players_read on public.slate_players for select to authenticated using((select auth.uid()) is not null);
 create view public.season_standings with(security_invoker=true) as select r.league_id,s.season,r.user_id,sum(r.league_points)::int league_points,count(*)::int weeks_participated,count(*) filter(where finish=1)::int wins,count(*) filter(where league_points>0)::int scoring_finishes,sum(fantasy_score) total_fantasy_points,round(avg(fantasy_score),2) average_fantasy_score,max(fantasy_score) highest_weekly_score,round(avg(finish),2) average_finish,min(finish) best_finish from public.weekly_results r join public.slates s on s.id=r.slate_id where not r.provisional group by r.league_id,s.season,r.user_id;
 grant select on public.season_standings to authenticated,service_role;
 -- All writes below require the server's service-role client; no browser may execute them.
@@ -166,3 +196,227 @@ create function public.adjust_score(actor uuid,league uuid,slate uuid,member uui
  update public.slates set stats_version=stats_version+1 where id=slate;end$$;
 revoke all on function public.adjust_score(uuid,uuid,uuid,uuid,numeric,text) from public,anon,authenticated;
 grant execute on function public.adjust_score(uuid,uuid,uuid,uuid,numeric,text) to service_role;
+-- Final catalog/lineup definitions. Kept at the end so this canonical schema
+-- produces the same functions as the incremental migrations.
+-- Wire the normalized catalog fields into slate publication and enforce the
+-- resulting availability state when lineups are submitted.
+
+insert into public.sports_providers(id,name)
+values ('manual','Manual operator')
+on conflict(id) do update set name=excluded.name;
+
+create or replace function public.import_slate(catalog jsonb) returns uuid
+language plpgsql security invoker set search_path='' as $$
+declare
+  sid uuid;
+  rule uuid;
+  item jsonb;
+  player_item jsonb;
+  first_kick timestamptz;
+  schedule_id uuid;
+  source_provider text;
+begin
+  select min((value->>'kickoff')::timestamptz) into first_kick
+  from jsonb_array_elements(catalog->'games');
+  if first_kick is null or first_kick<=now() then
+    raise exception 'Import must precede kickoff';
+  end if;
+
+  select id into rule from public.fantasy_scoring_rules
+  where name='Classic PPR' order by version desc limit 1;
+
+  for item in select value from jsonb_array_elements(catalog->'teams') loop
+    source_provider:=coalesce(item->>'provider','manual');
+    insert into public.nfl_teams(id,name,abbreviation)
+    values(item->>'id',item->>'name',nullif(item->>'abbreviation',''))
+    on conflict(id) do update set
+      name=excluded.name,
+      abbreviation=coalesce(excluded.abbreviation,public.nfl_teams.abbreviation);
+    if nullif(item->>'provider_id','') is not null then
+      insert into public.provider_teams(provider_id,external_id,team_id,display_name,last_seen_at)
+      values(source_provider,item->>'provider_id',item->>'id',item->>'name',now())
+      on conflict(provider_id,external_id) do update set
+        team_id=excluded.team_id,
+        display_name=excluded.display_name,
+        last_seen_at=excluded.last_seen_at;
+    end if;
+  end loop;
+
+  for item in select value from jsonb_array_elements(catalog->'players') loop
+    source_provider:=coalesce(item->>'provider','manual');
+    insert into public.nfl_players(
+      id,provider,provider_id,name,position,team_id,injury_status,jersey_number,active
+    ) values(
+      (item->>'id')::uuid,source_provider,nullif(item->>'provider_id',''),
+      item->>'name',item->>'position',item->>'team_id',
+      nullif(item->>'injury_status',''),nullif(item->>'jersey_number','')::smallint,
+      coalesce((item->>'active')::boolean,true)
+    ) on conflict(id) do update set
+      provider=excluded.provider,
+      provider_id=coalesce(excluded.provider_id,public.nfl_players.provider_id),
+      name=excluded.name,
+      position=excluded.position,
+      team_id=excluded.team_id,
+      injury_status=excluded.injury_status,
+      jersey_number=coalesce(excluded.jersey_number,public.nfl_players.jersey_number),
+      active=excluded.active;
+    if nullif(item->>'provider_id','') is not null then
+      insert into public.provider_players(provider_id,external_id,player_id,display_name,last_seen_at)
+      values(source_provider,item->>'provider_id',(item->>'id')::uuid,item->>'name',now())
+      on conflict(provider_id,external_id) do update set
+        player_id=excluded.player_id,
+        display_name=excluded.display_name,
+        last_seen_at=excluded.last_seen_at;
+    end if;
+  end loop;
+
+  insert into public.slates(season,week,lock_at,scoring_rules_id)
+  values((catalog->>'season')::int,(catalog->>'week')::int,first_kick,rule)
+  returning id into sid;
+
+  for item in select value from jsonb_array_elements(catalog->'games') loop
+    source_provider:=coalesce(item->>'provider','manual');
+    schedule_id:=nullif(item->>'schedule_game_id','')::uuid;
+    if schedule_id is null and nullif(item->>'provider_id','') is not null then
+      select id into schedule_id from public.nfl_schedule_games
+      where provider=source_provider and provider_id=item->>'provider_id';
+    end if;
+    insert into public.games(
+      id,provider,provider_id,schedule_game_id,slate_id,home_team,away_team,kickoff
+    ) values(
+      (item->>'id')::uuid,source_provider,nullif(item->>'provider_id',''),
+      schedule_id,sid,item->>'home_team',item->>'away_team',
+      (item->>'kickoff')::timestamptz
+    );
+    if nullif(item->>'provider_id','') is not null then
+      insert into public.provider_games(provider_id,external_id,game_id,last_seen_at)
+      values(source_provider,item->>'provider_id',(item->>'id')::uuid,now())
+      on conflict(provider_id,external_id) do update set
+        game_id=excluded.game_id,last_seen_at=excluded.last_seen_at;
+    end if;
+  end loop;
+
+  for item in select value from jsonb_array_elements(catalog->'salaries') loop
+    if not exists(
+      select 1 from public.games
+      where id=(item->>'game_id')::uuid and slate_id=sid
+    ) then raise exception 'Salary game outside slate'; end if;
+    insert into public.weekly_player_salaries(
+      slate_id,player_id,game_id,salary,source
+    ) values(
+      sid,(item->>'player_id')::uuid,(item->>'game_id')::uuid,
+      (item->>'salary')::int,coalesce(item->>'source','operator_csv')
+    );
+    select value into player_item from jsonb_array_elements(catalog->'players')
+    where value->>'id'=item->>'player_id' limit 1;
+    insert into public.slate_players(
+      slate_id,player_id,game_id,availability_status,available_for_game
+    ) values(
+      sid,(item->>'player_id')::uuid,(item->>'game_id')::uuid,
+      coalesce(player_item->>'availability_status','unknown'),
+      coalesce((player_item->>'available_for_game')::boolean,
+               (player_item->>'active')::boolean,true)
+    );
+  end loop;
+
+  insert into public.scoring_audit(slate_id,action,detail)
+  values(sid,'slate_imported',catalog);
+  return sid;
+end$$;
+
+create or replace function public.submit_lineup(
+  actor uuid,league uuid,slate uuid,picks uuid[]
+) returns uuid language plpgsql security invoker set search_path='' as $$
+declare
+  s public.slates;
+  lid uuid;
+  pos text;
+  cost int;
+  total int:=0;
+  i int;
+  managed_pool boolean;
+begin
+  select * into s from public.slates where id=slate for update;
+  if s.id is null or s.lock_at<=clock_timestamp() or s.status<>'upcoming' then
+    raise exception 'Slate is locked';
+  end if;
+  if not exists(
+    select 1 from public.league_members m join public.leagues l on l.id=m.league_id
+    where m.league_id=league and m.user_id=actor and l.current_season=s.season
+  ) then raise exception 'League membership permission required'; end if;
+  if cardinality(picks)<>9 or (select count(distinct p) from unnest(picks) p)<>9 then
+    raise exception 'Nine unique players required';
+  end if;
+  select exists(select 1 from public.slate_players where slate_id=slate)
+  into managed_pool;
+  for i in 1..9 loop
+    select p.position,w.salary into pos,cost
+    from public.weekly_player_salaries w
+    join public.nfl_players p on p.id=w.player_id
+    join public.games g on g.id=w.game_id
+    where w.slate_id=slate and w.player_id=picks[i] and g.slate_id=slate
+      and p.team_id in(g.home_team,g.away_team);
+    if cost is null then raise exception 'Player outside slate'; end if;
+    if managed_pool and not exists(
+      select 1 from public.slate_players sp
+      where sp.slate_id=slate and sp.player_id=picks[i]
+        and sp.available_for_game
+    ) then raise exception 'Player is not available for this slate'; end if;
+    if (i=1 and pos<>'QB') or (i in(2,3) and pos<>'RB')
+      or (i in(4,5,6) and pos<>'WR') or (i=7 and pos<>'TE')
+      or (i=8 and pos not in('RB','WR','TE')) or (i=9 and pos<>'DST')
+    then raise exception 'Invalid roster position'; end if;
+    total:=total+cost;
+  end loop;
+  if total>50000 then raise exception 'Salary cap exceeded'; end if;
+  insert into public.lineups(league_id,slate_id,user_id,submitted_at)
+  values(league,slate,actor,clock_timestamp())
+  on conflict(league_id,slate_id,user_id) do update
+    set submitted_at=excluded.submitted_at returning id into lid;
+  delete from public.lineup_players where lineup_id=lid;
+  insert into public.lineup_players(lineup_id,slot,player_id,salary_snapshot)
+  select lid,u.ordinality,u.id,w.salary
+  from unnest(picks) with ordinality u(id,ordinality)
+  join public.weekly_player_salaries w
+    on w.player_id=u.id and w.slate_id=slate;
+  insert into public.scoring_audit(league_id,slate_id,actor_id,action,detail)
+  values(league,slate,actor,'lineup_submitted',
+    jsonb_build_object('lineup_id',lid,'player_ids',picks,'salary',total));
+  return lid;
+end$$;
+
+create or replace function public.lock_slate(slate uuid) returns void
+language plpgsql security invoker set search_path='' as $$
+declare s public.slates;l record;n int;
+begin
+  select * into s from public.slates where id=slate for update;
+  if s.id is null or s.lock_at>now() then raise exception 'Not time to lock'; end if;
+  if s.status<>'upcoming' then return; end if;
+  if not exists(select 1 from public.games where slate_id=slate)
+    or s.lock_at<>(select min(kickoff) from public.games where slate_id=slate)
+  then raise exception 'Slate schedule must be verified before lock'; end if;
+  update public.slate_players set locked_at=now()
+    where slate_id=slate and locked_at is null;
+  update public.lineups lu set locked_at=now()
+    where lu.slate_id=slate and lu.submitted_at<s.lock_at
+      and exists(select 1 from public.league_members m where m.league_id=lu.league_id and m.user_id=lu.user_id)
+      and (select count(*)=9 and sum(salary_snapshot)<=50000 from public.lineup_players where lineup_id=lu.id);
+  for l in select * from public.leagues where current_season=s.season loop
+    select count(*) into n from public.lineups where league_id=l.id and slate_id=slate and locked_at is not null;
+    insert into public.weekly_point_distributions(league_id,slate_id,participant_count,scoring_percentage,maximum_scoring_positions,scoring_positions,tie_policy)
+      values(l.id,slate,n,l.scoring_percentage,l.maximum_scoring_positions,least(l.maximum_scoring_positions,round(n*l.scoring_percentage)::int),l.tie_policy)
+      on conflict do nothing;
+    insert into public.weekly_participants(league_id,slate_id,user_id,lineup_id)
+      select l.id,slate,user_id,id from public.lineups
+      where league_id=l.id and slate_id=slate and locked_at is not null
+      on conflict do nothing;
+  end loop;
+  update public.slates set status='live' where id=slate;
+end$$;
+
+revoke all on function public.import_slate(jsonb) from public,anon,authenticated;
+revoke all on function public.submit_lineup(uuid,uuid,uuid,uuid[]) from public,anon,authenticated;
+revoke all on function public.lock_slate(uuid) from public,anon,authenticated;
+grant execute on function public.import_slate(jsonb) to service_role;
+grant execute on function public.submit_lineup(uuid,uuid,uuid,uuid[]) to service_role;
+grant execute on function public.lock_slate(uuid) to service_role;

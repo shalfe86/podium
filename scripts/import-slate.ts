@@ -10,21 +10,48 @@ const input = z
   .object({
     season: z.number().int(),
     week: z.number().int().min(1).max(22),
-    teams: z.array(z.object({ id: z.string(), name: z.string() })),
+    teams: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        abbreviation: z.string().optional(),
+        provider: z.string().default('manual'),
+        provider_id: z.string().optional(),
+      }),
+    ),
     players: z.array(
       z.object({
         id: z.uuid(),
+        provider: z.string().default('manual'),
         provider_id: z.string().optional(),
         name: z.string(),
         position: z.enum(['QB', 'RB', 'WR', 'TE', 'DST']),
         team_id: z.string(),
+        injury_status: z.string().optional(),
+        jersey_number: z.number().int().min(0).max(99).optional(),
+        active: z.boolean().default(true),
+        availability_status: z
+          .enum([
+            'active',
+            'questionable',
+            'doubtful',
+            'out',
+            'inactive',
+            'injured_reserve',
+            'suspended',
+            'unknown',
+          ])
+          .default('unknown'),
+        available_for_game: z.boolean().default(true),
       }),
     ),
     games: z
       .array(
         z.object({
           id: z.uuid(),
+          provider: z.string().default('manual'),
           provider_id: z.string().optional(),
+          schedule_game_id: z.uuid().optional(),
           home_team: z.string(),
           away_team: z.string(),
           kickoff: z.iso.datetime(),

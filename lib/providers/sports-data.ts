@@ -1,6 +1,23 @@
 import 'server-only';
 import { z } from 'zod';
-import type { Game, Player, Stats } from '../domain/types';
+import type {
+  Game,
+  PlayerAvailability,
+  Position,
+  ScheduleGame,
+  Stats,
+} from '../domain/types';
+
+const availabilityStatuses = [
+  'active',
+  'questionable',
+  'doubtful',
+  'out',
+  'inactive',
+  'injured_reserve',
+  'suspended',
+  'unknown',
+] as const;
 export interface PlayerStatsUpdate {
   gameId: string;
   playerId: string;
@@ -8,13 +25,27 @@ export interface PlayerStatsUpdate {
   updatedAt: string;
 }
 export interface SportsDataProvider {
-  schedule(season: number, week: number): Promise<Game[]>;
-  players(): Promise<Player[]>;
-  teams(): Promise<{ id: string; name: string }[]>;
+  schedule(season: number, week: number): Promise<ScheduleGame[]>;
+  players(): Promise<ProviderPlayer[]>;
+  teams(): Promise<ProviderTeam[]>;
   statistics(
     gameIds: string[],
   ): Promise<{ games: Game[]; players: PlayerStatsUpdate[] }>;
-  injuries(): Promise<{ playerId: string; status: string }[]>;
+  availability(season: number, week: number): Promise<PlayerAvailability[]>;
+}
+export interface ProviderTeam {
+  id: string;
+  name: string;
+  abbreviation: string | null;
+}
+export interface ProviderPlayer {
+  id: string;
+  name: string;
+  position: Position;
+  teamId: string;
+  jerseyNumber: number | null;
+  active: boolean;
+  injuryStatus: string | null;
 }
 const statKeys = [
   'passingYards',
@@ -59,6 +90,29 @@ const game = z.object({
   awayScore: z.number().int().nonnegative(),
   clock: z.string(),
 });
+const scheduleGame = z.object({
+  id: z.uuid(),
+  season: z.number().int(),
+  week: z.number().int().min(1).max(22),
+  seasonType: z.enum(['preseason', 'regular', 'postseason']),
+  provider: z.string(),
+  providerId: z.string().nullable(),
+  kickoff: z.iso.datetime(),
+  status: z.enum([
+    'upcoming',
+    'live',
+    'halftime',
+    'final',
+    'postponed',
+    'delayed',
+    'canceled',
+  ]),
+  homeTeam: z.string(),
+  awayTeam: z.string(),
+  venue: z.string().nullable(),
+  broadcastInfo: z.record(z.string(), z.unknown()),
+  podiumEligible: z.boolean(),
+});
 // Contract adapter for a licensed feed gateway. A vendor-specific adapter can implement
 // this interface without changing any application or UI code. Not an API-Sports format.
 export class NormalizedHttpProvider implements SportsDataProvider {
@@ -80,23 +134,53 @@ export class NormalizedHttpProvider implements SportsDataProvider {
   }
   async schedule(season: number, week: number) {
     return z
-      .array(game)
+      .array(scheduleGame)
       .parse(await this.get(`/schedule?season=${season}&week=${week}`));
   }
   async teams() {
     return z
-      .array(z.object({ id: z.string(), name: z.string() }))
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          abbreviation: z.string().nullable(),
+        }),
+      )
       .parse(await this.get('/teams'));
   }
-  async players(): Promise<Player[]> {
-    throw new Error(
-      'Player identity import uses the admin catalog import until a licensed provider adapter is configured',
-    );
-  }
-  async injuries() {
+  async players() {
     return z
-      .array(z.object({ playerId: z.uuid(), status: z.string() }))
-      .parse(await this.get('/injuries'));
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          position: z.enum(['QB', 'RB', 'WR', 'TE', 'DST']),
+          teamId: z.string(),
+          jerseyNumber: z.number().int().min(0).max(99).nullable(),
+          active: z.boolean(),
+          injuryStatus: z.string().nullable(),
+        }),
+      )
+      .parse(await this.get('/players'));
+  }
+  async availability(season: number, week: number) {
+    return z
+      .array(
+        z.object({
+          playerId: z.uuid(),
+          teamId: z.string(),
+          season: z.number().int(),
+          week: z.number().int().min(1).max(22),
+          status: z.enum(availabilityStatuses),
+          injuryStatus: z.string().nullable(),
+          practiceStatus: z.string().nullable(),
+          availableForGame: z.boolean(),
+          provider: z.string(),
+          providerUpdatedAt: z.iso.datetime().nullable(),
+          capturedAt: z.iso.datetime(),
+        }),
+      )
+      .parse(await this.get(`/availability?season=${season}&week=${week}`));
   }
   async statistics(gameIds: string[]) {
     return z

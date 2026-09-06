@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 type League = {
   league_id: string;
@@ -49,13 +50,16 @@ export default function Leagues() {
   return (
     <main className="page" style={{ maxWidth: 1100 }}>
       <div className="page-heading">
-        <a className="brand" href="/">
+        <Link className="brand" href="/">
           podium.
-        </a>
+        </Link>
         <div className="button-group">
-          <a className="btn" href="/profile">
+          <Link className="btn" href="/schedule">
+            NFL schedule
+          </Link>
+          <Link className="btn" href="/profile">
             Your profile
-          </a>
+          </Link>
           <button
             className="btn"
             onClick={async () => {
@@ -133,7 +137,7 @@ export default function Leagues() {
       </div>
       <div className="history-grid" style={{ marginTop: 25 }}>
         {leagues.map((l) => (
-          <a
+          <Link
             className="history-card"
             key={l.league_id}
             href={`/leagues/${l.league_id}`}
@@ -141,15 +145,15 @@ export default function Leagues() {
             <span className="eyebrow">{l.role}</span>
             <h3>{l.leagues.name}</h3>
             <p>{l.leagues.current_season} season →</p>
-          </a>
+          </Link>
         ))}
       </div>
       {leagues.length === 0 && (
         <p className="empty-feed">
           Your leagues will appear here.{' '}
-          <a className="gold" href="/auth">
+          <Link className="gold" href="/auth">
             Sign in
-          </a>{' '}
+          </Link>{' '}
           to get started.
         </p>
       )}
