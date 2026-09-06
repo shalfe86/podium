@@ -5,7 +5,7 @@ export function browserClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key)
     throw new Error(
-      'Real accounts are not configured yet. You can explore the demo without signing in.',
+      'Supabase account configuration is unavailable. Please try again shortly.',
     );
   return createBrowserClient(url, key);
 }
