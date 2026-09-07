@@ -7,6 +7,8 @@ import type {
   ScheduleGame,
   Stats,
 } from '../domain/types';
+import { EspnProvider } from './espn-provider';
+import { createEspnStore } from './espn-store';
 
 const availabilityStatuses = [
   'active',
@@ -24,13 +26,15 @@ export interface PlayerStatsUpdate {
   stats: Stats;
   updatedAt: string;
 }
-export interface SportsDataProvider {
-  schedule(season: number, week: number): Promise<ScheduleGame[]>;
-  players(): Promise<ProviderPlayer[]>;
-  teams(): Promise<ProviderTeam[]>;
+export interface LiveSportsDataProvider {
   statistics(
     gameIds: string[],
   ): Promise<{ games: Game[]; players: PlayerStatsUpdate[] }>;
+}
+export interface SportsDataProvider extends LiveSportsDataProvider {
+  schedule(season: number, week: number): Promise<ScheduleGame[]>;
+  players(): Promise<ProviderPlayer[]>;
+  teams(): Promise<ProviderTeam[]>;
   availability(season: number, week: number): Promise<PlayerAvailability[]>;
 }
 export interface ProviderTeam {
@@ -202,10 +206,15 @@ export class NormalizedHttpProvider implements SportsDataProvider {
   }
 }
 export function sportsProvider() {
-  if (!process.env.SPORTS_DATA_URL || !process.env.SPORTS_API_KEY)
-    throw new Error('Licensed sports data provider is not configured');
-  return new NormalizedHttpProvider(
-    process.env.SPORTS_DATA_URL,
-    process.env.SPORTS_API_KEY,
-  );
+  const selected = process.env.SPORTS_DATA_PROVIDER?.toLowerCase() ?? 'espn';
+  if (selected === 'espn') return new EspnProvider(createEspnStore());
+  if (selected === 'normalized') {
+    if (!process.env.SPORTS_DATA_URL || !process.env.SPORTS_API_KEY)
+      throw new Error('Normalized sports data provider is not configured');
+    return new NormalizedHttpProvider(
+      process.env.SPORTS_DATA_URL,
+      process.env.SPORTS_API_KEY,
+    );
+  }
+  throw new Error(`Unsupported sports data provider: ${selected}`);
 }

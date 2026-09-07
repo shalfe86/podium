@@ -43,9 +43,9 @@ The connected flow uses `/leagues/[id]`: build a lineup, inspect current or hist
 
 ## Sports provider and catalog import
 
-No vendor response contract is guessed. `SportsDataProvider` defines replaceable normalized schedule, team, player, availability, and statistics methods. `NormalizedHttpProvider` is a working HTTPS adapter for a **feed gateway using Podium's normalized contract**. ESPN or a future licensed source can be implemented behind that boundary without leaking provider response shapes into the application. A vendor-specific adapter has not been configured yet.
+`SportsDataProvider` defines the replaceable provider boundary. ESPN is the default live provider and needs no API key. Its scoreboard and game-summary parsing stays inside `lib/providers/`; the sync endpoint receives only Podium game/player IDs and normalized cumulative statistics. Set `SPORTS_DATA_PROVIDER=normalized` to use the existing HTTPS gateway adapter for a future licensed feed.
 
-Set `SPORTS_DATA_URL` and `SPORTS_API_KEY` for a gateway. `GET /statistics?games=<internal UUIDs>` must return:
+For a licensed gateway, set `SPORTS_DATA_PROVIDER=normalized`, `SPORTS_DATA_URL`, and `SPORTS_API_KEY`. `GET /statistics?games=<internal UUIDs>` must return:
 
 ```json
 {
@@ -72,7 +72,9 @@ Set `SPORTS_DATA_URL` and `SPORTS_API_KEY` for a gateway. `GET /statistics?games
 }
 ```
 
-Responses contain cumulative statistics, not deltas. Omitted stats in an update mean zero, so send the complete current stat record. Older/equal timestamps do not replace a newer player record. The gateway maps provider IDs to internal UUIDs and supplies complete game state. Actual stat differences generate the activity feed; cumulative changes are not mislabeled as individual plays. The backend fetches once per active slate using a database lease, stores raw stats centrally, computes scores, and publishes results through Supabase. Browsers subscribe to league-filtered changes and use a 60-second backend fallback refresh; browsers never call the sports provider.
+Responses contain cumulative statistics, not deltas. Providers should send the complete current stat record; omitted fields preserve the last valid stored value. Actual stat differences generate the activity feed, while unchanged values do not advance the scoring version. The backend fetches once per active slate using a database lease, stores raw stats centrally, computes scores, and publishes results through Supabase. Browsers subscribe to league-filtered changes and use a 60-second backend fallback refresh; browsers never call the sports provider.
+
+The ESPN adapter calls the public scoreboard once per slate date and requests detailed summaries only for in-progress games and games making their final transition. Halftime and already-final games do not receive repeated summary requests. ESPN IDs are resolved through `provider_games`, `provider_players`, and `provider_teams`; Podium IDs remain canonical. Raw scoreboard and summary payloads are retained in `provider_fetches`. Incoming partial player records are merged with the last valid stats, and unchanged values skip database ingestion and lineup recalculation.
 
 The scheduler skips slates before kickoff, after finalization, and more than 14 hours after the lock time. Unresolved slates past that safety window require operator review. To incorporate a later provider correction, an operator must intentionally reopen the affected slate for sync, then allow it to re-finalize, or use a documented commissioner adjustment. Schedule changes after publication require operator review; cancelled/postponed games are not silently treated as final.
 
@@ -85,6 +87,8 @@ pnpm exec tsx scripts/import-slate.ts slate.json salaries.csv
 Load environment variables into the shell first. JSON has `season`, `week`, `teams` (`id`, `name`, optional `abbreviation`, `provider`, `provider_id`), `players` (`id` UUID, `name`, `position`, `team_id`, with optional provider ID, injury/availability status, jersey number, and active flags), and `games` (`id` UUID, home/away teams, kickoff, with optional provider ID and full-schedule game ID). CSV header is exactly `player_id,game_id,salary`, followed by UUID/UUID/integer rows. The transactional import creates the immutable weekly player pool, records provider mappings, validates Sunday afternoon kickoff times, rejects past kickoffs and duplicate slates, and stores the original catalog in the audit log. Unavailable players are rejected in both the UI and the submission transaction. No DraftKings scraping is used. Global sports-catalog administration is restricted to server-side platform operators rather than ordinary league commissioners.
 
 For the one-time 2026 catalog bootstrap, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` locally and run `pnpm sync:espn 2026`. This imports ESPN's regular-season schedule, team roster catalog, stable provider mappings, synthetic D/ST players, and current Week 1 roster availability. It does not invent salaries or publish a contest slate; provide an approved salary catalog through `import-slate.ts` before opening lineup submissions. ESPN's public endpoints are unofficial and can change without notice, so the script records raw schedule and roster responses in `provider_fetches` for audit and replay.
+
+For a safe read-only completed-game check, run `pnpm verify:espn <event-id>`. With Supabase environment variables loaded, the report also verifies the existing Podium mappings, current stat rows, changed rows, and affected lineups without writing to the database.
 
 ## Security and data model
 

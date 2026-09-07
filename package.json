@@ -14,6 +14,7 @@
     "dev:sites": "vinext dev",
     "build:sites": "vinext build",
     "sync:espn": "tsx scripts/sync-espn-catalog.ts",
+    "verify:espn": "tsx scripts/verify-espn-event.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -152,6 +152,46 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
     ).rows[0].participant_count,
     1,
   );
+  await db.query('select ingest_stats($1,$2,$3)', [
+    slate,
+    JSON.stringify([
+      {
+        gameId: game,
+        playerId: picks[0],
+        stats: { passingYards: 80 },
+        fantasyPoints: 3.2,
+        updatedAt: '2025-10-19T17:10:00Z',
+      },
+    ]),
+    JSON.stringify([
+      {
+        id: game,
+        status: 'live',
+        clock: 'Q1 10:00',
+        homeScore: 0,
+        awayScore: 0,
+      },
+    ]),
+  ]);
+  await db.query('select ingest_stats($1,$2,$3)', [
+    slate,
+    JSON.stringify([
+      {
+        gameId: game,
+        playerId: picks[0],
+        stats: { passingYards: 145 },
+        fantasyPoints: 5.8,
+        updatedAt: '2025-10-19T17:20:00Z',
+      },
+    ]),
+    '[]',
+  ]);
+  const currentStats = await db.query<{ rows: string; yards: string }>(
+    `select count(*)::text rows,max((stats->>'passingYards')::int)::text yards
+     from player_game_stats where game_id=$1 and player_id=$2`,
+    [game, picks[0]],
+  );
+  assert.deepEqual(currentStats.rows[0], { rows: '1', yards: '145' });
   await assert.rejects(
     db.query('select persist_results($1,$2,0,$3,true)', [
       league,
@@ -160,12 +200,12 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
     ]),
   );
   await db.query(`update games set status='final' where id=$1`, [game]);
-  await db.query('select persist_results($1,$2,0,$3,true)', [
+  await db.query('select persist_results($1,$2,2,$3,true)', [
     league,
     slate,
     JSON.stringify([{ id: user, score: 100, tied: false }]),
   ]);
-  await db.query('select persist_results($1,$2,0,$3,true)', [
+  await db.query('select persist_results($1,$2,2,$3,true)', [
     league,
     slate,
     JSON.stringify([{ id: user, score: 100, tied: false }]),
@@ -178,8 +218,8 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
     ).rows[0].revision,
     1,
   );
-  await db.query('update slates set stats_version=1 where id=$1', [slate]);
-  await db.query('select persist_results($1,$2,1,$3,true)', [
+  await db.query('update slates set stats_version=3 where id=$1', [slate]);
+  await db.query('select persist_results($1,$2,3,$3,true)', [
     league,
     slate,
     JSON.stringify([{ id: user, score: 110, tied: false }]),
@@ -234,7 +274,7 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
         'select stats_version from slates',
       )
     ).rows[0].stats_version,
-    2,
+    4,
   );
   assert.equal(
     (
