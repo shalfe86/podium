@@ -49,6 +49,7 @@ type Contest = {
   pool: {
     player_id: string;
     salary: number;
+    expected_fantasy_points: number | null;
     game_id: string;
     nfl_players: {
       name: string;
@@ -262,7 +263,7 @@ export function ConnectedLeague({
             : p.games.home_team,
         gameId: p.game_id,
         salary: p.salary,
-        average: 0,
+        average: Number(p.expected_fantasy_points ?? 0),
         status:
           availability?.availability_status ??
           p.nfl_players.injury_status ??

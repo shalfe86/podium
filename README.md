@@ -84,6 +84,24 @@ Publish a catalog before kickoff:
 pnpm exec tsx scripts/import-slate.ts slate.json salaries.csv
 ```
 
+When projections and prior-season game statistics have already been imported,
+Podium can generate its own weekly salaries. The dry run reports eligible games,
+position coverage, salary ranges, and the cheapest valid lineup without writing
+anything. Add `--publish` only after reviewing that report:
+
+```sh
+pnpm publish:slate 2026 1
+pnpm publish:slate 2026 1 --publish
+```
+
+The `podium_projection_v1` model uses the median per-game season projection,
+blended 75/25 with the prior-season game average when both exist. A player with
+only one source uses that source. D/ST uses prior-season team-game scoring as its
+fallback. Salaries are rounded to $100 within position-specific bands, and the
+publisher refuses to continue unless every roster position is available and a
+valid lineup fits beneath the $50,000 cap. Published expected points and pricing
+inputs remain attached to the weekly salary snapshot for display and audit.
+
 Load environment variables into the shell first. JSON has `season`, `week`, `teams` (`id`, `name`, optional `abbreviation`, `provider`, `provider_id`), `players` (`id` UUID, `name`, `position`, `team_id`, with optional provider ID, injury/availability status, jersey number, and active flags), and `games` (`id` UUID, home/away teams, kickoff, with optional provider ID and full-schedule game ID). CSV header is exactly `player_id,game_id,salary`, followed by UUID/UUID/integer rows. The transactional import creates the immutable weekly player pool, records provider mappings, validates Sunday afternoon kickoff times, rejects past kickoffs and duplicate slates, and stores the original catalog in the audit log. Unavailable players are rejected in both the UI and the submission transaction. No DraftKings scraping is used. Global sports-catalog administration is restricted to server-side platform operators rather than ordinary league commissioners.
 
 For the one-time 2026 catalog bootstrap, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` locally and run `pnpm sync:espn 2026`. This imports ESPN's regular-season schedule, team roster catalog, stable provider mappings, synthetic D/ST players, and current Week 1 roster availability. It does not invent salaries or publish a contest slate; provide an approved salary catalog through `import-slate.ts` before opening lineup submissions. ESPN's public endpoints are unofficial and can change without notice, so the script records raw schedule and roster responses in `provider_fetches` for audit and replay.

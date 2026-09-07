@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { canonicalTeamId } from '../lib/domain/salary';
 
 const season = Number(process.argv[2] ?? new Date().getFullYear());
 const baseUrl =
@@ -142,9 +143,9 @@ const now = new Date().toISOString();
 await upsert(
   'nfl_teams',
   [...teams.values()].map((team) => ({
-    id: team.abbreviation,
+    id: canonicalTeamId(team.abbreviation),
     name: team.displayName,
-    abbreviation: team.abbreviation,
+    abbreviation: canonicalTeamId(team.abbreviation),
   })),
   'id',
 );
@@ -153,7 +154,7 @@ await upsert(
   [...teams.values()].map((team) => ({
     provider_id: 'espn',
     external_id: team.id,
-    team_id: team.abbreviation,
+    team_id: canonicalTeamId(team.abbreviation),
     display_name: team.displayName,
     last_seen_at: now,
   })),
@@ -193,7 +194,7 @@ const playerRows = eligible.map(({ athlete, team }) => {
     provider_id: athlete.id,
     name: athlete.fullName,
     position: athlete.position?.abbreviation,
-    team_id: team.abbreviation,
+    team_id: canonicalTeamId(team.abbreviation),
     injury_status: athlete.status?.name ?? null,
     jersey_number: athlete.jersey ? Number(athlete.jersey) : null,
     active:
@@ -208,7 +209,7 @@ const dstRows = [...teams.values()].map((team) => ({
   provider_id: `team:${team.id}:dst`,
   name: `${team.displayName} D/ST`,
   position: 'DST',
-  team_id: team.abbreviation,
+  team_id: canonicalTeamId(team.abbreviation),
   injury_status: null,
   jersey_number: null,
   active: true,
@@ -240,11 +241,13 @@ const scheduleRows = events.map((event) => {
     season_type: 'regular',
     kickoff: event.date,
     status: status(event),
-    home_team: home.abbreviation,
-    away_team: away.abbreviation,
+    home_team: canonicalTeamId(home.abbreviation),
+    away_team: canonicalTeamId(away.abbreviation),
     venue: event.competitions?.[0]?.venue?.fullName ?? null,
     broadcast_info: { broadcasts: event.competitions?.[0]?.broadcasts ?? [] },
-    metadata: { name: `${away.abbreviation} at ${home.abbreviation}` },
+    metadata: {
+      name: `${canonicalTeamId(away.abbreviation)} at ${canonicalTeamId(home.abbreviation)}`,
+    },
     last_synced_at: now,
   };
 });

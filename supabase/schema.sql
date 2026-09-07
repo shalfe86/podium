@@ -22,7 +22,7 @@ create table public.games(id uuid primary key default gen_random_uuid(),provider
 create index games_schedule_game on public.games(schedule_game_id);
 create unique index games_provider_external_id_key on public.games(provider,provider_id) where provider_id is not null;
 create index games_slate on public.games(slate_id);
-create table public.weekly_player_salaries(slate_id uuid not null references public.slates(id),player_id uuid not null references public.nfl_players(id),game_id uuid not null references public.games(id),salary int not null check(salary between 100 and 50000),source text not null,primary key(slate_id,player_id));
+create table public.weekly_player_salaries(slate_id uuid not null references public.slates(id),player_id uuid not null references public.nfl_players(id),game_id uuid not null references public.games(id),salary int not null check(salary between 100 and 50000),source text not null,expected_fantasy_points numeric(6,2) check(expected_fantasy_points is null or expected_fantasy_points>=0),pricing_detail jsonb not null default '{}'::jsonb,primary key(slate_id,player_id));
 create index salaries_game on public.weekly_player_salaries(game_id);
 create table public.lineups(id uuid primary key default gen_random_uuid(),league_id uuid not null references public.leagues(id),slate_id uuid not null references public.slates(id),user_id uuid not null references public.profiles(id),submitted_at timestamptz not null default now(),locked_at timestamptz,unique(league_id,slate_id,user_id));
 create index lineups_slate on public.lineups(slate_id,league_id);
@@ -420,3 +420,86 @@ revoke all on function public.lock_slate(uuid) from public,anon,authenticated;
 grant execute on function public.import_slate(jsonb) to service_role;
 grant execute on function public.submit_lineup(uuid,uuid,uuid,uuid[]) to service_role;
 grant execute on function public.lock_slate(uuid) to service_role;
+
+-- Provider-specific projection snapshots and historical non-slate game stats.
+create table public.player_projections(
+  id bigint generated always as identity primary key,
+  player_id uuid not null references public.nfl_players(id) on delete cascade,
+  provider_id text not null references public.sports_providers(id),
+  season int not null check(season between 2000 and 2100),
+  week int not null default 0 check(week between 0 and 22),
+  projection_type text not null default 'season' check(projection_type in ('season','weekly')),
+  projected_fantasy_points numeric(10,2),
+  projected_ppg numeric(10,2),
+  projected_stats jsonb not null default '{}'::jsonb,
+  source_url text,
+  provider_projection_id text,
+  provider_updated_at timestamptz,
+  retrieved_at timestamptz not null default now(),
+  metadata jsonb not null default '{}'::jsonb,
+  check((projection_type='season' and week=0) or (projection_type='weekly' and week between 1 and 22))
+);
+create index player_projections_lookup on public.player_projections(player_id,season,week,projection_type,provider_id,retrieved_at desc);
+create index player_projections_provider on public.player_projections(provider_id,season,week,retrieved_at desc);
+create unique index player_projections_provider_key on public.player_projections(provider_id,provider_projection_id) where provider_projection_id is not null;
+
+create table public.team_game_stats(
+  game_id uuid not null references public.games(id) on delete cascade,
+  team_id text not null references public.nfl_teams(id),
+  opponent_team_id text not null references public.nfl_teams(id),
+  provider_id text not null references public.sports_providers(id),
+  stats jsonb not null default '{}'::jsonb,
+  fantasy_points numeric(10,2),
+  provider_updated_at timestamptz,
+  retrieved_at timestamptz not null default now(),
+  metadata jsonb not null default '{}'::jsonb,
+  primary key(game_id,team_id), check(team_id<>opponent_team_id)
+);
+create index team_game_stats_team on public.team_game_stats(team_id,game_id);
+create index team_game_stats_opponent on public.team_game_stats(opponent_team_id,game_id);
+create index team_game_stats_provider on public.team_game_stats(provider_id,retrieved_at desc);
+
+create table public.historical_player_game_stats(
+  schedule_game_id uuid not null references public.nfl_schedule_games(id) on delete cascade,
+  player_id uuid not null references public.nfl_players(id) on delete cascade,
+  season int not null check(season between 2000 and 2100), week int not null check(week between 1 and 22),
+  team_id text not null references public.nfl_teams(id), opponent_team_id text not null references public.nfl_teams(id),
+  stats jsonb not null default '{}'::jsonb, fantasy_points numeric(10,2), provider_id text not null references public.sports_providers(id),
+  provider_updated_at timestamptz, source_row jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(),
+  primary key(schedule_game_id,player_id), check(team_id<>opponent_team_id)
+);
+create index historical_player_stats_player on public.historical_player_game_stats(player_id,season,week);
+create index historical_player_stats_opponent on public.historical_player_game_stats(opponent_team_id,season,week);
+
+create table public.historical_team_game_stats(
+  schedule_game_id uuid not null references public.nfl_schedule_games(id) on delete cascade,
+  team_id text not null references public.nfl_teams(id), opponent_team_id text not null references public.nfl_teams(id),
+  season int not null check(season between 2000 and 2100), week int not null check(week between 1 and 22),
+  stats jsonb not null default '{}'::jsonb, fantasy_points numeric(10,2), provider_id text not null references public.sports_providers(id),
+  provider_updated_at timestamptz, source_row jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(),
+  primary key(schedule_game_id,team_id), check(team_id<>opponent_team_id)
+);
+create index historical_team_stats_team on public.historical_team_game_stats(team_id,season,week);
+create index historical_team_stats_opponent on public.historical_team_game_stats(opponent_team_id,season,week);
+
+alter table public.player_projections enable row level security;
+alter table public.team_game_stats enable row level security;
+alter table public.historical_player_game_stats enable row level security;
+alter table public.historical_team_game_stats enable row level security;
+grant select on public.player_projections,public.team_game_stats,public.historical_player_game_stats,public.historical_team_game_stats to authenticated;
+grant all on public.player_projections,public.team_game_stats,public.historical_player_game_stats,public.historical_team_game_stats to service_role;
+grant usage,select on sequence public.player_projections_id_seq to service_role;
+create policy player_projections_read on public.player_projections for select to authenticated using ((select auth.uid()) is not null);
+create policy team_game_stats_read on public.team_game_stats for select to authenticated using ((select auth.uid()) is not null);
+create policy historical_player_stats_read on public.historical_player_game_stats for select to authenticated using ((select auth.uid()) is not null);
+create policy historical_team_stats_read on public.historical_team_game_stats for select to authenticated using ((select auth.uid()) is not null);
+
+do $$
+begin
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='player_game_stats') then
+    alter publication supabase_realtime add table public.player_game_stats;
+  end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='team_game_stats') then
+    alter publication supabase_realtime add table public.team_game_stats;
+  end if;
+end$$;
