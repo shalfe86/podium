@@ -203,7 +203,7 @@ function fixture() {
 
 void test('contest queries select the explicit public field whitelist, including nested joins', async () => {
   const f = fixture();
-  await loadContest(f.db, leagueId, slateId, userId);
+  await loadContest(f.db, leagueId, slateId, userId, f.db);
   assert.equal(f.calls.length, 8);
   assert.deepEqual(
     Object.fromEntries(f.calls.map((call) => [call.table, call.select])),
@@ -229,7 +229,7 @@ void test('membership resolves before any contest query is constructed or execut
   });
   f.outcomes.set('league_members', () => membership);
   f.onExecute.set('league_members', markMembershipStarted);
-  const loading = loadContest(f.db, leagueId, slateId, userId);
+  const loading = loadContest(f.db, leagueId, slateId, userId, f.db);
   await started;
   assert.deepEqual(
     f.calls.map((call) => call.table),
@@ -258,7 +258,7 @@ for (const [name, membership] of [
   void test(`${name} rejects before any contest read and hides membership diagnostics`, async () => {
     const f = fixture();
     f.outcomes.set('league_members', () => membership);
-    await assert.rejects(loadContest(f.db, leagueId, slateId, userId), {
+    await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), {
       message: 'Membership permission required',
     });
     assert.deepEqual(
@@ -275,7 +275,7 @@ void test('membership transport rejection cannot start contest reads', async () 
   f.outcomes.set('league_members', async () => {
     throw error;
   });
-  await assert.rejects(loadContest(f.db, leagueId, slateId, userId), error);
+  await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), error);
   assert.deepEqual(
     f.calls.map((call) => call.table),
     ['league_members'],
@@ -284,7 +284,7 @@ void test('membership transport rejection cannot start contest reads', async () 
 
 void test('all contest reads are scoped and live events request only the latest twenty', async () => {
   const f = fixture();
-  await loadContest(f.db, leagueId, slateId, userId);
+  await loadContest(f.db, leagueId, slateId, userId, f.db);
   const expectedFilters: Record<Table, [string, string][]> = {
     league_members: [
       ['league_id', leagueId],
@@ -322,7 +322,7 @@ void test('all contest reads are scoped and live events request only the latest 
 
 void test('contest DTO preserves public response fields and removes raw pricing and provider details', async () => {
   const f = fixture();
-  const response = await loadContest(f.db, leagueId, slateId, userId);
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
   assert.deepEqual(Object.keys(response).sort(), [
     'availability',
     'distribution',
@@ -379,7 +379,7 @@ void test('empty contests return an empty pool and no distribution', async () =>
   for (const table of Object.keys(expectedSelects) as Table[]) {
     if (table !== 'league_members') f.data[table] = [];
   }
-  assert.deepEqual(await loadContest(f.db, leagueId, slateId, userId), {
+  assert.deepEqual(await loadContest(f.db, leagueId, slateId, userId, f.db), {
     pool: [],
     lineups: [],
     results: [],
@@ -399,7 +399,7 @@ for (const table of Object.keys(expectedSelects) as Table[]) {
       data: f.data[table],
       error: { message: `${table} unavailable` },
     }));
-    await assert.rejects(loadContest(f.db, leagueId, slateId, userId), {
+    await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), {
       message: `${table} unavailable`,
     });
     assert.equal(f.executed[0], 'league_members');
@@ -413,7 +413,7 @@ void test('a rejected contest query propagates failure instead of returning part
   f.outcomes.set('weekly_results', async () => {
     throw error;
   });
-  await assert.rejects(loadContest(f.db, leagueId, slateId, userId), error);
+  await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), error);
 });
 
 void test('public pricing accepts only finite numeric confidence within the inclusive 0–1 range', () => {

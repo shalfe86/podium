@@ -7,9 +7,12 @@ export const dynamic = 'force-dynamic';
 export default async function SchedulePage({
   searchParams,
 }: {
-  searchParams: Promise<{ season?: string; week?: string }>;
+  searchParams: Promise<{ season?: string; week?: string; league?: string }>;
 }) {
   const params = await searchParams;
+  const rawLeagueId = params.league;
+  const leagueId = rawLeagueId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawLeagueId) ? rawLeagueId : null;
+  const returnHref = leagueId ? `/leagues/${leagueId}` : '/leagues';
   const seasonValue = Number(params.season ?? new Date().getFullYear());
   const season =
     Number.isInteger(seasonValue) && seasonValue >= 2000 && seasonValue <= 2100
@@ -33,10 +36,10 @@ export default async function SchedulePage({
           podium<span className="gold">.</span>
         </Link>
         <div className="button-group">
-          <Link className="btn" href="/leagues">
-            Leagues
+          <Link className="btn" href={returnHref}>
+            {leagueId ? 'Return to league' : 'Leagues'}
           </Link>
-          <Link className="btn" href="/profile">
+          <Link className="btn" href={`/profile${leagueId ? `?league=${leagueId}` : ''}`}>
             Profile
           </Link>
         </div>
@@ -64,6 +67,7 @@ export default async function SchedulePage({
             </select>
           </label>
           <input type="hidden" name="season" value={season} />
+          {leagueId && <input type="hidden" name="league" value={leagueId} />}
           <button className="btn" type="submit" style={{ marginLeft: 8 }}>
             View
           </button>

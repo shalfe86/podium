@@ -17,6 +17,7 @@ export function PlayerCard({
   busy,
   onToggle,
   onDetails,
+  id,
 }: {
   player: LineupPlayer;
   game?: Game;
@@ -26,9 +27,13 @@ export function PlayerCard({
   busy: boolean;
   onToggle: () => void;
   onDetails: () => void;
+  id?: string;
 }) {
   return (
-    <article className={`player-card ${selected ? 'is-selected' : ''}`}>
+    <article
+      id={id}
+      className={`player-card ${selected ? 'is-selected' : ''}`}
+    >
       <button
         type="button"
         className="player-detail-button"

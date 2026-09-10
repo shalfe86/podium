@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { adminClient } from '@/lib/supabase/server';
+import { redactLineups } from '@/lib/server/lineup-privacy';
 
 /** Existing response names are stable; privileged model/provider payloads stay server-side. */
 export const CONTEST_SELECT = {
@@ -39,6 +41,7 @@ export async function loadContest(
   league: string,
   slate: string,
   userId: string,
+  adminDb: SupabaseClient = adminClient()
 ) {
   const membership = await db
     .from('league_members')
@@ -53,7 +56,7 @@ export async function loadContest(
       .from('weekly_player_salaries')
       .select(CONTEST_SELECT.pool)
       .eq('slate_id', slate),
-    db
+    adminDb
       .from('lineups')
       .select(CONTEST_SELECT.lineups)
       .eq('league_id', league)
@@ -91,12 +94,16 @@ export async function loadContest(
     string,
     unknown
   > & { pricing_detail: unknown })[];
+
+  const rawLineups = responses[1].data as { user_id: string; lineup_players: { player_id: string; slot: number }[] }[] | null;
+  const lineups = redactLineups(rawLineups, pool, userId);
+
   return {
     pool: pool.map((row) => {
       const { pricing_detail, ...fields } = row;
       return { ...fields, ...publicPricingDetail(pricing_detail) };
     }),
-    lineups: responses[1].data,
+    lineups,
     results: responses[2].data,
     distribution: responses[3].data?.[0] ?? null,
     stats: responses[4].data,

@@ -1,8 +1,22 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
+import { useSearchParams } from 'next/navigation';
+
+function ProfileReturnLink() {
+  const searchParams = useSearchParams();
+  const rawLeagueId = searchParams.get('league');
+  const leagueId = rawLeagueId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawLeagueId) ? rawLeagueId : null;
+  const returnHref = leagueId ? `/leagues/${leagueId}` : '/leagues';
+  return (
+    <Link href={returnHref} className="gold">
+      ← {leagueId ? 'Return to league' : 'Your leagues'}
+    </Link>
+  );
+}
+
 export default function Profile() {
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('');
@@ -71,9 +85,9 @@ export default function Profile() {
   }
   return (
     <main className="page" style={{ maxWidth: 600 }}>
-      <Link href="/leagues" className="gold">
-        ← Your leagues
-      </Link>
+      <Suspense fallback={<Link href="/leagues" className="gold">← Your leagues</Link>}>
+        <ProfileReturnLink />
+      </Suspense>
       <h1 style={{ margin: '25px 0' }}>Make it yours.</h1>
       <section className="panel">
         <div className="panel-heading">

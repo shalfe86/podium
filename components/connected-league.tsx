@@ -538,12 +538,12 @@ function ConnectedLeagueView({
       icon: Users,
       href: `/leagues/${leagueId}?view=members`,
     },
-    { id: 'profile', label: 'Your profile', icon: UserRound, href: '/profile' },
+    { id: 'profile', label: 'Your profile', icon: UserRound, href: `/profile?league=${leagueId}` },
     {
       id: 'schedule',
       label: 'NFL schedule',
       icon: CalendarDays,
-      href: '/schedule',
+      href: `/schedule?league=${leagueId}`,
     },
     {
       id: 'switch',
@@ -1235,6 +1235,18 @@ function ConnectedLeagueView({
               </p>
             )}
             {selectedLineup?.playerIds.map((id, i) => {
+              if (id === 'hidden') {
+                return (
+                  <div className="slot-row" key={`hidden-${i}`}>
+                    <span className="position">
+                      {['QB', 'RB', 'RB', 'WR', 'WR', 'WR', 'TE', 'FLEX', 'DST'][i]}
+                    </span>
+                    <div style={{ flex: 1, color: 'var(--muted)' }}>
+                      <strong>Hidden until kickoff</strong>
+                    </div>
+                  </div>
+                );
+              }
               const p = players.find((p) => p.id === id);
               return (
                 <div className="slot-row" key={id}>

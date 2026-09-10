@@ -64,6 +64,7 @@ export function canonicalTeamId(teamId: string) {
   return teamId === 'WSH' ? 'WAS' : teamId;
 }
 
+import type { Position } from './types';
 export function playerIdentity(teamId: string, position: Position, rawName: string) {
   let name = rawName
     .normalize('NFKD')

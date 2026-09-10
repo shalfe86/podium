@@ -273,6 +273,7 @@ export function Builder({
           reasonFor={reasonFor}
           onToggle={toggle}
           onDetails={setSelected}
+          excessSalary={minimum !== null ? 50000 - salary - minimum : 50000 - salary}
         />
         <section className="panel desktop-lineup-summary">
           <LineupSummary {...summaryProps} />

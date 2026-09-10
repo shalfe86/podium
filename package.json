@@ -22,7 +22,8 @@
     "import:research": "tsx scripts/import-research-data.ts",
     "reconcile:slate": "node --conditions=react-server --import tsx scripts/reconcile-slate.ts",
     "verify:espn": "tsx scripts/verify-espn-event.ts",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --conditions react-server --import tsx --test tests/*.test.ts",
+    "test:coverage": "node --conditions react-server --import tsx --experimental-test-coverage --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

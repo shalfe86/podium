@@ -163,3 +163,4 @@ CLI parsing and catalog/CSV loading — Builds an operator-approved catalog and 
 `ingest_stats(slate, updates, game_updates)` — Timestamp-aware stats/game upsert, live event creation, stats version increment.
 
 `adjust_score(actor, league, slate, member, adjustment, explanation)` — Finalized-week commissioner correction and audit.
+
