@@ -22,23 +22,64 @@ void test('salary model rounds to hundreds and respects position bands', () => {
   assert.throws(() => salaryFor('WR', -1));
 });
 
-void test('projection totals become per-game values and malformed PPG is ignored', () => {
-  assert.equal(
-    projectionPerGame({
-      projectionType: 'season',
-      projectedFantasyPoints: 340,
-      projectedPpg: 999,
-    }),
-    20,
-  );
+void test('normal valid PPG', () => {
   assert.equal(
     projectionPerGame({
       projectionType: 'weekly',
-      projectedFantasyPoints: 18.5,
-      projectedPpg: null,
+      projectedFantasyPoints: null,
+      projectedPpg: 18.5,
     }),
     18.5,
   );
+});
+
+void test('anomalously high PPG invalidates projection', () => {
+  assert.equal(
+    projectionPerGame({
+      projectionType: 'weekly',
+      projectedFantasyPoints: null,
+      projectedPpg: 320,
+    }),
+    null,
+  );
+});
+
+void test('confirmed season-total normalization', () => {
+  assert.equal(
+    projectionPerGame({
+      projectionType: 'season',
+      projectedFantasyPoints: null,
+      projectedPpg: 340,
+    }),
+    20,
+  );
+});
+
+void test('consensus with one valid provider plus one invalid provider', () => {
+  const p1 = projectionPerGame({
+    projectionType: 'weekly',
+    projectedFantasyPoints: null,
+    projectedPpg: 18.5,
+  });
+  const p2 = projectionPerGame({
+    projectionType: 'weekly',
+    projectedFantasyPoints: null,
+    projectedPpg: 320,
+  });
+  const valid = [p1, p2].filter((value): value is number => value !== null);
+  assert.equal(median(valid), 18.5);
+  assert.equal(expectedPoints(median(valid), 16), 17.875);
+});
+
+void test('consensus with no valid provider remaining falls back to historical', () => {
+  const p1 = projectionPerGame({
+    projectionType: 'weekly',
+    projectedFantasyPoints: null,
+    projectedPpg: 320,
+  });
+  const valid = [p1].filter((value): value is number => value !== null);
+  assert.equal(median(valid), null);
+  assert.equal(expectedPoints(median(valid), 16), 16);
 });
 
 void test('median and provider team aliases are deterministic', () => {

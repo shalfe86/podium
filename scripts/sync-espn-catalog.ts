@@ -179,10 +179,17 @@ const rosters = await Promise.all(
   }),
 );
 const players = new Map<string, { athlete: Athlete; team: Team }>();
-for (const { team, roster } of rosters)
-  for (const group of roster.athletes ?? [])
-    for (const athlete of group.items ?? [])
-      if (athlete.id) players.set(athlete.id, { athlete, team });
+for (const { team, roster } of rosters) {
+  for (const item of (roster.athletes as any[]) ?? []) {
+    if (item.items && Array.isArray(item.items)) {
+      for (const athlete of item.items) {
+        if (athlete.id) players.set(athlete.id, { athlete, team });
+      }
+    } else {
+      if (item.id) players.set(item.id, { athlete: item, team });
+    }
+  }
+}
 const eligible = [...players.values()].filter(({ athlete }) =>
   ['QB', 'RB', 'WR', 'TE'].includes(athlete.position?.abbreviation ?? ''),
 );

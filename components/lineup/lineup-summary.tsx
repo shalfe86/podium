@@ -1,0 +1,183 @@
+'use client';
+
+import { Check, Lock, X } from 'lucide-react';
+import { useId } from 'react';
+import { ROSTER } from '@/lib/domain/scoring';
+import type { LineupPlayer } from './player-detail-drawer';
+
+export function CompactLineupSummary({
+  remaining,
+  count,
+  locked,
+  onReview,
+}: {
+  remaining: number;
+  count: number;
+  locked: boolean;
+  onReview: () => void;
+}) {
+  return (
+    <div className="compact-lineup-summary">
+      <div>
+        <span>Salary left</span>
+        <strong className={remaining < 0 ? 'unavailable' : 'gold'}>
+          ${remaining.toLocaleString()}
+        </strong>
+      </div>
+      <div>
+        <span>Roster</span>
+        <strong>
+          {count}
+          <small> / 9</small>
+        </strong>
+      </div>
+      <button className="btn" type="button" onClick={onReview}>
+        {locked ? <Lock size={16} aria-hidden="true" /> : null}Review
+      </button>
+    </div>
+  );
+}
+
+export function LineupSummary({
+  ids,
+  players,
+  salary,
+  locked,
+  busy,
+  errors,
+  saved,
+  dirty,
+  onRemove,
+  onDetails,
+  onSubmit,
+}: {
+  ids: string[];
+  players: LineupPlayer[];
+  salary: number;
+  locked: boolean;
+  busy: boolean;
+  errors: string[];
+  saved: boolean;
+  dirty: boolean;
+  onRemove: (index: number) => void;
+  onDetails: (player: LineupPlayer) => void;
+  onSubmit: () => void;
+}) {
+  const openSlots = ids.filter((id) => !id).length;
+  const validationId = useId();
+  return (
+    <>
+      <div className="panel-heading">
+        <h2>Your starting nine</h2>
+        <span className="pill">
+          {locked ? 'LOCKED' : saved && !dirty ? 'SUBMITTED' : 'DRAFT'}
+        </span>
+      </div>
+      <div className="salary-head">
+        <div>
+          <small>Salary remaining</small>
+          <strong className={salary > 50000 ? 'unavailable mono' : 'gold mono'}>
+            ${(50000 - salary).toLocaleString()}
+          </strong>
+        </div>
+        <div>
+          <small>
+            {openSlots ? `Per open slot · ${openSlots} left` : 'Salary used'}
+          </small>
+          <strong className="mono">
+            $
+            {(openSlots
+              ? Math.floor(Math.max(0, 50000 - salary) / openSlots)
+              : salary
+            ).toLocaleString()}
+          </strong>
+        </div>
+      </div>
+      {ROSTER.map((slot, i) => {
+        const p = players.find((player) => player.id === ids[i]);
+        return (
+          <div className="slot-row" key={i}>
+            <span className="position">{slot}</span>
+            <div className="slot-player">
+              {p ? (
+                <button
+                  type="button"
+                  className="player-detail-button"
+                  onClick={() => onDetails(p)}
+                  aria-label={`Details for ${p.name}`}
+                >
+                  <strong>{p.name}</strong>
+                  <span>
+                    {p.team} · ${p.salary.toLocaleString()}
+                    {p.available === false ? ' · Unavailable' : ''}
+                  </span>
+                </button>
+              ) : (
+                <span className="empty-slot">
+                  {ids[i]
+                    ? 'Player no longer in pool'
+                    : `Select ${slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}`}
+                </span>
+              )}
+            </div>
+            {ids[i] && !locked && (
+              <button
+                type="button"
+                className="player-toggle"
+                aria-label={`Remove ${p?.name ?? 'unavailable player'}`}
+                disabled={busy}
+                onClick={() => onRemove(i)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <div className="lineup-submit">
+        {!locked && (
+          <output id={validationId} className="lineup-validation">
+            {errors.length ? (
+              errors.map((error) => (
+                <span className="validation-line" key={error}>
+                  {error}
+                </span>
+              ))
+            ) : (
+              <span className="green">
+                All nine spots filled. Your lineup fits the salary cap.
+              </span>
+            )}
+          </output>
+        )}
+        <button
+          type="button"
+          className="btn primary"
+          disabled={locked || busy || errors.length > 0}
+          aria-describedby={!locked ? validationId : undefined}
+          onClick={onSubmit}
+        >
+          {locked ? (
+            <Lock size={17} aria-hidden="true" />
+          ) : (
+            <Check size={17} aria-hidden="true" />
+          )}
+          {locked
+            ? 'Lineup locked'
+            : busy
+              ? 'Submitting…'
+              : saved
+                ? 'Update lineup'
+                : 'Submit lineup'}
+        </button>
+        <p className="member-sub">
+          {locked
+            ? 'Submitted lineups are frozen for this week.'
+            : dirty && saved
+              ? 'You have unsaved changes. Submit to update your entry.'
+              : 'Nine unique players · $50,000 maximum'}
+        </p>
+      </div>
+    </>
+  );
+}

@@ -15,6 +15,12 @@
     "build:sites": "vinext build",
     "sync:espn": "tsx scripts/sync-espn-catalog.ts",
     "publish:slate": "tsx scripts/publish-salaries.ts",
+    "export:model-inputs": "tsx scripts/export-model-inputs.ts",
+    "generate:projections": "tsx scripts/generate-projections.ts",
+    "backtest:projections": "tsx scripts/backtest-projections.ts",
+    "generate:salaries": "tsx scripts/generate-salaries.ts",
+    "import:research": "tsx scripts/import-research-data.ts",
+    "reconcile:slate": "node --conditions=react-server --import tsx scripts/reconcile-slate.ts",
     "verify:espn": "tsx scripts/verify-espn-event.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"

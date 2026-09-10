@@ -1,15 +1,28 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Activity,
+  LayoutDashboard,
+  Trophy,
+  History,
+  Users,
+  UserRound,
+  CalendarDays,
+  ArrowLeftRight,
+  LogOut,
+} from 'lucide-react';
 import { browserClient } from '@/lib/supabase/browser';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Builder } from './podium';
+import { Builder } from '@/components/lineup/lineup-builder';
+import { LeagueShell } from '@/components/league/league-shell';
+import type { NavigationItem } from '@/components/mobile/mobile-nav';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
 type Result = {
@@ -50,6 +63,8 @@ type Contest = {
     player_id: string;
     salary: number;
     expected_fantasy_points: number | null;
+    projection_confidence?: number | null;
+    projection_summary?: string | null;
     game_id: string;
     nfl_players: {
       name: string;
@@ -105,85 +120,198 @@ type Contest = {
     locked_at: string | null;
   }[];
 };
-export function ConnectedLeague({
+// Each resource shares its in-flight request. Its key and generation prevent a
+// late response from showing the previous week or overwriting a post-save refresh.
+function useRefreshResource<T>(url: string | null) {
+  const [snapshot, setSnapshot] = useState<{ url: string; data: T } | null>(
+    null,
+  );
+  const [failure, setFailure] = useState<{
+    url: string;
+    message: string;
+  } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const request = useRef<{
+    url: string;
+    controller: AbortController;
+    promise: Promise<T | undefined>;
+  } | null>(null);
+  const generation = useRef(0);
+  const scope = useRef(url);
+  const refresh = useCallback(
+    (force = false): Promise<T | undefined> => {
+      if (!url || scope.current !== url) return Promise.resolve(undefined);
+      if (!force && request.current?.url === url)
+        return request.current.promise;
+      request.current?.controller.abort();
+      const version = ++generation.current;
+      const controller = new AbortController();
+      setRefreshing(true);
+      const promise = (async () => {
+        try {
+          const response = await fetch(url, {
+            signal: controller.signal,
+            cache: 'no-store',
+          });
+          const result = await response.json();
+          if (!response.ok)
+            throw new Error(result.error || 'Unable to refresh your league.');
+          if (!controller.signal.aborted && version === generation.current) {
+            setSnapshot({ url, data: result as T });
+            setFailure(null);
+            return result as T;
+          }
+        } catch (error) {
+          if (!controller.signal.aborted && version === generation.current)
+            setFailure({
+              url,
+              message:
+                error instanceof Error ? error.message : 'Unable to refresh.',
+            });
+        } finally {
+          if (version === generation.current) {
+            request.current = null;
+            setRefreshing(false);
+          }
+        }
+        return undefined;
+      })();
+      request.current = { url, controller, promise };
+      return promise;
+    },
+    [url],
+  );
+  useEffect(() => {
+    scope.current = url;
+    const cancel = () => {
+      scope.current = null;
+      ++generation.current;
+      request.current?.controller.abort();
+      request.current = null;
+    };
+    let alive = true;
+    void Promise.resolve().then(() => {
+      if (alive) return refresh();
+    });
+    return () => {
+      alive = false;
+      cancel();
+    };
+  }, [refresh, url]);
+  return {
+    data: snapshot?.url === url ? snapshot.data : null,
+    error: failure?.url === url ? failure.message : '',
+    refreshing,
+    refresh,
+  };
+}
+
+export function ConnectedLeague(props: {
+  leagueId: string;
+  initialTab?: LeagueTab;
+}) {
+  return <ConnectedLeagueView key={props.leagueId} {...props} />;
+}
+
+function ConnectedLeagueView({
   leagueId,
   initialTab = 'live',
 }: {
   leagueId: string;
   initialTab?: LeagueTab;
 }) {
-  const [data, setData] = useState<LeagueData | null>(null);
-  const [contest, setContest] = useState<Contest | null>(null);
-  const [slate, setSlate] = useState('');
-  const [tab, setTab] = useState<LeagueTab>(initialTab);
+  const router = useRouter();
+  const tab = initialTab;
+  const setTab = (next: LeagueTab) =>
+    router.push(`/leagues/${encodeURIComponent(leagueId)}?view=${next}`, {
+      scroll: false,
+    });
+  const {
+    data,
+    refresh: load,
+    error: leagueError,
+    refreshing: leagueRefreshing,
+  } = useRefreshResource<LeagueData>(
+    `/api/league?id=${encodeURIComponent(leagueId)}`,
+  );
+  const [chosenSlate, setSlate] = useState('');
+  const slate = data?.slates.some((s) => s.id === chosenSlate)
+    ? chosenSlate
+    : data?.slates.find((s) => s.status !== 'final')?.id ||
+      data?.slates[0]?.id ||
+      '';
+  const {
+    data: contest,
+    refresh: loadContest,
+    error: contestError,
+    refreshing: contestRefreshing,
+  } = useRefreshResource<Contest>(
+    slate
+      ? `/api/contest?league=${encodeURIComponent(leagueId)}&slate=${encodeURIComponent(slate)}`
+      : null,
+  );
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const mutationPending = useRef(false);
+  const [messageError, setMessageError] = useState(false);
   const [invite, setInvite] = useState('');
   const [adjustMember, setAdjustMember] = useState('');
   const [adjustDelta, setAdjustDelta] = useState('0');
   const [adjustReason, setAdjustReason] = useState('');
   const [member, setMember] = useState<string | null>(null);
   const [connection, setConnection] = useState('Connecting');
-  const [settingsName, setSettingsName] = useState('');
-  const [pct, setPct] = useState(60);
-  const [cap, setCap] = useState(10);
-  const load = useCallback(async () => {
-    const r = await fetch(`/api/league?id=${leagueId}`);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    setData(d);
-    setSettingsName(d.league.name);
-    setPct(Number(d.league.scoring_percentage) * 100);
-    setCap(d.league.maximum_scoring_positions);
-    setSlate(
-      (current) =>
-        current ||
-        d.slates.find((s: { status: string }) => s.status !== 'final')?.id ||
-        d.slates[0]?.id ||
-        '',
-    );
-  }, [leagueId]);
-  const loadContest = useCallback(async () => {
-    if (!slate) return;
-    const r = await fetch(`/api/contest?league=${leagueId}&slate=${slate}`);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    setContest(d);
-  }, [leagueId, slate]);
+  const [settingsName, setSettingsName] = useState<string | null>(null);
+  const [pct, setPct] = useState<number | null>(null);
+  const [cap, setCap] = useState<number | null>(null);
   useEffect(() => {
-    void Promise.resolve()
-      .then(load)
-      .catch((e) => setMessage(e.message));
-  }, [load]);
-  useEffect(() => {
-    void Promise.resolve()
-      .then(loadContest)
-      .catch((e) => setMessage(e.message));
-  }, [loadContest]);
-  useEffect(() => {
-    let cleanup = () => {};
+    let alive = true;
+    let cleanupChannel = () => {};
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let refreshLeague = false;
+    let refreshWeek = false;
+    const scheduleRefresh = (league: boolean, week: boolean) => {
+      refreshLeague ||= league;
+      refreshWeek ||= week;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        if (!alive) return;
+        if (refreshLeague) void load();
+        if (refreshWeek) void loadContest();
+        refreshLeague = false;
+        refreshWeek = false;
+      }, 250);
+    };
+    const refreshVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine)
+        scheduleRefresh(true, true);
+    };
+    const offline = () => setConnection('Offline · showing last update');
+    const online = () => {
+      setConnection('Reconnecting…');
+      refreshVisible();
+    };
+    // Polling remains available even if realtime cannot initialize.
+    const timer = setInterval(refreshVisible, 60000);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
     try {
       const db = browserClient();
-      const channel = db
-        .channel(`league:${leagueId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'weekly_results',
-            filter: `league_id=eq.${leagueId}`,
-          },
-          () => {
-            void Promise.resolve()
-              .then(loadContest)
-              .catch((e) => setMessage(e.message));
-            void Promise.resolve()
-              .then(load)
-              .catch((e) => setMessage(e.message));
-          },
-        )
-        .on(
+      let channel = db.channel(`league:${leagueId}:${slate}`).on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'weekly_results',
+          filter: `league_id=eq.${leagueId}`,
+        },
+        (payload) => {
+          const row = payload.new as { slate_id?: string };
+          scheduleRefresh(true, row.slate_id === slate || !row.slate_id);
+        },
+      );
+      if (slate) {
+        channel = channel.on(
           'postgres_changes',
           {
             event: 'UPDATE',
@@ -191,39 +319,49 @@ export function ConnectedLeague({
             table: 'games',
             filter: `slate_id=eq.${slate}`,
           },
-          () => loadContest().catch((e) => setMessage(e.message)),
-        )
-        .subscribe((status) =>
-          setConnection(
-            status === 'SUBSCRIBED'
-              ? 'Connected'
-              : status === 'CHANNEL_ERROR'
-                ? 'Reconnecting…'
-                : status,
-          ),
+          () => scheduleRefresh(false, true),
         );
-      const timer = setInterval(() => {
-        if (document.visibilityState === 'visible')
-          void Promise.resolve()
-            .then(loadContest)
-            .catch((e) => setMessage(e.message));
-      }, 60000);
-      cleanup = () => {
-        clearInterval(timer);
+      }
+      channel.subscribe((status) => {
+        if (!alive) return;
+        setConnection(
+          !navigator.onLine
+            ? 'Offline · showing last update'
+            : status === 'SUBSCRIBED'
+              ? 'Connected'
+              : 'Reconnecting…',
+        );
+        if (status === 'SUBSCRIBED') scheduleRefresh(true, true);
+      });
+      cleanupChannel = () => {
         void db.removeChannel(channel);
       };
-    } catch (e) {
-      queueMicrotask(() => setMessage(String(e)));
+    } catch {
+      queueMicrotask(() => {
+        if (alive)
+          setConnection('Live updates unavailable · checking every minute');
+      });
     }
-    return cleanup;
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      clearTimeout(refreshTimer);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+      cleanupChannel();
+    };
   }, [leagueId, slate, load, loadContest]);
   async function mutation(
     url: string,
     body: unknown,
     method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
   ) {
+    if (mutationPending.current) return;
+    mutationPending.current = true;
     setBusy(true);
     setMessage('');
+    setMessageError(false);
     try {
       const r = await fetch(url, {
         method,
@@ -233,12 +371,18 @@ export function ConnectedLeague({
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       setMessage('Saved.');
-      await load();
-      await loadContest();
+      await Promise.all([load(true), loadContest(true)]);
+      if (method === 'PATCH') {
+        setSettingsName(null);
+        setPct(null);
+        setCap(null);
+      }
       return d;
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to save');
+      setMessageError(true);
     } finally {
+      mutationPending.current = false;
       setBusy(false);
     }
   }
@@ -263,7 +407,12 @@ export function ConnectedLeague({
             : p.games.home_team,
         gameId: p.game_id,
         salary: p.salary,
-        average: Number(p.expected_fantasy_points ?? 0),
+        average:
+          p.expected_fantasy_points == null
+            ? Number.NaN
+            : Number(p.expected_fantasy_points),
+        projectionConfidence: p.projection_confidence,
+        projectionSummary: p.projection_summary,
         status:
           availability?.availability_status ??
           p.nfl_players.injury_status ??
@@ -300,7 +449,7 @@ export function ConnectedLeague({
           .display_name ?? 'Former member',
       teamName: '',
       color: '#559ef8',
-      playerIds: l.lineup_players
+      playerIds: [...l.lineup_players]
         .sort((a, b) => a.slot - b.slot)
         .map((p) => p.player_id),
       submittedAt: l.submitted_at,
@@ -317,7 +466,10 @@ export function ConnectedLeague({
           data?.league.scoring_percentage ??
           0.6,
       ),
-      maximum: contest?.distribution?.maximum_scoring_positions ?? 10,
+      maximum:
+        contest?.distribution?.maximum_scoring_positions ??
+        data?.league.maximum_scoring_positions ??
+        10,
       tiePolicy: 'earliest_submission',
     },
     players,
@@ -345,7 +497,7 @@ export function ConnectedLeague({
         tied: r.tied,
       })) ?? ([] as RankedResult[]),
   };
-  const commissioner = data?.userId === data?.league.commissioner_id;
+  const commissioner = !!data && data.userId === data.league.commissioner_id;
   const selectedLineup = entries.find((e) => e.id === member);
   const completedWeeks = data?.slates
     .filter((item) => item.status === 'final')
@@ -355,37 +507,109 @@ export function ConnectedLeague({
       .filter((result) => !result.provisional && result.user_id === data.userId)
       .reduce((total, result) => total + result.league_points, 0) ?? 0;
 
+  const navigation: NavigationItem[] = [
+    {
+      id: 'live',
+      label: 'Game day',
+      icon: Activity,
+      href: `/leagues/${leagueId}?view=live`,
+    },
+    {
+      id: 'lineup',
+      label: 'Lineup',
+      icon: LayoutDashboard,
+      href: `/leagues/${leagueId}?view=lineup`,
+    },
+    {
+      id: 'standings',
+      label: 'Standings',
+      icon: Trophy,
+      href: `/leagues/${leagueId}?view=standings`,
+    },
+    {
+      id: 'history',
+      label: 'Weekly history',
+      icon: History,
+      href: `/leagues/${leagueId}?view=history`,
+    },
+    {
+      id: 'members',
+      label: commissioner ? 'Members & settings' : 'Members',
+      icon: Users,
+      href: `/leagues/${leagueId}?view=members`,
+    },
+    { id: 'profile', label: 'Your profile', icon: UserRound, href: '/profile' },
+    {
+      id: 'schedule',
+      label: 'NFL schedule',
+      icon: CalendarDays,
+      href: '/schedule',
+    },
+    {
+      id: 'switch',
+      label: 'Switch league',
+      icon: ArrowLeftRight,
+      href: '/leagues',
+    },
+    {
+      id: 'signout',
+      label: 'Sign out',
+      icon: LogOut,
+      disabled: busy,
+      onSelect: () => {
+        if (mutationPending.current) return;
+        mutationPending.current = true;
+        setBusy(true);
+        void browserClient()
+          .auth.signOut()
+          .then(({ error }) => {
+            if (error) throw error;
+            router.push('/auth');
+            router.refresh();
+          })
+          .catch((error) => {
+            setMessage(
+              error instanceof Error ? error.message : 'Unable to sign out.',
+            );
+            setMessageError(true);
+          })
+          .finally(() => {
+            mutationPending.current = false;
+            setBusy(false);
+          });
+      },
+    },
+  ];
   if (!data)
     return (
-      <main className="page" style={{ maxWidth: 1300 }}>
+      <main className="page">
         <Link className="brand" href="/leagues">
           podium<span className="gold">.</span>
         </Link>
-        <section className="panel dashboard-loading">
-          <span className="live-dot" /> Loading your league…
-        </section>
-        {message && <output className="notice error">{message}</output>}
+        {leagueError ? (
+          <div className="notice error" role="alert">
+            {leagueError}
+            <button className="btn" onClick={() => void load()}>
+              Try again
+            </button>
+            <Link className="btn" href="/leagues">
+              Back to your leagues
+            </Link>
+          </div>
+        ) : (
+          <output className="panel dashboard-loading">
+            Loading your league…
+          </output>
+        )}
       </main>
     );
   return (
-    <main className="page" style={{ maxWidth: 1300 }}>
-      <div className="page-heading">
-        <Link className="brand" href="/leagues">
-          podium<span className="gold">.</span>
-        </Link>
-        <div className="button-group">
-          <span className="live-label">{connection}</span>
-          <Link className="btn" href="/profile">
-            Profile
-          </Link>
-          <Link className="btn" href="/schedule">
-            Schedule
-          </Link>
-          <Link className="btn" href="/leagues">
-            Switch league
-          </Link>
-        </div>
-      </div>
+    <LeagueShell
+      name={data.league.name}
+      active={tab}
+      items={navigation}
+      connection={connection}
+    >
       <div className="page-heading">
         <div>
           <span className="eyebrow">
@@ -406,6 +630,7 @@ export function ConnectedLeague({
             <select
               className="input"
               value={slate}
+              disabled={busy}
               onChange={(e) => setSlate(e.target.value)}
             >
               {data.slates.map((s) => (
@@ -417,8 +642,67 @@ export function ConnectedLeague({
           </label>
         ) : null}
       </div>
-      {message && <output className="notice">{message}</output>}
-      <section className="league-summary" aria-label="League overview">
+      {message && (
+        <output
+          className={messageError ? 'notice error' : 'notice'}
+          aria-live={messageError ? 'assertive' : 'polite'}
+        >
+          {message}
+        </output>
+      )}
+      {busy && <output className="notice">Saving your changes…</output>}
+      {(leagueError || contestError) && (
+        <div className="notice error" role="alert">
+          Showing the last available update. {leagueError || contestError}
+          <button
+            className="btn"
+            disabled={leagueRefreshing || contestRefreshing}
+            onClick={() => {
+              void load();
+              void loadContest();
+            }}
+          >
+            Retry refresh
+          </button>
+        </div>
+      )}
+      {connection !== 'Connected' && (
+        <output className="connection-notice">
+          {connection}. Scores may be behind; automatic checks continue every
+          minute.
+        </output>
+      )}
+      {active && (
+        <p className="contest-state">
+          <span className="pill">
+            {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
+          </span>
+          {phase === 'final'
+            ? 'This week is final. Any corrections are recorded.'
+            : phase === 'live'
+              ? 'Lineups are locked. Points remain provisional until finalization.'
+              : state.saved
+                ? 'Your lineup is submitted. You can edit until kickoff.'
+                : 'Build your starting nine before the slate locks.'}
+        </p>
+      )}
+      {slate && !contest && !contestError && (
+        <output className="notice">
+          Loading Week {active?.week} players and results…
+        </output>
+      )}
+      {phase === 'live' &&
+        contest &&
+        games.length > 0 &&
+        games.every((g) => g.status === 'upcoming') && (
+          <output className="notice">
+            Kickoff has passed. Waiting for the provider’s first game update.
+          </output>
+        )}
+      <section
+        className={`league-summary ${tab === 'lineup' ? 'lineup-overview' : ''}`}
+        aria-label="League overview"
+      >
         <article>
           <span>Members</span>
           <strong>{data.members.length}</strong>
@@ -436,40 +720,31 @@ export function ConnectedLeague({
           <strong>{active ? phase : 'Preparing'}</strong>
         </article>
       </section>
-      <Tabs value={tab} onValueChange={(value) => setTab(value as LeagueTab)}>
-        <TabsList className="h-12 mb-6">
-          {(['live', 'lineup', 'standings', 'history', 'members'] as const).map(
-            (item) => (
-              <TabsTrigger className="px-5" key={item} value={item}>
-                {item === 'live'
-                  ? 'Dashboard'
-                  : item === 'members'
-                    ? 'Members & settings'
-                    : item[0].toUpperCase() + item.slice(1)}
-              </TabsTrigger>
-            ),
-          )}
-        </TabsList>
-      </Tabs>
       {tab === 'lineup' &&
         (contest && players.length ? (
           <Builder
             key={slate + state.draft.join()}
             data={adapted}
             busy={busy}
+            lockAt={active?.lock_at}
             action={async (_, ids) => {
-              await mutation('/api/lineups', {
+              const saved = await mutation('/api/lineups', {
                 leagueId,
                 slateId: slate,
                 playerIds: ids,
               });
+              if (!saved)
+                throw new Error(
+                  'Unable to submit your lineup. Your draft is preserved; review the error above and try again.',
+                );
             }}
           />
         ) : (
           <div className="panel panel-heading">
             <p>
-              Players and salaries will appear when the platform administrator
-              publishes this week’s slate.
+              {slate && !contest
+                ? 'Waiting for this week’s player pool.'
+                : 'Players and salaries will appear when the platform administrator publishes this week’s slate.'}
             </p>
           </div>
         ))}
@@ -491,24 +766,27 @@ export function ConnectedLeague({
             </div>
             {adapted.results.length ? (
               <div className="table-wrap">
-                <table className="standings-table">
+                <table
+                  className="standings-table responsive-table"
+                  aria-label="Weekly leaderboard"
+                >
                   <thead>
                     <tr>
-                      <th>RANK</th>
-                      <th>MEMBER</th>
-                      <th>FPTS</th>
-                      <th>GAP</th>
-                      <th>PTS</th>
+                      <th scope="col">RANK</th>
+                      <th scope="col">MEMBER</th>
+                      <th scope="col">FPTS</th>
+                      <th scope="col">GAP</th>
+                      <th scope="col">PTS</th>
                     </tr>
                   </thead>
                   <tbody>
                     {adapted.results.map((r) => (
                       <tr key={r.id}>
-                        <td>
+                        <td data-label="Rank">
                           #{r.rank}
                           {r.tied ? ' · TIE' : ''}
                         </td>
-                        <td>
+                        <td data-label="Member" data-primary="true">
                           <button
                             className="btn ghost"
                             onClick={() => setMember(r.id)}
@@ -517,11 +795,22 @@ export function ConnectedLeague({
                               'Member'}
                           </button>
                         </td>
-                        <td>{r.score.toFixed(2)}</td>
-                        <td>
+                        <td data-label="Fantasy points">
+                          {r.score.toFixed(2)}
+                        </td>
+                        <td data-label="From lead">
                           {(adapted.results[0].score - r.score).toFixed(2)}
                         </td>
-                        <td className="gold">+{r.points}</td>
+                        <td data-label="League points" className="gold">
+                          +{r.points}
+                          <small className="result-certainty">
+                            {contest?.results.find(
+                              (result) => result.user_id === r.id,
+                            )?.provisional
+                              ? 'Provisional'
+                              : 'Final'}
+                          </small>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -529,9 +818,13 @@ export function ConnectedLeague({
               </div>
             ) : (
               <p className="rules-list">
-                {state.saved
-                  ? 'Your lineup is submitted. The leaderboard opens at kickoff.'
-                  : 'Submit a lineup to join this week’s points race.'}
+                {!contest && slate
+                  ? 'Loading this week’s field…'
+                  : phase !== 'upcoming'
+                    ? 'No results have been recorded for this week yet.'
+                    : state.saved
+                      ? 'Your lineup is submitted. The leaderboard opens at kickoff.'
+                      : 'Submit a lineup to join this week’s points race.'}
               </p>
             )}
             <div className="panel-footer">
@@ -585,15 +878,18 @@ export function ConnectedLeague({
             <span className="muted">Finalized weeks only</span>
           </div>
           <div className="table-wrap">
-            <table className="standings-table">
+            <table
+              className="standings-table responsive-table"
+              aria-label="Season standings"
+            >
               <thead>
                 <tr>
-                  <th>MEMBER</th>
-                  <th>POINTS</th>
-                  <th>WINS</th>
-                  <th>SCORING FINISHES</th>
-                  <th>WEEKS</th>
-                  <th>TOTAL FPTS</th>
+                  <th scope="col">MEMBER</th>
+                  <th scope="col">POINTS</th>
+                  <th scope="col">WINS</th>
+                  <th scope="col">SCORING FINISHES</th>
+                  <th scope="col">WEEKS</th>
+                  <th scope="col">TOTAL FPTS</th>
                 </tr>
               </thead>
               <tbody>
@@ -616,14 +912,18 @@ export function ConnectedLeague({
                     };
                   })
                   .sort((a, b) => b.points - a.points || b.total - a.total)
-                  .map((m) => (
+                  .map((m, index) => (
                     <tr key={m.id}>
-                      <td>{m.name}</td>
-                      <td className="gold">{m.points}</td>
-                      <td>{m.wins}</td>
-                      <td>{m.finishes}</td>
-                      <td>{m.weeks}</td>
-                      <td>{m.total.toFixed(2)}</td>
+                      <td data-label="Member" data-primary="true">
+                        #{index + 1} · {m.name}
+                      </td>
+                      <td data-label="Points" className="gold">
+                        {m.points}
+                      </td>
+                      <td data-label="Wins">{m.wins}</td>
+                      <td data-label="Scoring finishes">{m.finishes}</td>
+                      <td data-label="Weeks">{m.weeks}</td>
+                      <td data-label="Total FP">{m.total.toFixed(2)}</td>
                     </tr>
                   ))}
               </tbody>
@@ -642,14 +942,17 @@ export function ConnectedLeague({
           </div>
           {completedWeeks?.length ? (
             <div className="table-wrap">
-              <table className="standings-table">
+              <table
+                className="standings-table responsive-table"
+                aria-label="Weekly history"
+              >
                 <thead>
                   <tr>
-                    <th>WEEK</th>
-                    <th>YOUR FINISH</th>
-                    <th>FPTS</th>
-                    <th>PODIUM POINTS</th>
-                    <th>PARTICIPANTS</th>
+                    <th scope="col">WEEK</th>
+                    <th scope="col">YOUR FINISH</th>
+                    <th scope="col">FPTS</th>
+                    <th scope="col">PODIUM POINTS</th>
+                    <th scope="col">PARTICIPANTS</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -665,19 +968,31 @@ export function ConnectedLeague({
                     ).length;
                     return (
                       <tr key={week.id}>
-                        <td>Week {week.week}</td>
-                        <td>
+                        <td data-label="Week" data-primary="true">
+                          <button
+                            className="btn ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              setSlate(week.id);
+                              setMember(null);
+                              setTab('live');
+                            }}
+                          >
+                            Week {week.week} · View results →
+                          </button>
+                        </td>
+                        <td data-label="Your finish">
                           {result ? `#${result.finish}` : 'Did not enter'}
                         </td>
-                        <td>
+                        <td data-label="Fantasy points">
                           {result
                             ? Number(result.fantasy_score).toFixed(2)
                             : '—'}
                         </td>
-                        <td className="gold">
+                        <td data-label="Podium points" className="gold">
                           {result ? `+${result.league_points}` : '—'}
                         </td>
-                        <td>{participants}</td>
+                        <td data-label="Participants">{participants}</td>
                       </tr>
                     );
                   })}
@@ -698,15 +1013,19 @@ export function ConnectedLeague({
             <div className="panel-heading">
               <h2>Your crew</h2>
             </div>
+            {!data.members.length && (
+              <p className="rules-list">No members to display.</p>
+            )}
             {data?.members.map((m) => (
               <div className="slot-row" key={m.user_id}>
                 <div style={{ flex: 1 }}>
                   <strong>{m.profiles.display_name}</strong>
                   <p className="member-sub">{m.role}</p>
                 </div>
-                {commissioner && m.user_id !== contest?.userId && (
+                {commissioner && m.user_id !== data.userId && (
                   <button
                     className="btn"
+                    disabled={busy}
                     onClick={() => {
                       if (
                         window.confirm(
@@ -739,9 +1058,11 @@ export function ConnectedLeague({
                     '/api/league',
                     {
                       leagueId,
-                      name: settingsName,
-                      percentage: pct / 100,
-                      maximum: cap,
+                      name: settingsName ?? data.league.name,
+                      percentage:
+                        (pct ?? Number(data.league.scoring_percentage) * 100) /
+                        100,
+                      maximum: cap ?? data.league.maximum_scoring_positions,
                     },
                     'PATCH',
                   );
@@ -750,8 +1071,9 @@ export function ConnectedLeague({
                 <label>
                   League name
                   <input
+                    disabled={busy}
                     className="input"
-                    value={settingsName}
+                    value={settingsName ?? data.league.name}
                     onChange={(e) => setSettingsName(e.target.value)}
                     required
                   />
@@ -759,22 +1081,24 @@ export function ConnectedLeague({
                 <label>
                   Scoring percentage
                   <input
+                    disabled={busy}
                     className="input"
                     type="number"
                     min={0}
                     max={100}
-                    value={pct}
+                    value={pct ?? Number(data.league.scoring_percentage) * 100}
                     onChange={(e) => setPct(Number(e.target.value))}
                   />
                 </label>
                 <label>
                   Maximum positions
                   <input
+                    disabled={busy}
                     className="input"
                     type="number"
                     min={1}
                     max={100}
-                    value={cap}
+                    value={cap ?? data.league.maximum_scoring_positions}
                     onChange={(e) => setCap(Number(e.target.value))}
                   />
                 </label>
@@ -787,6 +1111,7 @@ export function ConnectedLeague({
                 <button
                   type="button"
                   className="btn"
+                  disabled={busy}
                   onClick={async () => {
                     const d = await mutation('/api/commissioner', {
                       leagueId,
@@ -824,6 +1149,7 @@ export function ConnectedLeague({
                       Member
                       <select
                         className="input"
+                        disabled={busy}
                         value={adjustMember}
                         onChange={(e) => setAdjustMember(e.target.value)}
                       >
@@ -839,6 +1165,7 @@ export function ConnectedLeague({
                     <label>
                       Fantasy point adjustment
                       <input
+                        disabled={busy}
                         className="input"
                         type="number"
                         step=".01"
@@ -851,6 +1178,7 @@ export function ConnectedLeague({
                     <label>
                       Reason (visible in the audit history)
                       <input
+                        disabled={busy}
                         className="input"
                         minLength={10}
                         maxLength={500}
@@ -890,11 +1218,22 @@ export function ConnectedLeague({
       )}
       <Dialog open={!!member} onOpenChange={(open) => !open && setMember(null)}>
         <DialogContent>
-          <DialogTitle>{selectedLineup?.name}’s lineup</DialogTitle>
+          <DialogTitle>
+            {selectedLineup
+              ? `${selectedLineup.name}’s lineup`
+              : 'Lineup details'}
+          </DialogTitle>
           <DialogDescription>
             Week {active?.week} · Individual contributions
           </DialogDescription>
           <div className="modal-roster">
+            {!selectedLineup && (
+              <p className="notice">
+                {phase === 'upcoming'
+                  ? 'Other members’ lineups become visible after kickoff.'
+                  : 'No submitted lineup is available for this member.'}
+              </p>
+            )}
             {selectedLineup?.playerIds.map((id, i) => {
               const p = players.find((p) => p.id === id);
               return (
@@ -927,6 +1266,6 @@ export function ConnectedLeague({
           </div>
         </DialogContent>
       </Dialog>
-    </main>
+    </LeagueShell>
   );
 }

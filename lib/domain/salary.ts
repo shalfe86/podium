@@ -51,9 +51,30 @@ export function projectionPerGame(input: {
   if (Number.isFinite(total) && total > 0)
     return input.projectionType === 'weekly' ? total : total / 17;
   const ppg = Number(input.projectedPpg);
-  return Number.isFinite(ppg) && ppg > 0 && ppg <= 60 ? ppg : null;
+  if (Number.isFinite(ppg) && ppg > 0) {
+    if (ppg > 60) {
+      return input.projectionType === 'season' ? ppg / 17 : null;
+    }
+    return ppg;
+  }
+  return null;
 }
 
 export function canonicalTeamId(teamId: string) {
   return teamId === 'WSH' ? 'WAS' : teamId;
+}
+
+export function playerIdentity(teamId: string, position: Position, rawName: string) {
+  let name = rawName
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+  if (name === 'marquise brown') name = 'hollywood brown';
+
+  name = name
+    .replace(/\b(jr\.?|sr\.?|ii|iii|iv|v)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+
+  return `${canonicalTeamId(teamId)}|${position}|${name}`;
 }

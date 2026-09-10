@@ -83,6 +83,8 @@ export interface Player {
   gameId: string;
   salary: number;
   average: number;
+  projectionConfidence?: number | null;
+  projectionSummary?: string | null;
   status: string;
   number: number;
   available?: boolean;

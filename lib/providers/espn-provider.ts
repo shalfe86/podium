@@ -95,11 +95,8 @@ export class EspnProvider implements LiveSportsDataProvider {
   private async save(record: EspnFetchRecord) {
     try {
       await this.store.recordFetch(record);
-    } catch (error) {
-      console.warn(
-        'espn_fetch_audit_failed',
-        error instanceof Error ? error.message : error,
-      );
+    } catch {
+      console.warn('espn_fetch_audit_failed');
     }
   }
 
@@ -128,8 +125,7 @@ export class EspnProvider implements LiveSportsDataProvider {
           httpStatus: null,
           payload: null,
           parseStatus: 'failed',
-          errorMessage:
-            error instanceof Error ? error.message : 'ESPN request failed',
+          errorMessage: 'ESPN request failed',
           parserVersion: ESPN_PARSER_VERSION,
         });
         throw error;
@@ -201,8 +197,7 @@ export class EspnProvider implements LiveSportsDataProvider {
         httpStatus: fetched.httpStatus,
         payload: fetched.payload,
         parseStatus: 'rejected',
-        errorMessage:
-          error instanceof Error ? error.message : 'Invalid scoreboard',
+        errorMessage: 'Invalid ESPN scoreboard',
         parserVersion: ESPN_PARSER_VERSION,
       });
       throw error;
@@ -221,6 +216,18 @@ export class EspnProvider implements LiveSportsDataProvider {
         throw new Error(
           'ESPN summary event ID does not match the requested game',
         );
+      if (parsed.game.status === 'final') {
+        const teamsWithStats = new Set(
+          parsed.players
+            .filter((player) => Object.keys(player.stats).length)
+            .map((player) => player.externalTeamId),
+        );
+        if (
+          !teamsWithStats.has(parsed.game.home.externalId) ||
+          !teamsWithStats.has(parsed.game.away.externalId)
+        )
+          throw new Error('ESPN final summary is missing a team boxscore');
+      }
       await this.save({
         resourceType: 'game_summary',
         externalId: mapping.externalId,
@@ -239,8 +246,7 @@ export class EspnProvider implements LiveSportsDataProvider {
         httpStatus: fetched.httpStatus,
         payload: fetched.payload,
         parseStatus: 'rejected',
-        errorMessage:
-          error instanceof Error ? error.message : 'Invalid summary',
+        errorMessage: 'Invalid ESPN summary',
         parserVersion: ESPN_PARSER_VERSION,
       });
       throw error;
@@ -248,6 +254,16 @@ export class EspnProvider implements LiveSportsDataProvider {
   }
 
   async statistics(gameIds: string[]) {
+    const { games, players } = await this.statisticsForSync(gameIds);
+    return { games, players };
+  }
+
+  // Only the operator sync path opts into fetching stored final games. Keep
+  // statistics()'s public contract and normal final-game exclusion unchanged.
+  async statisticsForSync(
+    gameIds: string[],
+    options: { includeFinal: boolean } = { includeFinal: false },
+  ) {
     if (!gameIds.length) return { games: [], players: [] };
     const mappings = await this.store.resolveGames(gameIds);
     if (mappings.length !== new Set(gameIds).size)
@@ -259,7 +275,7 @@ export class EspnProvider implements LiveSportsDataProvider {
       duplicateEvents.add(mapping.externalId);
     }
     const activeMappings = mappings.filter(
-      (mapping) => mapping.status !== 'final',
+      (mapping) => options.includeFinal || mapping.status !== 'final',
     );
     if (!activeMappings.length) return { games: [], players: [] };
 
@@ -280,6 +296,7 @@ export class EspnProvider implements LiveSportsDataProvider {
     const teamIds = await this.store.resolveTeamIds([...externalTeamIds]);
     const games: Game[] = [];
     const summaries: FetchedSummary[] = [];
+    const failedGameIds: string[] = [];
 
     for (const mapping of activeMappings) {
       const state = scoreboard.get(mapping.externalId);
@@ -287,7 +304,10 @@ export class EspnProvider implements LiveSportsDataProvider {
         throw new Error(
           `ESPN team mapping mismatch for event ${mapping.externalId}`,
         );
-      if (state?.status === 'upcoming' || state?.status === 'halftime') {
+      if (
+        mapping.status !== 'final' &&
+        (state?.status === 'upcoming' || state?.status === 'halftime')
+      ) {
         games.push(normalizeGame(mapping, state));
         continue;
       }
@@ -301,19 +321,24 @@ export class EspnProvider implements LiveSportsDataProvider {
           throw new Error(
             `ESPN summary team mismatch for event ${mapping.externalId}`,
           );
+        if (
+          mapping.status === 'final' &&
+          summary.parsed.game.status !== 'final'
+        )
+          throw new Error('ESPN final correction requires a final summary');
         summaries.push(summary);
         games.push(normalizeGame(mapping, summary.parsed.game));
-      } catch (error) {
+      } catch {
+        failedGameIds.push(mapping.gameId);
         console.error(
           'espn_summary_failed',
           JSON.stringify({
             eventId: mapping.externalId,
-            message:
-              error instanceof Error ? error.message : 'Unknown ESPN error',
+            message: 'ESPN summary unavailable or invalid',
           }),
         );
         // A final state is withheld until its final boxscore is safely parsed.
-        if (state && state.status !== 'final')
+        if (mapping.status !== 'final' && state && state.status !== 'final')
           games.push(normalizeGame(mapping, state));
       }
     }
@@ -359,6 +384,6 @@ export class EspnProvider implements LiveSportsDataProvider {
         });
       }
     }
-    return { games, players };
+    return { games, players, failedGameIds };
   }
 }

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 export default function Profile() {
   const [name, setName] = useState('');
@@ -70,9 +71,9 @@ export default function Profile() {
   }
   return (
     <main className="page" style={{ maxWidth: 600 }}>
-      <a href="/leagues" className="gold">
+      <Link href="/leagues" className="gold">
         ← Your leagues
-      </a>
+      </Link>
       <h1 style={{ margin: '25px 0' }}>Make it yours.</h1>
       <section className="panel">
         <div className="panel-heading">

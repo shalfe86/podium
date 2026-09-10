@@ -7,7 +7,9 @@ export async function GET(request: Request) {
     const id = z.uuid().parse(new URL(request.url).searchParams.get('id'));
     const { data, error } = await db
       .from('leagues')
-      .select('*')
+      .select(
+        'id,name,commissioner_id,current_season,scoring_percentage,maximum_scoring_positions',
+      )
       .eq('id', id)
       .single();
     if (error) throw error;
@@ -16,10 +18,15 @@ export async function GET(request: Request) {
         .from('league_members')
         .select('user_id,role,profiles(display_name,avatar_url)')
         .eq('league_id', id),
-      db.from('weekly_results').select('*').eq('league_id', id),
+      db
+        .from('weekly_results')
+        .select(
+          'user_id,slate_id,fantasy_score,finish,league_points,provisional,tied',
+        )
+        .eq('league_id', id),
       db
         .from('slates')
-        .select('*')
+        .select('id,week,status,lock_at')
         .eq('season', data.current_season)
         .order('lock_at', { ascending: false })
         .limit(20),

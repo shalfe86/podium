@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 export default function Auth() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset' | 'password'>(
@@ -53,14 +54,14 @@ export default function Auth() {
   }
   return (
     <main className="page">
-      <a href="/" className="brand">
+      <Link href="/" className="brand">
         <span className="brand-mark">
           <i />
           <i />
           <i />
         </span>
         podium.
-      </a>
+      </Link>
       <div className="auth-page panel">
         <div className="panel-heading">
           <div>
@@ -153,9 +154,9 @@ export default function Auth() {
               Forgot your password?
             </button>
           )}
-          <a href="/demo" className="btn">
+          <Link href="/demo" className="btn">
             Explore the demo instead →
-          </a>
+          </Link>
         </form>
       </div>
     </main>

@@ -17,6 +17,7 @@ import {
   median,
   projectionPerGame,
   salaryFor,
+  playerIdentity,
 } from '../lib/domain/salary';
 
 const season = Number(process.argv[2]);
@@ -217,13 +218,6 @@ for (const row of (availabilityResult.data ?? []) as AvailabilityRow[])
   if (!latestAvailability.has(row.player_id))
     latestAvailability.set(row.player_id, row);
 
-function identity(player: PlayerRow) {
-  return `${canonicalTeamId(player.team_id)}|${player.position}|${player.name
-    .normalize('NFKD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')}`;
-}
 function average(values: number[]) {
   return values.length
     ? values.reduce((total, value) => total + value, 0) / values.length
@@ -234,9 +228,10 @@ const identityGroups = new Map<string, PlayerRow[]>();
 for (const player of (playersResult.data ?? []) as PlayerRow[]) {
   const team = canonicalTeamId(player.team_id);
   if (!eligibleTeams.has(team)) continue;
-  const rows = identityGroups.get(identity(player)) ?? [];
+  const id = playerIdentity(player.team_id, player.position, player.name);
+  const rows = identityGroups.get(id) ?? [];
   rows.push(player);
-  identityGroups.set(identity(player), rows);
+  identityGroups.set(id, rows);
 }
 
 type PricedPlayer = {

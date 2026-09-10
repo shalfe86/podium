@@ -1,0 +1,482 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadContest, publicPricingDetail } from '../lib/server/contest-query';
+
+const leagueId = '11111111-1111-4111-8111-111111111111';
+const slateId = '22222222-2222-4222-8222-222222222222';
+const userId = '33333333-3333-4333-8333-333333333333';
+const privateMarker = 'PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE';
+
+// Independent API contract: widening a select requires an explicit review of
+// which fields may cross the server/client boundary, including nested joins.
+const expectedSelects = {
+  league_members: 'role',
+  weekly_player_salaries:
+    'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
+  lineups: 'id,user_id,submitted_at,locked_at,lineup_players(slot,player_id)',
+  weekly_results:
+    'user_id,slate_id,fantasy_score,finish,league_points,provisional,tied',
+  weekly_point_distributions:
+    'participant_count,scoring_positions,scoring_percentage,maximum_scoring_positions',
+  player_game_stats: 'player_id,fantasy_points,stats,games!inner(slate_id)',
+  live_events: 'id,player_id,delta,stats_before,stats_after,created_at',
+  slate_players:
+    'player_id,game_id,availability_status,available_for_game,catalog_snapshot_at,locked_at',
+} as const;
+type Table = keyof typeof expectedSelects;
+type QueryResponse = { data: unknown; error: { message: string } | null };
+type QueryCall = {
+  table: Table;
+  select: string | null;
+  filters: [string, unknown][];
+  orders: { column: string; options?: { ascending?: boolean } }[];
+  limit: number | null;
+  single: boolean;
+};
+interface MockQuery extends PromiseLike<QueryResponse> {
+  select(columns: string): MockQuery;
+  eq(column: string, value: unknown): MockQuery;
+  order(column: string, options?: { ascending?: boolean }): MockQuery;
+  limit(count: number): MockQuery;
+  single(): MockQuery;
+}
+
+function fixture() {
+  const data: Record<Table, unknown> = {
+    league_members: { role: 'member' },
+    weekly_player_salaries: [
+      {
+        player_id: 'player-1',
+        salary: 6700,
+        expected_fantasy_points: 19.5,
+        game_id: 'game-1',
+        pricing_detail: {
+          projection_confidence: 0.82,
+          projection_summary: 'Expected receiving opportunity',
+          model_version: 'internal-model',
+          parameters: { adjustment: 1.14 },
+          raw_payload: { vendor_token: privateMarker },
+          provider_payload: { source_rows: [privateMarker] },
+          salary_calculation: { intercept: 42, private_notes: privateMarker },
+        },
+        nfl_players: {
+          name: 'Receiver',
+          position: 'WR',
+          team_id: 'ATL',
+          injury_status: null,
+          jersey_number: 8,
+          active: true,
+        },
+        games: {
+          id: 'game-1',
+          home_team: 'ATL',
+          away_team: 'TB',
+          kickoff: '2026-09-13T17:00:00Z',
+          status: 'live',
+          clock: 'Q2 04:12',
+          home_score: 7,
+          away_score: 10,
+        },
+      },
+    ],
+    lineups: [
+      {
+        id: 'lineup-1',
+        user_id: userId,
+        submitted_at: '2026-09-13T16:00:00Z',
+        locked_at: '2026-09-13T17:00:00Z',
+        lineup_players: [{ slot: 'WR', player_id: 'player-1' }],
+      },
+    ],
+    weekly_results: [
+      {
+        user_id: userId,
+        slate_id: slateId,
+        fantasy_score: 14.2,
+        finish: 1,
+        league_points: 3,
+        provisional: true,
+        tied: false,
+      },
+    ],
+    weekly_point_distributions: [
+      {
+        participant_count: 5,
+        scoring_positions: 3,
+        scoring_percentage: 0.6,
+        maximum_scoring_positions: 10,
+      },
+    ],
+    player_game_stats: [
+      {
+        player_id: 'player-1',
+        fantasy_points: 14.2,
+        stats: { receptions: 4, receivingYards: 102 },
+        games: { slate_id: slateId },
+      },
+    ],
+    live_events: [
+      {
+        id: 1,
+        player_id: 'player-1',
+        delta: 2.2,
+        stats_before: { receivingYards: 80 },
+        stats_after: { receivingYards: 102 },
+        created_at: '2026-09-13T18:00:00Z',
+      },
+    ],
+    slate_players: [
+      {
+        player_id: 'player-1',
+        game_id: 'game-1',
+        availability_status: 'active',
+        available_for_game: true,
+        catalog_snapshot_at: '2026-09-13T15:00:00Z',
+        locked_at: '2026-09-13T17:00:00Z',
+      },
+    ],
+  };
+  const calls: QueryCall[] = [];
+  const executed: Table[] = [];
+  const outcomes = new Map<
+    Table,
+    () => QueryResponse | Promise<QueryResponse>
+  >();
+  const onExecute = new Map<Table, () => void>();
+
+  // This implements only the read interface used by loadContest. Unexpected
+  // methods/tables fail locally; no client, credentials, or network are used.
+  const db = {
+    from(table: Table): MockQuery {
+      assert.ok(
+        Object.hasOwn(expectedSelects, table),
+        `Unexpected table ${table}`,
+      );
+      const call: QueryCall = {
+        table,
+        select: null,
+        filters: [],
+        orders: [],
+        limit: null,
+        single: false,
+      };
+      calls.push(call);
+      const query: MockQuery = {
+        select(columns) {
+          call.select = columns;
+          return query;
+        },
+        eq(column, value) {
+          call.filters.push([column, value]);
+          return query;
+        },
+        order(column, options) {
+          call.orders.push({ column, options });
+          return query;
+        },
+        limit(count) {
+          call.limit = count;
+          return query;
+        },
+        single() {
+          call.single = true;
+          return query;
+        },
+        // eslint-disable-next-line unicorn/no-thenable -- Match Supabase's intentionally awaitable query interface.
+        then(onFulfilled, onRejected) {
+          const execute = async () => {
+            executed.push(table);
+            onExecute.get(table)?.();
+            return (
+              outcomes.get(table)?.() ?? { data: data[table], error: null }
+            );
+          };
+          return execute().then(onFulfilled, onRejected);
+        },
+      };
+      return query;
+    },
+  } as unknown as SupabaseClient;
+  return { db, data, calls, executed, outcomes, onExecute };
+}
+
+void test('contest queries select the explicit public field whitelist, including nested joins', async () => {
+  const f = fixture();
+  await loadContest(f.db, leagueId, slateId, userId);
+  assert.equal(f.calls.length, 8);
+  assert.deepEqual(
+    Object.fromEntries(f.calls.map((call) => [call.table, call.select])),
+    expectedSelects,
+  );
+  for (const call of f.calls) {
+    assert.doesNotMatch(
+      call.select!,
+      /\*|raw_payload|provider_payload|source_row|parameters/,
+    );
+  }
+});
+
+void test('membership resolves before any contest query is constructed or executed', async () => {
+  const f = fixture();
+  let releaseMembership!: (response: QueryResponse) => void;
+  let markMembershipStarted!: () => void;
+  const membership = new Promise<QueryResponse>((resolve) => {
+    releaseMembership = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    markMembershipStarted = resolve;
+  });
+  f.outcomes.set('league_members', () => membership);
+  f.onExecute.set('league_members', markMembershipStarted);
+  const loading = loadContest(f.db, leagueId, slateId, userId);
+  await started;
+  assert.deepEqual(
+    f.calls.map((call) => call.table),
+    ['league_members'],
+  );
+  assert.deepEqual(f.executed, ['league_members']);
+  assert.deepEqual(f.calls[0].filters, [
+    ['league_id', leagueId],
+    ['user_id', userId],
+  ]);
+  assert.equal(f.calls[0].single, true);
+  releaseMembership({ data: { role: 'member' }, error: null });
+  const response = await loading;
+  assert.equal(response.userId, userId);
+  assert.equal(f.executed.length, 8);
+});
+
+for (const [name, membership] of [
+  ['missing membership', { data: null, error: null }],
+  ['membership query error', { data: null, error: { message: privateMarker } }],
+  [
+    'membership data accompanied by an error',
+    { data: { role: 'member' }, error: { message: privateMarker } },
+  ],
+] satisfies [string, QueryResponse][]) {
+  void test(`${name} rejects before any contest read and hides membership diagnostics`, async () => {
+    const f = fixture();
+    f.outcomes.set('league_members', () => membership);
+    await assert.rejects(loadContest(f.db, leagueId, slateId, userId), {
+      message: 'Membership permission required',
+    });
+    assert.deepEqual(
+      f.calls.map((call) => call.table),
+      ['league_members'],
+    );
+    assert.deepEqual(f.executed, ['league_members']);
+  });
+}
+
+void test('membership transport rejection cannot start contest reads', async () => {
+  const f = fixture();
+  const error = new Error('Membership transport unavailable');
+  f.outcomes.set('league_members', async () => {
+    throw error;
+  });
+  await assert.rejects(loadContest(f.db, leagueId, slateId, userId), error);
+  assert.deepEqual(
+    f.calls.map((call) => call.table),
+    ['league_members'],
+  );
+});
+
+void test('all contest reads are scoped and live events request only the latest twenty', async () => {
+  const f = fixture();
+  await loadContest(f.db, leagueId, slateId, userId);
+  const expectedFilters: Record<Table, [string, string][]> = {
+    league_members: [
+      ['league_id', leagueId],
+      ['user_id', userId],
+    ],
+    weekly_player_salaries: [['slate_id', slateId]],
+    lineups: [
+      ['league_id', leagueId],
+      ['slate_id', slateId],
+    ],
+    weekly_results: [
+      ['league_id', leagueId],
+      ['slate_id', slateId],
+    ],
+    weekly_point_distributions: [
+      ['league_id', leagueId],
+      ['slate_id', slateId],
+    ],
+    player_game_stats: [['games.slate_id', slateId]],
+    live_events: [['slate_id', slateId]],
+    slate_players: [['slate_id', slateId]],
+  };
+  for (const call of f.calls)
+    assert.deepEqual(call.filters, expectedFilters[call.table]);
+  const events = f.calls.find((call) => call.table === 'live_events')!;
+  assert.deepEqual(events.orders, [
+    { column: 'created_at', options: { ascending: false } },
+  ]);
+  assert.equal(events.limit, 20);
+  assert.deepEqual(
+    f.calls.find((call) => call.table === 'weekly_results')!.orders,
+    [{ column: 'finish', options: undefined }],
+  );
+});
+
+void test('contest DTO preserves public response fields and removes raw pricing and provider details', async () => {
+  const f = fixture();
+  const response = await loadContest(f.db, leagueId, slateId, userId);
+  assert.deepEqual(Object.keys(response).sort(), [
+    'availability',
+    'distribution',
+    'events',
+    'lineups',
+    'pool',
+    'results',
+    'stats',
+    'userId',
+  ]);
+  assert.deepEqual(Object.keys(response.pool[0]).sort(), [
+    'expected_fantasy_points',
+    'game_id',
+    'games',
+    'nfl_players',
+    'player_id',
+    'projection_confidence',
+    'projection_summary',
+    'salary',
+  ]);
+  const publicPlayer: Record<string, unknown> = response.pool[0];
+  assert.equal(publicPlayer.salary, 6700);
+  assert.equal(publicPlayer.expected_fantasy_points, 19.5);
+  assert.equal(response.pool[0].projection_confidence, 0.82);
+  assert.equal(
+    response.pool[0].projection_summary,
+    'Expected receiving opportunity',
+  );
+  assert.deepEqual(response.lineups, f.data.lineups);
+  assert.deepEqual(response.results, f.data.weekly_results);
+  assert.deepEqual(response.distribution, {
+    participant_count: 5,
+    scoring_positions: 3,
+    scoring_percentage: 0.6,
+    maximum_scoring_positions: 10,
+  });
+  assert.deepEqual(response.stats, f.data.player_game_stats);
+  assert.deepEqual(response.events, f.data.live_events);
+  assert.deepEqual(response.availability, f.data.slate_players);
+  assert.equal(response.userId, userId);
+  assert.doesNotMatch(
+    JSON.stringify(response),
+    /pricing_detail|raw_payload|provider_payload|salary_calculation|model_version|parameters|PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE/,
+  );
+  // The sanitizer must not destroy the internal source object while projecting it.
+  assert.match(
+    JSON.stringify(f.data.weekly_player_salaries),
+    new RegExp(privateMarker),
+  );
+});
+
+void test('empty contests return an empty pool and no distribution', async () => {
+  const f = fixture();
+  for (const table of Object.keys(expectedSelects) as Table[]) {
+    if (table !== 'league_members') f.data[table] = [];
+  }
+  assert.deepEqual(await loadContest(f.db, leagueId, slateId, userId), {
+    pool: [],
+    lineups: [],
+    results: [],
+    distribution: null,
+    stats: [],
+    events: [],
+    availability: [],
+    userId,
+  });
+});
+
+for (const table of Object.keys(expectedSelects) as Table[]) {
+  if (table === 'league_members') continue;
+  void test(`${table} query error rejects the entire contest response`, async () => {
+    const f = fixture();
+    f.outcomes.set(table, () => ({
+      data: f.data[table],
+      error: { message: `${table} unavailable` },
+    }));
+    await assert.rejects(loadContest(f.db, leagueId, slateId, userId), {
+      message: `${table} unavailable`,
+    });
+    assert.equal(f.executed[0], 'league_members');
+    assert.ok(f.executed.includes(table));
+  });
+}
+
+void test('a rejected contest query propagates failure instead of returning partial data', async () => {
+  const f = fixture();
+  const error = new Error('Contest transport unavailable');
+  f.outcomes.set('weekly_results', async () => {
+    throw error;
+  });
+  await assert.rejects(loadContest(f.db, leagueId, slateId, userId), error);
+});
+
+void test('public pricing accepts only finite numeric confidence within the inclusive 0–1 range', () => {
+  for (const confidence of [0, 0.5, 1]) {
+    assert.deepEqual(
+      publicPricingDetail({ projection_confidence: confidence }),
+      { projection_confidence: confidence, projection_summary: null },
+    );
+  }
+  for (const confidence of [
+    -0.01,
+    1.01,
+    NaN,
+    Infinity,
+    -Infinity,
+    '0.8',
+    true,
+    null,
+    undefined,
+    {},
+    [],
+  ]) {
+    assert.equal(
+      publicPricingDetail({ projection_confidence: confidence })
+        .projection_confidence,
+      null,
+    );
+  }
+});
+
+void test('public pricing bounds string summaries and never exposes arbitrary nested metadata', () => {
+  assert.deepEqual(
+    publicPricingDetail({
+      projection_summary: 'x'.repeat(181),
+      provider_payload: privateMarker,
+    }),
+    {
+      projection_confidence: null,
+      projection_summary: 'x'.repeat(180),
+    },
+  );
+  assert.equal(
+    publicPricingDetail({ projection_summary: '' }).projection_summary,
+    '',
+  );
+  for (const summary of [42, false, {}, [], null, undefined]) {
+    assert.equal(
+      publicPricingDetail({ projection_summary: summary }).projection_summary,
+      null,
+    );
+  }
+  for (const value of [
+    null,
+    undefined,
+    42,
+    true,
+    'raw text',
+    [],
+    { raw_payload: privateMarker },
+  ]) {
+    assert.deepEqual(publicPricingDetail(value), {
+      projection_confidence: null,
+      projection_summary: null,
+    });
+  }
+});

@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import { Builder } from '@/components/lineup/lineup-builder';
+import { MobileNav } from '@/components/mobile/mobile-nav';
+export { Builder } from '@/components/lineup/lineup-builder';
 import {
   Activity,
   ArrowRight,
   ArrowUpRight,
-  Check,
   ChevronDown,
   Crown,
   Flag,
@@ -13,14 +16,11 @@ import {
   Lock,
   LogIn,
   Play,
-  Plus,
-  Search,
   Settings,
   Shield,
   Target,
   Trophy,
   Users,
-  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -29,20 +29,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import type {
-  DemoState,
-  RankedResult,
-  Entry,
-  Player,
-} from '@/lib/domain/types';
+import type { DemoState, RankedResult, Entry } from '@/lib/domain/types';
 const EMPTY: DemoState = {
   phase: 'live',
   tick: 0,
@@ -69,7 +56,7 @@ const slots = ['QB', 'RB', 'RB', 'WR', 'WR', 'WR', 'TE', 'FLEX', 'DST'];
 const nav = [
   { label: 'Game day', href: '/demo', icon: Activity, view: 'live' },
   {
-    label: 'My lineup',
+    label: 'Lineup',
     href: '/demo?view=lineup',
     icon: LayoutDashboard,
     view: 'lineup',
@@ -93,34 +80,6 @@ const nav = [
     view: 'settings',
   },
 ];
-function Pick({
-  value,
-  onChange,
-  options,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  label: string;
-}) {
-  return (
-    <Select value={value} onValueChange={(v) => v && onChange(v)}>
-      <SelectTrigger aria-label={label} className="min-h-10 min-w-28">
-        <SelectValue>
-          {options.find((o) => o.value === value)?.label}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 export function Podium({ view }: { view: View }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -194,6 +153,7 @@ export function Podium({ view }: { view: View }) {
         );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
+      if (name === 'draft') throw e;
     } finally {
       setBusy(false);
     }
@@ -214,9 +174,9 @@ export function Podium({ view }: { view: View }) {
   const selectedEntry = state.entries.find((e) => e.id === selected);
   const isLive = state.phase === 'live';
   return (
-    <div className="shell">
+    <div className="shell demo-shell">
       <aside className="rail">
-        <a href="/demo" className="brand" aria-label="Podium demo home">
+        <Link href="/demo" className="brand" aria-label="Podium demo home">
           <span className="brand-mark">
             <i />
             <i />
@@ -225,7 +185,7 @@ export function Podium({ view }: { view: View }) {
           <span className="brand-text">
             podium<span className="gold">.</span>
           </span>
-        </a>
+        </Link>
         <button className="league-switch" onClick={() => setInvite(true)}>
           <span className="league-icon">
             <Shield size={19} />
@@ -241,7 +201,7 @@ export function Podium({ view }: { view: View }) {
         <span className="eyebrow">Your league</span>
         <nav className="nav" aria-label="Main navigation">
           {nav.map((n) => (
-            <a
+            <Link
               key={n.view}
               href={n.href}
               className={view === n.view ? 'active' : ''}
@@ -250,7 +210,7 @@ export function Podium({ view }: { view: View }) {
               <n.icon size={19} />
               <span className="nav-label">{n.label}</span>
               {n.view === 'live' && isLive && <span className="live-dot" />}
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="rail-bottom">
@@ -265,7 +225,7 @@ export function Podium({ view }: { view: View }) {
               Season-long bragging rights.
             </p>
           </div>
-          <a href="/auth" className="profile">
+          <Link href="/auth" className="profile">
             <span className="avatar">SH</span>
             <span style={{ flex: 1 }}>
               <strong style={{ fontSize: 13 }}>Steve Halfen</strong>
@@ -274,7 +234,7 @@ export function Podium({ view }: { view: View }) {
               </span>
             </span>
             <LogIn size={16} className="muted" />
-          </a>
+          </Link>
         </div>
       </aside>
       <div className="content">
@@ -284,20 +244,20 @@ export function Podium({ view }: { view: View }) {
             <span style={{ margin: '0 13px', color: '#4b596d' }}>/</span>{' '}
             <strong>{state.leagueName}</strong>
           </div>
-          <a className="brand mobile-brand" href="/">
+          <Link className="brand mobile-brand" href="/">
             <span className="brand-mark">
               <i />
               <i />
               <i />
             </span>
             podium<span className="gold">.</span>
-          </a>
+          </Link>
           <div className="top-actions">
             <span className="muted">2025 demo season</span>
             <span className="pill">DEMO MODE</span>
-            <a href="/auth" className="avatar" aria-label="Sign in">
+            <Link href="/auth" className="avatar" aria-label="Sign in">
               SH
-            </a>
+            </Link>
           </div>
         </header>
         <main className="page">
@@ -339,11 +299,11 @@ export function Podium({ view }: { view: View }) {
             </div>
             <div className="button-group">
               {view === 'live' ? (
-                <a href="/demo?view=lineup" className="btn">
+                <Link href="/demo?view=lineup" className="btn">
                   <LayoutDashboard size={14} />
                   My lineup
                   <ArrowUpRight size={14} />
-                </a>
+                </Link>
               ) : view === 'settings' ? (
                 <button className="btn" onClick={() => setInvite(true)}>
                   <Users size={15} />
@@ -475,9 +435,9 @@ export function Podium({ view }: { view: View }) {
                   {state.saved
                     ? 'You can edit until the slate locks.'
                     : 'Build all nine positions to join this week’s competition.'}{' '}
-                  <a href="/demo?view=lineup" className="gold">
+                  <Link href="/demo?view=lineup" className="gold">
                     Open lineup →
-                  </a>
+                  </Link>
                 </div>
               )}
               <div className="main-grid">
@@ -525,13 +485,13 @@ export function Podium({ view }: { view: View }) {
                     {state.entries[0] && (
                       <Roster entry={state.entries[0]} data={data} />
                     )}
-                    <a
+                    <Link
                       className="panel-footer"
                       style={{ justifyContent: 'center' }}
                       href="/demo?view=lineup"
                     >
                       View full lineup <ArrowRight size={13} />
-                    </a>
+                    </Link>
                   </section>
                   <section className="panel">
                     <div className="panel-heading">
@@ -578,6 +538,7 @@ export function Podium({ view }: { view: View }) {
             <Builder
               key={data.state.week + data.state.draft.join()}
               data={data}
+              demo
               action={action}
               busy={busy}
             />
@@ -678,11 +639,32 @@ export function Podium({ view }: { view: View }) {
             Demo league invitations do not create real memberships. Sign in to
             create or join a connected league.
           </DialogDescription>
-          <a href="/auth" className="btn primary">
+          <Link href="/auth" className="btn primary">
             Create or join a league <ArrowRight size={15} />
-          </a>
+          </Link>
         </DialogContent>
       </Dialog>
+      <MobileNav
+        active={view}
+        title={state.leagueName}
+        description="Demo mode · Illustrative players, scores, and competition."
+        items={[
+          ...nav.map((item) => ({ ...item, id: item.view })),
+          {
+            id: 'invite',
+            label: 'Invite your crew',
+            icon: Users,
+            onSelect: () => setInvite(true),
+          },
+          {
+            id: 'signin',
+            label: 'Sign in / create a league',
+            icon: LogIn,
+            href: '/auth',
+          },
+          { id: 'home', label: 'About Podium', icon: ArrowUpRight, href: '/' },
+        ]}
+      />
       {toast && <output className="toast-status">{toast}</output>}
     </div>
   );
@@ -804,282 +786,6 @@ function Roster({ entry, data }: { entry: Entry; data: Data | null }) {
     </>
   );
 }
-export function Builder({
-  data,
-  action,
-  busy,
-}: {
-  data: Data;
-  action: (name: string, payload?: unknown) => Promise<void>;
-  busy: boolean;
-}) {
-  const [ids, setIds] = useState(data.state.draft);
-  const [position, setPosition] = useState('ALL');
-  const [query, setQuery] = useState('');
-  const [team, setTeam] = useState('ALL');
-  const [sort, setSort] = useState('salary');
-  const [message, setMessage] = useState('');
-
-  const locked = data.state.phase !== 'upcoming';
-  const salary = ids.reduce(
-    (sum, id) =>
-      sum + (data.state.players.find((p) => p.id === id)?.salary ?? 0),
-    0,
-  );
-  const pool = data.state.players
-    .filter(
-      (p) =>
-        (position === 'ALL' ||
-          p.position === position ||
-          (position === 'FLEX' && ['RB', 'WR', 'TE'].includes(p.position))) &&
-        (team === 'ALL' || p.team === team) &&
-        p.name.toLowerCase().includes(query.toLowerCase()),
-    )
-    .sort((a, b) =>
-      sort === 'salary' ? b.salary - a.salary : b.average - a.average,
-    );
-  function add(p: Player) {
-    setMessage('');
-    if (ids.includes(p.id)) return;
-    if (p.available === false) {
-      setMessage(`${p.name} is not currently available for this slate.`);
-      return;
-    }
-    const index = slots.findIndex(
-      (s, i) =>
-        !ids[i] &&
-        (s === p.position ||
-          (s === 'FLEX' && ['RB', 'WR', 'TE'].includes(p.position))),
-    );
-    if (index === -1) {
-      setMessage('No eligible slot is open. Remove a player first.');
-      return;
-    }
-    if (salary + p.salary > 50000) {
-      setMessage('This player would put your lineup over the salary cap.');
-      return;
-    }
-    setIds(ids.map((id, i) => (i === index ? p.id : id)));
-  }
-  return (
-    <>
-      {locked && (
-        <div className="notice">
-          <Lock size={14} style={{ display: 'inline', marginRight: 7 }} />
-          This week is locked. Select <strong>Practice lineup</strong> below to
-          build a fresh demo lineup.
-        </div>
-      )}
-      {message && (
-        <div className="notice error" role="alert">
-          {message}
-        </div>
-      )}
-      <div className="builder">
-        <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h2>The player pool</h2>
-              <p>Sunday afternoon · Weekly salaries</p>
-            </div>
-            <span className="muted" style={{ fontSize: 12 }}>
-              {pool.length} players
-            </span>
-          </div>
-          <div className="filters">
-            <div className="filter-input">
-              <Search size={16} />
-              <input
-                className="input"
-                placeholder="Find a player…"
-                aria-label="Search players"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <Pick
-              label="Filter by team"
-              value={team}
-              onChange={setTeam}
-              options={[
-                'ALL',
-                ...new Set(data.state.players.map((p) => p.team)),
-              ].map((t) => ({
-                value: t,
-                label: t === 'ALL' ? 'All teams' : t,
-              }))}
-            />
-            <Pick
-              label="Sort players"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: 'salary', label: 'Salary ↓' },
-                { value: 'average', label: 'Avg. points ↓' },
-              ]}
-            />
-            <Tabs
-              value={position}
-              onValueChange={(v) => setPosition(String(v))}
-              style={{ width: '100%' }}
-            >
-              <TabsList className="w-full h-10">
-                {['ALL', 'QB', 'RB', 'WR', 'TE', 'FLEX', 'DST'].map((p) => (
-                  <TabsTrigger key={p} value={p}>
-                    {p}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-          <div className="player-pool">
-            {pool.length === 0 && (
-              <div className="empty-feed">
-                No players match. Try another name or filter.
-              </div>
-            )}
-            {pool.map((p) => (
-              <div key={p.id} className="pool-row">
-                <span className="jersey">
-                  {p.number || <Shield size={19} />}
-                </span>
-                <div>
-                  <p className="player-name">
-                    {p.name}
-                    {p.status.toLowerCase() === 'questionable' && (
-                      <span style={{ color: '#82c3fa', marginLeft: 6 }}>Q</span>
-                    )}
-                  </p>
-                  <p className="player-meta">
-                    {p.position} · {p.team} vs {p.opponent} ·{' '}
-                    {new Date(
-                      data.state.games.find((g) => g.id === p.gameId)
-                        ?.kickoff ?? '',
-                    ).toLocaleTimeString('en-US', {
-                      timeZone: 'America/New_York',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}{' '}
-                    ET
-                  </p>
-                </div>
-                <strong style={{ fontSize: 13 }}>
-                  ${p.salary.toLocaleString()}
-                </strong>
-                <div
-                  className="average"
-                  style={{ fontSize: 13, textAlign: 'right' }}
-                >
-                  {p.average || '—'}
-                  <small
-                    className="muted"
-                    style={{ display: 'block', fontSize: 9, marginTop: 4 }}
-                  >
-                    AVG FPTS
-                  </small>
-                </div>
-                <button
-                  className="small-btn"
-                  disabled={
-                    locked || ids.includes(p.id) || p.available === false
-                  }
-                  onClick={() => add(p)}
-                  aria-label={`Add ${p.name}`}
-                >
-                  {p.available === false ? (
-                    'OUT'
-                  ) : ids.includes(p.id) ? (
-                    <Check size={16} />
-                  ) : (
-                    <Plus size={16} />
-                  )}
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Your lineup</h2>
-            <span className="pill">{ids.filter(Boolean).length} / 9</span>
-          </div>
-          <div className="salary-head">
-            <div>
-              <small>Salary remaining</small>
-              <strong className="gold mono">
-                ${(50000 - salary).toLocaleString()}
-              </strong>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <small>Salary used</small>
-              <strong className="mono">${salary.toLocaleString()}</strong>
-            </div>
-          </div>
-          {slots.map((slot, i) => {
-            const p = data.state.players.find((p) => p.id === ids[i]);
-            return (
-              <div className="slot-row" key={i}>
-                <span className="position">{slot}</span>
-                <div className="slot-player">
-                  {p ? (
-                    <>
-                      <p className="player-name">{p.name}</p>
-                      <p className="player-meta">
-                        {p.team} · ${p.salary.toLocaleString()}
-                      </p>
-                    </>
-                  ) : (
-                    <span className="empty-slot">
-                      Select {slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}
-                    </span>
-                  )}
-                </div>
-                {p && !locked && (
-                  <button
-                    className="btn ghost"
-                    style={{ padding: 5 }}
-                    aria-label={`Remove ${p.name}`}
-                    onClick={() =>
-                      setIds(ids.map((id, j) => (j === i ? '' : id)))
-                    }
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          <div style={{ padding: 20 }}>
-            <button
-              className="btn primary"
-              style={{ width: '100%' }}
-              disabled={locked || busy || ids.filter(Boolean).length !== 9}
-              onClick={() => action('draft', ids)}
-            >
-              {locked ? (
-                <>
-                  <Lock size={14} />
-                  Lineup locked
-                </>
-              ) : (
-                <>
-                  <Check size={15} />
-                  Submit lineup
-                </>
-              )}
-            </button>
-            <p
-              className="member-sub"
-              style={{ textAlign: 'center', marginTop: 12 }}
-            >
-              All nine slots required · $50,000 maximum
-            </p>
-          </div>
-        </section>
-      </div>
-    </>
-  );
-}
 function Standings({
   data,
   onSelect,
@@ -1136,7 +842,10 @@ function Standings({
           <span className="pill">2025 DEMO</span>
         </div>
         <div className="table-wrap">
-          <table className="standings-table">
+          <table
+            className="standings-table responsive-table"
+            aria-label="Season standings"
+          >
             <thead>
               <tr>
                 {[
@@ -1162,10 +871,10 @@ function Standings({
                     s.id === 'm0' ? { background: '#559ef80b' } : undefined
                   }
                 >
-                  <td>
+                  <td data-label="Rank">
                     {i === 0 ? <Crown size={18} className="gold" /> : i + 1}
                   </td>
-                  <td>
+                  <td data-label="Member" data-primary="true">
                     <button
                       className="member btn ghost"
                       style={{ padding: 0 }}
@@ -1182,17 +891,20 @@ function Standings({
                     </button>
                   </td>
                   <td
+                    data-label="League points"
                     className="gold"
                     style={{ fontSize: 20, fontWeight: 700 }}
                   >
                     {s.points}
                   </td>
-                  <td>{s.wins}</td>
-                  <td>{s.finishes}</td>
-                  <td>{s.total.toFixed(2)}</td>
-                  <td>{(s.total / (s.weeks || 1)).toFixed(2)}</td>
-                  <td>{s.best.toFixed(2)}</td>
-                  <td>{s.weeks}</td>
+                  <td data-label="Wins">{s.wins}</td>
+                  <td data-label="Scoring finishes">{s.finishes}</td>
+                  <td data-label="Total FP">{s.total.toFixed(2)}</td>
+                  <td data-label="Average FP">
+                    {(s.total / (s.weeks || 1)).toFixed(2)}
+                  </td>
+                  <td data-label="Best week">{s.best.toFixed(2)}</td>
+                  <td data-label="Weeks">{s.weeks}</td>
                 </tr>
               ))}
             </tbody>
@@ -1251,23 +963,26 @@ function HistoryView({
             <Flag size={18} className="gold" />
           </div>
           <div className="table-wrap">
-            <table className="standings-table">
+            <table
+              className="standings-table responsive-table"
+              aria-label="Historical weekly results"
+            >
               <thead>
                 <tr>
-                  <th>FINISH</th>
-                  <th>MEMBER</th>
-                  <th>FANTASY SCORE</th>
-                  <th>LEAGUE POINTS</th>
+                  <th scope="col">FINISH</th>
+                  <th scope="col">MEMBER</th>
+                  <th scope="col">FANTASY SCORE</th>
+                  <th scope="col">LEAGUE POINTS</th>
                 </tr>
               </thead>
               <tbody>
                 {h.results.map((r) => (
                   <tr key={r.id}>
-                    <td>
+                    <td data-label="Finish">
                       #{r.rank}
                       {r.tied ? ' · TIE' : ''}
                     </td>
-                    <td>
+                    <td data-label="Member" data-primary="true">
                       <button
                         className="btn ghost"
                         onClick={() => setHistoryMember(r.id)}
@@ -1275,8 +990,10 @@ function HistoryView({
                         {data.state.entries.find((e) => e.id === r.id)?.name} →
                       </button>
                     </td>
-                    <td className="mono">{r.score.toFixed(2)}</td>
-                    <td>
+                    <td data-label="Fantasy points" className="mono">
+                      {r.score.toFixed(2)}
+                    </td>
+                    <td data-label="League points">
                       <span className={`points ${r.points ? '' : 'zero'}`}>
                         +{r.points}
                       </span>
