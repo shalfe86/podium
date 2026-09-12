@@ -7,11 +7,13 @@ import type { LineupPlayer } from './player-detail-drawer';
 
 export function CompactLineupSummary({
   remaining,
+  averageSalary,
   count,
   locked,
   onReview,
 }: {
   remaining: number;
+  averageSalary: number;
   count: number;
   locked: boolean;
   onReview: () => void;
@@ -23,6 +25,10 @@ export function CompactLineupSummary({
         <strong className={remaining < 0 ? 'unavailable' : 'gold'}>
           ${remaining.toLocaleString()}
         </strong>
+      </div>
+      <div>
+        <span>Avg salary</span>
+        <strong>${averageSalary.toLocaleString()}</strong>
       </div>
       <div>
         <span>Roster</span>

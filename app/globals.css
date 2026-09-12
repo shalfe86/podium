@@ -2008,8 +2008,8 @@ html {
     top: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+    gap: 8px;
     align-items: center;
     background: #142235f5;
     backdrop-filter: blur(12px);

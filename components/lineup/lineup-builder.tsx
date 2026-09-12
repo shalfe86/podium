@@ -134,6 +134,8 @@ export function Builder({
     [eligible],
   );
   const salary = validation.salary;
+  const rosterCount = ids.filter(Boolean).length;
+  const averageSalary = rosterCount ? Math.round(salary / rosterCount) : 0;
   const minimum = minimumCompletion(ids, eligible);
   const errors = [...new Set(validation.errors)];
   if (
@@ -233,7 +235,8 @@ export function Builder({
     <div className="lineup-workspace">
       <CompactLineupSummary
         remaining={50000 - salary}
-        count={ids.filter(Boolean).length}
+        averageSalary={averageSalary}
+        count={rosterCount}
         locked={locked}
         onReview={() => setReview(true)}
       />
