@@ -48,6 +48,7 @@ export function LineupSummary({
   ids,
   players,
   salary,
+  averageSalary,
   locked,
   busy,
   errors,
@@ -55,11 +56,13 @@ export function LineupSummary({
   dirty,
   onRemove,
   onDetails,
+  onSelectSlot,
   onSubmit,
 }: {
   ids: string[];
   players: LineupPlayer[];
   salary: number;
+  averageSalary: number;
   locked: boolean;
   busy: boolean;
   errors: string[];
@@ -67,9 +70,10 @@ export function LineupSummary({
   dirty: boolean;
   onRemove: (index: number) => void;
   onDetails: (player: LineupPlayer) => void;
+  onSelectSlot: (index: number) => void;
   onSubmit: () => void;
 }) {
-  const openSlots = ids.filter((id) => !id).length;
+  const rosterCount = ids.filter(Boolean).length;
   const validationId = useId();
   return (
     <>
@@ -87,15 +91,14 @@ export function LineupSummary({
           </strong>
         </div>
         <div>
-          <small>
-            {openSlots ? `Per open slot · ${openSlots} left` : 'Salary used'}
-          </small>
+          <small>Avg salary</small>
+          <strong className="mono">${averageSalary.toLocaleString()}</strong>
+        </div>
+        <div>
+          <small>Roster</small>
           <strong className="mono">
-            $
-            {(openSlots
-              ? Math.floor(Math.max(0, 50000 - salary) / openSlots)
-              : salary
-            ).toLocaleString()}
+            {rosterCount}
+            <small> / 9</small>
           </strong>
         </div>
       </div>
@@ -118,12 +121,18 @@ export function LineupSummary({
                     {p.available === false ? ' · Unavailable' : ''}
                   </span>
                 </button>
+              ) : ids[i] ? (
+                <span className="empty-slot">Player no longer in pool</span>
               ) : (
-                <span className="empty-slot">
-                  {ids[i]
-                    ? 'Player no longer in pool'
-                    : `Select ${slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}`}
-                </span>
+                <button
+                  type="button"
+                  className="empty-slot empty-slot-button"
+                  disabled={locked || busy}
+                  onClick={() => onSelectSlot(i)}
+                  aria-label={`Select ${slot === 'FLEX' ? 'an RB, WR, or TE for FLEX' : `a ${slot}`}`}
+                >
+                  Select {slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}
+                </button>
               )}
             </div>
             {ids[i] && !locked && (

@@ -100,10 +100,13 @@ export function Builder({
   const [submittedIds, setSubmittedIds] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<LineupPlayer | null>(null);
   const [review, setReview] = useState(false);
+  const [view, setView] = useState<'lineup' | 'players'>('lineup');
+  const [selectionSlot, setSelectionSlot] = useState<number | null>(null);
   const [deadlinePassed, setDeadlinePassed] = useState(
     () => !!lockAt && Date.parse(lockAt) <= Date.now(),
   );
   const submitting = useRef(false);
+  const workspace = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!lockAt || !Number.isFinite(Date.parse(lockAt))) return;
     const check = () => setDeadlinePassed(Date.parse(lockAt) <= Date.now());
@@ -135,7 +138,11 @@ export function Builder({
   );
   const salary = validation.salary;
   const rosterCount = ids.filter(Boolean).length;
-  const averageSalary = rosterCount ? Math.round(salary / rosterCount) : 0;
+  const positionsRemaining = ROSTER.length - rosterCount;
+  const salaryRemaining = 50000 - salary;
+  const averageSalary = positionsRemaining
+    ? Math.floor(Math.max(0, salaryRemaining) / positionsRemaining)
+    : 0;
   const minimum = minimumCompletion(ids, eligible);
   const errors = [...new Set(validation.errors)];
   if (
@@ -156,6 +163,10 @@ export function Builder({
     if (ids.includes(player.id)) return '';
     if (locked) return 'Lineup locked';
     if (!eligibleIds.has(player.id)) return 'Unavailable for this slate';
+    const targetSlot =
+      selectionSlot === null ? undefined : ROSTER[selectionSlot];
+    if (targetSlot && !fits(targetSlot, player.position))
+      return `Not eligible for ${targetSlot}`;
     const next = insertPlayer(ids, player, state.players);
     if (!next) return 'No eligible slot open';
     if (salary + player.salary > 50000) return 'Over remaining salary';
@@ -174,11 +185,29 @@ export function Builder({
       setMessage(reason);
       return;
     }
-    const next = insertPlayer(ids, player, state.players);
+    const targetSlot =
+      selectionSlot === null ? undefined : ROSTER[selectionSlot];
+    let next: string[] | null;
+    if (selectionSlot !== null && targetSlot && !ids[selectionSlot]) {
+      next = [...ids];
+      next[selectionSlot] = player.id;
+    } else {
+      next = insertPlayer(ids, player, state.players);
+    }
     if (next) {
       setIds(next);
       setMessage(`${player.name} added.`);
+      setSelectionSlot(null);
+      setView('lineup');
+      requestAnimationFrame(() => workspace.current?.scrollIntoView());
     }
+  }
+  function selectSlot(index: number) {
+    if (locked || busy || ids[index]) return;
+    setSelectionSlot(index);
+    setReview(false);
+    setView('players');
+    requestAnimationFrame(() => workspace.current?.scrollIntoView());
   }
   async function submit() {
     if (locked || busy || submitting.current || errors.length) return;
@@ -208,6 +237,7 @@ export function Builder({
     ids,
     players: state.players,
     salary,
+    averageSalary,
     locked,
     busy,
     errors,
@@ -221,6 +251,7 @@ export function Builder({
       }
     },
     onDetails: setSelected,
+    onSelectSlot: selectSlot,
     onSubmit: () => void submit(),
   };
   const detailProps = {
@@ -232,7 +263,7 @@ export function Builder({
     demo,
   };
   return (
-    <div className="lineup-workspace">
+    <div className="lineup-workspace" ref={workspace}>
       <CompactLineupSummary
         remaining={50000 - salary}
         averageSalary={averageSalary}
@@ -266,21 +297,36 @@ export function Builder({
           {message}
         </output>
       )}
-      <div className="builder lineup-builder">
-        <PlayerBrowser
-          players={state.players}
-          games={state.games}
-          ids={ids}
-          locked={locked}
-          busy={busy}
-          reasonFor={reasonFor}
-          onToggle={toggle}
-          onDetails={setSelected}
-          excessSalary={minimum !== null ? 50000 - salary - minimum : 50000 - salary}
-        />
-        <section className="panel desktop-lineup-summary">
-          <LineupSummary {...summaryProps} />
-        </section>
+      <div
+        className={`builder lineup-builder ${
+          view === 'lineup' ? 'lineup-primary-view' : 'player-selection-view'
+        }`}
+      >
+        {view === 'lineup' ? (
+          <section className="panel lineup-primary-summary">
+            <LineupSummary {...summaryProps} />
+          </section>
+        ) : (
+          <PlayerBrowser
+            players={state.players}
+            games={state.games}
+            ids={ids}
+            locked={locked}
+            busy={busy}
+            reasonFor={reasonFor}
+            onToggle={toggle}
+            onDetails={setSelected}
+            initialPosition={ROSTER[selectionSlot ?? 0] ?? 'QB'}
+            onBack={() => {
+              setSelectionSlot(null);
+              setView('lineup');
+              requestAnimationFrame(() => workspace.current?.scrollIntoView());
+            }}
+            excessSalary={
+              minimum !== null ? 50000 - salary - minimum : 50000 - salary
+            }
+          />
+        )}
       </div>
       <Sheet
         open={review}

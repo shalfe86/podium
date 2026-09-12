@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { Plus, Search, X } from 'lucide-react';
-import type { Game } from '@/lib/domain/types';
+import type { Game, Slot } from '@/lib/domain/types';
 import { fits } from '@/lib/domain/scoring';
 import { PlayerCard } from './player-card';
 import {
@@ -20,6 +20,8 @@ export function PlayerBrowser({
   reasonFor,
   onToggle,
   onDetails,
+  initialPosition = 'QB',
+  onBack,
   excessSalary,
 }: {
   players: LineupPlayer[];
@@ -30,10 +32,12 @@ export function PlayerBrowser({
   reasonFor: (player: LineupPlayer) => string;
   onToggle: (player: LineupPlayer) => void;
   onDetails: (player: LineupPlayer) => void;
+  initialPosition?: Slot;
+  onBack?: () => void;
   excessSalary?: number;
 }) {
   const [query, setQuery] = useState('');
-  const [position, setPosition] = useState('QB');
+  const position = initialPosition;
   const [team, setTeam] = useState('ALL');
   const [sort, setSort] = useState('salary');
   const pool = useMemo(
@@ -41,10 +45,7 @@ export function PlayerBrowser({
       players
         .filter(
           (p) =>
-            fits(
-              position as LineupPlayer['position'],
-              p.position,
-            ) &&
+            fits(position, p.position) &&
             (team === 'ALL' || p.team === team) &&
             p.name.toLowerCase().includes(query.trim().toLowerCase()),
         )
@@ -94,9 +95,18 @@ export function PlayerBrowser({
     <section className="panel player-browser" aria-label="Player pool">
       <div className="panel-heading">
         <div>
-          <h2>Find your next starter.</h2>
+          <h2>
+            {onBack
+              ? `Select ${initialPosition === 'FLEX' ? 'a FLEX' : `a ${initialPosition}`}.`
+              : 'Find your next starter.'}
+          </h2>
           <p>Weekly salary · Expected fantasy points</p>
         </div>
+        {onBack && (
+          <button className="btn" type="button" onClick={onBack}>
+            Back to lineup
+          </button>
+        )}
       </div>
       <div className="lineup-filters">
         <label className="filter-input">
@@ -110,20 +120,6 @@ export function PlayerBrowser({
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <div className="button-group" style={{ gridColumn: '1 / -1', flexWrap: 'nowrap', gap: '4px' }}>
-          {['QB', 'RB', 'WR', 'TE', 'DST'].map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={`btn ${position === p ? 'primary' : 'ghost'}`}
-              onClick={() => setPosition(p)}
-              aria-pressed={position === p}
-              style={{ flex: 1, padding: '0', fontSize: '14px', minHeight: '44px', border: position === p ? undefined : '1px solid var(--border)' }}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
         <label>
           Team
           <select
@@ -167,7 +163,6 @@ export function PlayerBrowser({
             className="btn"
             onClick={() => {
               setQuery('');
-              setPosition('QB');
               setTeam('ALL');
             }}
           >

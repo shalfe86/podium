@@ -821,6 +821,19 @@ small {
   color: #91a0b3;
   font-size: 13px;
 }
+.empty-slot-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: #90c8ff;
+  text-align: left;
+  font-weight: 600;
+}
+.empty-slot-button:disabled {
+  color: #91a0b3;
+}
 .notice {
   padding: 13px 17px;
   border-radius: 7px;
@@ -1659,6 +1672,10 @@ html {
   align-items: start;
   gap: 20px;
 }
+.lineup-builder.lineup-primary-view,
+.lineup-builder.player-selection-view {
+  grid-template-columns: minmax(0, 1fr);
+}
 .desktop-lineup-summary {
   position: sticky;
   top: 16px;
@@ -1806,6 +1823,7 @@ html {
   margin-top: 4px;
 }
 .lineup-workspace .salary-head {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 16px;
   gap: 10px;
 }
@@ -2036,6 +2054,9 @@ html {
   .compact-lineup-summary .btn {
     padding: 8px 10px;
     font-size: 13px;
+  }
+  .lineup-primary-summary .salary-head {
+    display: none;
   }
   .lineup-builder {
     display: block;
