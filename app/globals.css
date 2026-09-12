@@ -847,6 +847,20 @@ small {
   background: #3a242b;
   color: #f0b5bc;
 }
+.invite-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.invite-code strong {
+  letter-spacing: 0.12em;
+  font-family: monospace;
+}
+.invite-code .btn {
+  margin-top: 0;
+}
 .standings-table {
   width: 100%;
   border-collapse: collapse;

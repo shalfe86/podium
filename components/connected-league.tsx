@@ -255,6 +255,7 @@ function ConnectedLeagueView({
   const mutationPending = useRef(false);
   const [messageError, setMessageError] = useState(false);
   const [invite, setInvite] = useState('');
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [adjustMember, setAdjustMember] = useState('');
   const [adjustDelta, setAdjustDelta] = useState('0');
   const [adjustReason, setAdjustReason] = useState('');
@@ -1118,15 +1119,30 @@ function ConnectedLeagueView({
                       slateId: slate || undefined,
                       action: 'invite',
                     });
-                    if (d) setInvite(d.code);
+                    if (d) {
+                      setInvite(d.code);
+                      setInviteCopied(false);
+                    }
                   }}
                 >
                   Generate invitation
                 </button>
                 {invite && (
-                  <p className="notice" style={{ overflowWrap: 'anywhere' }}>
-                    Invite code: {invite}
-                  </p>
+                  <div className="notice invite-code">
+                    <span>
+                      Invite code: <strong>{invite}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(invite);
+                        setInviteCopied(true);
+                      }}
+                    >
+                      {inviteCopied ? 'Copied' : 'Copy code'}
+                    </button>
+                  </div>
                 )}
                 <button
                   type="button"

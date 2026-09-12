@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       .upsert(
         {
           league_id: body.leagueId,
-          code: crypto.randomUUID().replaceAll('-', ''),
+          code: crypto.randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase(),
           expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
         },
         { onConflict: 'league_id' },
