@@ -2309,11 +2309,11 @@ html {
   .leader-row,
   .leader-row.you {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr) auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto auto;
     align-items: center;
-    padding: 16px 12px;
-    gap: 12px 8px;
+    padding: 10px 12px;
+    gap: 6px 8px;
     text-align: left;
   }
   .leader-row .rank {
@@ -2329,7 +2329,7 @@ html {
   }
   .leader-row .score {
     grid-row: 2;
-    grid-column: 2;
+    grid-column: 1;
     text-align: left;
   }
   .leader-row .score::before {
@@ -2340,7 +2340,7 @@ html {
     margin-bottom: 4px;
   }
   .leader-row .behind {
-    grid-row: 3;
+    grid-row: 2;
     grid-column: 2;
     text-align: left;
     display: block;
@@ -2353,6 +2353,7 @@ html {
   .leader-row .points {
     grid-column: 3;
     grid-row: 2;
+    text-align: right;
   }
   .leader-row .points::after {
     content: ' PTS';
