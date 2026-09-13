@@ -998,6 +998,17 @@ small {
   color: #aab5c4;
   font-size: 12px;
 }
+.live-player .live-status {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.live-player .live-status.live {
+  color: var(--primary);
+}
+.live-player .live-status.final {
+  color: #8f9cae;
+}
 .live-comparison-head.own-only,
 .live-comparison-row.own-only {
   grid-template-columns: 52px minmax(0, 1fr);

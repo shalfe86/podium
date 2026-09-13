@@ -516,13 +516,19 @@ function ConnectedLeagueView({
       );
     const player = players.find((item) => item.id === id);
     const game = games.find((item) => item.id === player?.gameId);
-    const started = !!game && new Date(game.kickoff) <= new Date();
+    const started = !!game && game.status !== 'upcoming';
     if (!own && !started)
       return (
         <div className="live-player hidden-player">
           <strong>Not started yet</strong>
         </div>
       );
+    const gameStatus =
+      game?.status === 'final'
+        ? 'FINAL'
+        : game?.status === 'live' || game?.status === 'halftime'
+          ? 'LIVE'
+          : null;
     return (
       <div className="live-player">
         <strong>{player?.name ?? 'Player unavailable'}</strong>
@@ -531,6 +537,13 @@ function ConnectedLeagueView({
             ? `${(adapted.playerScores[id] ?? 0).toFixed(1)} pts`
             : 'Not started'}
         </span>
+        {started && gameStatus && (
+          <span
+            className={`live-status ${gameStatus === 'LIVE' ? 'live' : 'final'}`}
+          >
+            {gameStatus}
+          </span>
+        )}
       </div>
     );
   };
