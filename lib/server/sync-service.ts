@@ -410,7 +410,7 @@ export async function syncSlate(
       const ids = [
         ...new Set(incomingPlayers.map((player) => player.playerId)),
       ];
-      const [rules, players, current] = await Promise.all([
+      const [rules, players, current, published] = await Promise.all([
         db
           .from('fantasy_scoring_rules')
           .select('rules')
@@ -422,16 +422,45 @@ export async function syncSlate(
           .select('game_id,player_id,stats,fantasy_points,provider_updated_at')
           .in('player_id', ids)
           .in('game_id', [...allowed]),
+        db
+          .from('weekly_player_salaries')
+          .select('game_id,player_id')
+          .eq('slate_id', slateId)
+          .in('player_id', ids)
+          .in('game_id', [...allowed]),
       ]);
-      for (const response of [rules, players, current])
+      for (const response of [rules, players, current, published])
         if (response.error) throw response.error;
+      const publishedPairs = new Set(
+        (published.data ?? []).map(
+          (row) => `${row.game_id}:${row.player_id}`,
+        ),
+      );
+      const skippedOutsideSlate = incomingPlayers.filter(
+        (player) =>
+          !publishedPairs.has(`${player.gameId}:${player.playerId}`),
+      );
+      const acceptedPlayers = incomingPlayers.filter((player) =>
+        publishedPairs.has(`${player.gameId}:${player.playerId}`),
+      );
+      log({
+        operation: 'live_stats_filtered',
+        slateId,
+        statsReceived: incomingPlayers.length,
+        statsAccepted: acceptedPlayers.length,
+        statsSkippedOutsideSlate: skippedOutsideSlate.length,
+        skippedOutsideSlate: skippedOutsideSlate.slice(0, 20).map((player) => ({
+          gameId: player.gameId,
+          playerId: player.playerId,
+        })),
+      });
       const prior = new Map(
         (current.data ?? []).map((row) => [
           `${row.game_id}:${row.player_id}`,
           row,
         ]),
       );
-      const freshPlayers = incomingPlayers.filter((player) => {
+      const freshPlayers = acceptedPlayers.filter((player) => {
         const timestamp = Date.parse(player.updatedAt);
         if (!Number.isFinite(timestamp))
           throw new SyncError('provider: invalid statistics timestamp');

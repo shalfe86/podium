@@ -39,6 +39,9 @@ class Fixture {
     scoring_audit: [],
     fantasy_scoring_rules: [{ id: 'rules', rules: {} }],
     nfl_players: [{ id: playerId, position: 'QB' }],
+    weekly_player_salaries: [
+      { slate_id: slateId, game_id: gameId, player_id: playerId },
+    ],
     player_game_stats: [],
     weekly_point_distributions: [],
   };
@@ -456,6 +459,38 @@ void test('failed ingest retries after lease expiry and unchanged successful inp
   const retry = await syncSlate(slateId, f.deps);
   assert.equal(retry.playersUpdated, 0);
   assert.equal(f.slate().stats_version, 4);
+});
+
+void test('stats outside published slate pairs are skipped while valid stats are ingested and scored', async () => {
+  const f = new Fixture();
+  const outsidePlayerId = '33333333-3333-4333-8333-333333333334';
+  f.rows.nfl_players.push({ id: outsidePlayerId, position: 'WR' });
+  f.response.players.push({
+    ...f.player({ receivingYards: 35 }),
+    playerId: outsidePlayerId,
+  });
+
+  const result = await syncSlate(slateId, f.deps);
+
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.playersUpdated, 1);
+  assert.equal(f.ingests().length, 1);
+  assert.deepEqual(
+    (f.ingests()[0].body.updates as Row[]).map((row) => row.playerId),
+    [playerId],
+  );
+  assert.equal(f.scoreCalls.length, 1);
+  assert.deepEqual(
+    f.logs.find((record) => record.operation === 'live_stats_filtered'),
+    {
+      operation: 'live_stats_filtered',
+      slateId,
+      statsReceived: 2,
+      statsAccepted: 1,
+      statsSkippedOutsideSlate: 1,
+      skippedOutsideSlate: [{ gameId, playerId: outsidePlayerId }],
+    },
+  );
 });
 
 void test('unchanged retry repairs scoring that failed after a committed ingest', async () => {
