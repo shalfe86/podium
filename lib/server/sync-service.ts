@@ -78,6 +78,33 @@ export function sanitizedSyncError(error: unknown, stage: string) {
   return `${stage}: ${code}`;
 }
 
+function safeDiagnosticText(value: unknown) {
+  if (typeof value !== 'string' || !value) return undefined;
+  return value
+    .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
+    .replace(
+      /([?&](?:authorization|api[_-]?key|key|password|secret|token)=)[^&\s]+/gi,
+      '$1[REDACTED]',
+    )
+    .replace(/\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+\b/g, '[REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[REDACTED]')
+    .slice(0, 2_000);
+}
+
+function safeIngestError(error: unknown, status?: number) {
+  const source =
+    error && typeof error === 'object'
+      ? (error as Record<string, unknown>)
+      : {};
+  const diagnostic: Record<string, unknown> = {};
+  for (const field of ['name', 'code', 'message', 'details', 'hint', 'stack']) {
+    const value = safeDiagnosticText(source[field]);
+    if (value) diagnostic[field] = value;
+  }
+  if (typeof status === 'number') diagnostic.status = status;
+  return diagnostic;
+}
+
 export function validateSyncOptions(options: SyncOptions) {
   if (options.mode !== 'reconcile')
     return {
@@ -175,6 +202,7 @@ export async function syncSlate(
   let attemptId: number | string | undefined;
   let leaseStarted: number | undefined;
   let loggingFailed = false;
+  let ingestStatus: number | undefined;
   const metadata = {
     mode: options.mode ?? 'cron',
     window_hours: policy.windowHours,
@@ -438,7 +466,10 @@ export async function syncSlate(
         updates: playerChanges,
         game_updates: gameChanges,
       });
-      if (ingested.error) throw ingested.error;
+      if (ingested.error) {
+        ingestStatus = ingested.status;
+        throw ingested.error;
+      }
       result.gamesUpdated = gameChanges.length;
       result.playersUpdated = playerChanges.length;
       result.updated = true;
@@ -483,6 +514,13 @@ export async function syncSlate(
       result.finalized = true;
     }
   } catch (error) {
+    if (stage === 'ingest_stats')
+      log({
+        operation: 'ingest_stats_failed',
+        slateId,
+        rpc: 'ingest_stats',
+        error: safeIngestError(error, ingestStatus),
+      });
     result.status = 'failed';
     result.error = sanitizedSyncError(error, stage);
   } finally {

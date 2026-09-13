@@ -425,7 +425,27 @@ void test('omitted game responses are partial, while stored finals are intention
 void test('failed ingest retries after lease expiry and unchanged successful input does not increment stats_version', async () => {
   const f = new Fixture();
   f.fail('POST:rpc/ingest_stats');
-  assert.equal((await syncSlate(slateId, f.deps)).status, 'failed');
+  const failed = await syncSlate(slateId, f.deps);
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.error, 'ingest_stats: operation failed');
+  const diagnostic = f.logs.find(
+    (record) => record.operation === 'ingest_stats_failed',
+  );
+  assert.deepEqual(diagnostic, {
+    operation: 'ingest_stats_failed',
+    slateId,
+    rpc: 'ingest_stats',
+    error: {
+      code: 'TEST_FAILURE',
+      message:
+        'Bearer [REDACTED] https://private.invalid/?token=[REDACTED] payload',
+      status: 400,
+    },
+  });
+  assert.doesNotMatch(
+    JSON.stringify(diagnostic),
+    /secret-key|token=secret|Authorization|unit-test-key/,
+  );
   assert.equal(f.slate().stats_version, 3);
   assert.equal((await syncSlate(slateId, f.deps)).status, 'skipped');
   f.time += 56_000;
