@@ -247,6 +247,73 @@ void test('membership resolves before any contest query is constructed or execut
   assert.equal(f.executed.length, 8);
 });
 
+void test('same-league live scores include opponents without revealing future players', async () => {
+  const member = fixture();
+  const server = fixture();
+  const opponentId = '44444444-4444-4444-8444-444444444444';
+  member.data.weekly_player_salaries = [
+    {
+      ...(member.data.weekly_player_salaries as Record<string, unknown>[])[0],
+      games: {
+        ...(
+          (member.data.weekly_player_salaries as Record<string, unknown>[])[0]
+            .games as Record<string, unknown>
+        ),
+        kickoff: '2099-09-13T17:00:00Z',
+      },
+    },
+  ];
+  server.data.lineups = [
+    ...(server.data.lineups as Record<string, unknown>[]),
+    {
+      id: 'lineup-2',
+      user_id: opponentId,
+      submitted_at: '2026-09-13T16:01:00Z',
+      locked_at: '2026-09-13T17:00:00Z',
+      lineup_players: [{ slot: 'WR', player_id: 'player-1' }],
+    },
+  ];
+  server.data.weekly_results = [
+    ...(server.data.weekly_results as Record<string, unknown>[]),
+    {
+      user_id: opponentId,
+      slate_id: slateId,
+      fantasy_score: 9.7,
+      finish: 2,
+      league_points: 2,
+      provisional: true,
+      tied: false,
+    },
+  ];
+
+  const response = await loadContest(
+    member.db,
+    leagueId,
+    slateId,
+    userId,
+    server.db,
+  );
+
+  assert.equal(
+    response.results?.find((result) => result.user_id === opponentId)
+      ?.fantasy_score,
+    9.7,
+  );
+  assert.equal(
+    response.lineups?.find((lineup) => lineup.user_id === opponentId)
+      ?.lineup_players[0]?.player_id,
+    'hidden',
+  );
+  assert.equal(
+    member.calls.some((call) => call.table === 'weekly_results'),
+    false,
+  );
+  assert.equal(
+    server.calls.some((call) => call.table === 'weekly_results'),
+    true,
+  );
+});
+
 for (const [name, membership] of [
   ['missing membership', { data: null, error: null }],
   ['membership query error', { data: null, error: { message: privateMarker } }],

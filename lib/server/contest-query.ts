@@ -61,7 +61,7 @@ export async function loadContest(
       .select(CONTEST_SELECT.lineups)
       .eq('league_id', league)
       .eq('slate_id', slate),
-    db
+    adminDb
       .from('weekly_results')
       .select(CONTEST_SELECT.results)
       .eq('league_id', league)
