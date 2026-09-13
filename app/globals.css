@@ -942,6 +942,71 @@ small {
   max-height: 60vh;
   overflow: auto;
 }
+.live-comparison-dialog {
+  max-width: min(760px, calc(100% - 2rem));
+}
+.live-comparison {
+  display: grid;
+  gap: 10px;
+}
+.live-comparison-head,
+.live-comparison-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.live-comparison-head {
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  text-align: center;
+  padding: 4px 0 8px;
+}
+.live-comparison-head > div {
+  display: grid;
+  gap: 3px;
+}
+.live-comparison-head span {
+  color: #aab5c4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+.live-comparison-row {
+  min-height: 64px;
+  padding: 10px;
+  border: 1px solid #334253;
+  border-radius: 10px;
+  background: #151f2b;
+}
+.live-comparison-row > b,
+.live-comparison-head > b {
+  color: #aab5c4;
+  font-size: 11px;
+  text-align: center;
+}
+.live-player {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.live-player strong {
+  overflow-wrap: anywhere;
+}
+.live-player span,
+.hidden-player {
+  color: #aab5c4;
+  font-size: 12px;
+}
+.live-comparison-head.own-only,
+.live-comparison-row.own-only {
+  grid-template-columns: 52px minmax(0, 1fr);
+  text-align: left;
+}
+.live-score-button {
+  padding: 0;
+  min-height: 44px;
+}
 .empty-feed {
   padding: 20px 0;
   color: #929fb0;

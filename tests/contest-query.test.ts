@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadContest, publicPricingDetail } from '../lib/server/contest-query';
+import { redactLineups } from '../lib/server/lineup-privacy';
 
 const leagueId = '11111111-1111-4111-8111-111111111111';
 const slateId = '22222222-2222-4222-8222-222222222222';
@@ -312,6 +313,37 @@ void test('same-league live scores include opponents without revealing future pl
     server.calls.some((call) => call.table === 'weekly_results'),
     true,
   );
+});
+
+void test('lineup privacy keeps the owner visible and reveals an opponent only at that game kickoff', () => {
+  const opponentId = '44444444-4444-4444-8444-444444444444';
+  const raw = [
+    { user_id: userId, lineup_players: [{ slot: 1, player_id: 'player-1' }] },
+    {
+      user_id: opponentId,
+      lineup_players: [{ slot: 1, player_id: 'player-1' }],
+    },
+  ];
+  const pool = [
+    { player_id: 'player-1', games: { kickoff: '2026-09-13T20:00:00Z' } },
+  ];
+
+  const before = redactLineups(
+    raw,
+    pool,
+    userId,
+    new Date('2026-09-13T19:59:59Z'),
+  );
+  const after = redactLineups(
+    raw,
+    pool,
+    userId,
+    new Date('2026-09-13T20:00:00Z'),
+  );
+
+  assert.equal(before?.[0]?.lineup_players[0]?.player_id, 'player-1');
+  assert.equal(before?.[1]?.lineup_players[0]?.player_id, 'hidden');
+  assert.equal(after?.[1]?.lineup_players[0]?.player_id, 'player-1');
 });
 
 for (const [name, membership] of [

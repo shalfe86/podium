@@ -24,6 +24,7 @@ import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import type { NavigationItem } from '@/components/mobile/mobile-nav';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import { ROSTER } from '@/lib/domain/scoring';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
 type Result = {
   user_id: string;
@@ -500,6 +501,39 @@ function ConnectedLeagueView({
   };
   const commissioner = !!data && data.userId === data.league.commissioner_id;
   const selectedLineup = entries.find((e) => e.id === member);
+  const ownLineup = entries.find((e) => e.id === contest?.userId);
+  const comparingOpponent = !!member && member !== contest?.userId;
+  const selectedScore =
+    adapted.results.find((result) => result.id === member)?.score ?? 0;
+  const ownScore =
+    adapted.results.find((result) => result.id === contest?.userId)?.score ?? 0;
+  const livePlayer = (id: string | undefined, own: boolean) => {
+    if (!id || id === 'hidden')
+      return (
+        <div className="live-player hidden-player">
+          <strong>{own ? 'No player selected' : 'Not started yet'}</strong>
+        </div>
+      );
+    const player = players.find((item) => item.id === id);
+    const game = games.find((item) => item.id === player?.gameId);
+    const started = !!game && new Date(game.kickoff) <= new Date();
+    if (!own && !started)
+      return (
+        <div className="live-player hidden-player">
+          <strong>Not started yet</strong>
+        </div>
+      );
+    return (
+      <div className="live-player">
+        <strong>{player?.name ?? 'Player unavailable'}</strong>
+        <span>
+          {started
+            ? `${(adapted.playerScores[id] ?? 0).toFixed(1)} pts`
+            : 'Not started'}
+        </span>
+      </div>
+    );
+  };
   const completedWeeks = data?.slates
     .filter((item) => item.status === 'final')
     .sort((a, b) => b.week - a.week);
@@ -797,7 +831,13 @@ function ConnectedLeagueView({
                           </button>
                         </td>
                         <td data-label="Fantasy points">
-                          {r.score.toFixed(2)}
+                          <button
+                            className="btn ghost live-score-button"
+                            aria-label={`View live roster matchup with ${entries.find((entry) => entry.id === r.id)?.name ?? 'member'}`}
+                            onClick={() => setMember(r.id)}
+                          >
+                            {r.score.toFixed(2)}
+                          </button>
                         </td>
                         <td data-label="From lead">
                           {(adapted.results[0].score - r.score).toFixed(2)}
@@ -1233,65 +1273,64 @@ function ConnectedLeagueView({
         </div>
       )}
       <Dialog open={!!member} onOpenChange={(open) => !open && setMember(null)}>
-        <DialogContent>
+        <DialogContent className="live-comparison-dialog">
           <DialogTitle>
-            {selectedLineup
-              ? `${selectedLineup.name}’s lineup`
-              : 'Lineup details'}
+            {comparingOpponent
+              ? `Live matchup · ${selectedLineup?.name ?? 'Opponent'}`
+              : 'My live roster'}
           </DialogTitle>
           <DialogDescription>
-            Week {active?.week} · Individual contributions
+            Week {active?.week} · Live fantasy points
           </DialogDescription>
-          <div className="modal-roster">
-            {!selectedLineup && (
+          <div className="modal-roster live-comparison">
+            {(!selectedLineup || (comparingOpponent && !ownLineup)) && (
               <p className="notice">
                 {phase === 'upcoming'
                   ? 'Other members’ lineups become visible after kickoff.'
                   : 'No submitted lineup is available for this member.'}
               </p>
             )}
-            {selectedLineup?.playerIds.map((id, i) => {
-              if (id === 'hidden') {
-                return (
-                  <div className="slot-row" key={`hidden-${i}`}>
-                    <span className="position">
-                      {['QB', 'RB', 'RB', 'WR', 'WR', 'WR', 'TE', 'FLEX', 'DST'][i]}
-                    </span>
-                    <div style={{ flex: 1, color: 'var(--muted)' }}>
-                      <strong>Hidden until kickoff</strong>
+            {selectedLineup && (!comparingOpponent || ownLineup) && (
+              <>
+                <div
+                  className={`live-comparison-head ${comparingOpponent ? '' : 'own-only'}`}
+                >
+                  <div>
+                    <span>ME</span>
+                    <strong>{ownScore.toFixed(1)} pts</strong>
+                  </div>
+                  {comparingOpponent && <b>VS</b>}
+                  {comparingOpponent && (
+                    <div>
+                      <span>{selectedLineup.name}</span>
+                      <strong>{selectedScore.toFixed(1)} pts</strong>
                     </div>
-                  </div>
-                );
-              }
-              const p = players.find((p) => p.id === id);
-              return (
-                <div className="slot-row" key={id}>
-                  <span className="position">
-                    {
-                      ['QB', 'RB', 'RB', 'WR', 'WR', 'WR', 'TE', 'FLEX', 'DST'][
-                        i
-                      ]
-                    }
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <strong>{p?.name}</strong>
-                    <p className="member-sub">
-                      {p?.team} vs {p?.opponent} ·{' '}
-                      {games.find((g) => g.id === p?.gameId)?.status}
-                    </p>
-                    <p className="member-sub">
-                      {Object.entries(p?.stats ?? {})
-                        .map(([k, v]) => `${k}: ${v}`)
-                        .join(' · ')}
-                    </p>
-                  </div>
-                  <strong>
-                    {adapted.playerScores[id]?.toFixed(2) ?? '0.00'}
-                  </strong>
+                  )}
                 </div>
-              );
-            })}
+                <div className={comparingOpponent ? '' : 'own-live-roster'}>
+                  {ROSTER.map((slot, index) => (
+                    <div
+                      className={`live-comparison-row ${comparingOpponent ? '' : 'own-only'}`}
+                      key={`${slot}-${index}`}
+                    >
+                      <span className="position">{slot}</span>
+                      {livePlayer(
+                        (comparingOpponent ? ownLineup : selectedLineup)
+                          ?.playerIds[index],
+                        true,
+                      )}
+                      {comparingOpponent && <b>VS</b>}
+                      {comparingOpponent &&
+                        livePlayer(selectedLineup.playerIds[index], false)}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
+          <button className="btn" onClick={() => setMember(null)}>
+            Back to leaderboard
+          </button>
         </DialogContent>
       </Dialog>
     </LeagueShell>
