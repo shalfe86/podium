@@ -25,6 +25,7 @@ import { LeagueShell } from '@/components/league/league-shell';
 import type { NavigationItem } from '@/components/mobile/mobile-nav';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
 import { ROSTER } from '@/lib/domain/scoring';
+import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
 type Result = {
   user_id: string;
@@ -261,6 +262,7 @@ function ConnectedLeagueView({
   const [adjustDelta, setAdjustDelta] = useState('0');
   const [adjustReason, setAdjustReason] = useState('');
   const [member, setMember] = useState<string | null>(null);
+  const [bestOpen, setBestOpen] = useState(false);
   const [connection, setConnection] = useState('Connecting');
   const [settingsName, setSettingsName] = useState<string | null>(null);
   const [pct, setPct] = useState<number | null>(null);
@@ -499,6 +501,34 @@ function ConnectedLeagueView({
         tied: r.tied,
       })) ?? ([] as RankedResult[]),
   };
+  const allGamesFinal =
+    games.length > 0 && games.every((game) => game.status === 'final');
+  const finalPoints = (playerId: string) => {
+    const points = adapted.playerScores[playerId];
+    return Number.isFinite(points) ? points : 0;
+  };
+  const lowestFinalPoints = Math.min(
+    0,
+    ...Object.values(adapted.playerScores).filter(Number.isFinite),
+  );
+  const bestLineup =
+    bestOpen && allGamesFinal
+      ? optimizeLineup(
+          players
+            .filter(
+              (player) =>
+                Number.isSafeInteger(player.salary) && player.salary >= 0,
+            )
+            .map((player) => ({
+              playerId: player.id,
+              position: player.position,
+              projectedFp: finalPoints(player.id) - lowestFinalPoints,
+              salary: player.salary,
+              eligible: player.available,
+            })),
+          50_000,
+        )
+      : null;
   const commissioner = !!data && data.userId === data.league.commissioner_id;
   const selectedLineup = entries.find((e) => e.id === member);
   const ownLineup = entries.find((e) => e.id === contest?.userId);
@@ -507,6 +537,25 @@ function ConnectedLeagueView({
     adapted.results.find((result) => result.id === member)?.score ?? 0;
   const ownScore =
     adapted.results.find((result) => result.id === contest?.userId)?.score ?? 0;
+  const postgamePlayer = (id: string | undefined) => {
+    const player = players.find((item) => item.id === id);
+    return (
+      <div className="live-player">
+        <strong>{player?.name ?? 'Player unavailable'}</strong>
+        <span>{id ? finalPoints(id).toFixed(1) : '0.0'} pts</span>
+        <span>{player ? `$${player.salary.toLocaleString()}` : '—'}</span>
+      </div>
+    );
+  };
+  const lineupTotals = (ids: readonly string[]) => ({
+    points: ids.reduce((sum, id) => sum + finalPoints(id), 0),
+    salary: ids.reduce(
+      (sum, id) => sum + (players.find((player) => player.id === id)?.salary ?? 0),
+      0,
+    ),
+  });
+  const ownPostgameTotals = lineupTotals(ownLineup?.playerIds ?? []);
+  const bestPostgameTotals = lineupTotals(bestLineup?.playerIds ?? []);
   const livePlayer = (id: string | undefined, own: boolean) => {
     if (!id || id === 'hidden')
       return (
@@ -673,21 +722,31 @@ function ConnectedLeagueView({
           </p>
         </div>
         {data?.slates.length ? (
-          <label className="muted" style={{ fontSize: 13 }}>
-            Week{' '}
-            <select
-              className="input"
-              value={slate}
-              disabled={busy}
-              onChange={(e) => setSlate(e.target.value)}
-            >
-              {data.slates.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Week {s.week} · {s.status}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="week-controls">
+            <label className="muted" style={{ fontSize: 13 }}>
+              Week{' '}
+              <select
+                className="input"
+                value={slate}
+                disabled={busy}
+                onChange={(e) => setSlate(e.target.value)}
+              >
+                {data.slates.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    Week {s.week} · {s.status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {tab === 'live' && allGamesFinal && (
+              <button
+                className="btn ghost"
+                onClick={() => setBestOpen(true)}
+              >
+                Best Lineup
+              </button>
+            )}
+          </div>
         ) : null}
       </div>
       {message && (
@@ -1343,6 +1402,73 @@ function ConnectedLeagueView({
           </div>
           <button className="btn" onClick={() => setMember(null)}>
             Back to leaderboard
+          </button>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={bestOpen && allGamesFinal}
+        onOpenChange={(open) => setBestOpen(open)}
+      >
+        <DialogContent className="live-comparison-dialog">
+          <DialogTitle>Best Lineup · Week {active?.week}</DialogTitle>
+          <DialogDescription>
+            Your submitted lineup compared with the highest-scoring valid
+            lineup under the $50,000 cap.
+          </DialogDescription>
+          <div className="modal-roster live-comparison">
+            {(!ownLineup || !bestLineup) && (
+              <p className="notice">
+                {!ownLineup
+                  ? 'No submitted lineup is available for this week.'
+                  : 'A valid Best Lineup is not available for this week.'}
+              </p>
+            )}
+            {ownLineup && bestLineup && (
+              <>
+                <div className="live-comparison-head">
+                  <div>
+                    <span>ME</span>
+                  </div>
+                  <b>VS</b>
+                  <div>
+                    <span>BEST</span>
+                  </div>
+                </div>
+                <div>
+                  {ROSTER.map((slot, index) => (
+                    <div
+                      className="live-comparison-row"
+                      key={`${slot}-${index}`}
+                    >
+                      <span className="position">{slot}</span>
+                      {postgamePlayer(ownLineup.playerIds[index])}
+                      <b>VS</b>
+                      {postgamePlayer(bestLineup.playerIds[index])}
+                    </div>
+                  ))}
+                </div>
+                <div className="best-lineup-totals">
+                  <div>
+                    <span>ME</span>
+                    <strong>{ownPostgameTotals.points.toFixed(1)} pts</strong>
+                    <small>
+                      ${ownPostgameTotals.salary.toLocaleString()}
+                    </small>
+                  </div>
+                  <b>VS</b>
+                  <div>
+                    <span>BEST</span>
+                    <strong>{bestPostgameTotals.points.toFixed(1)} pts</strong>
+                    <small>
+                      ${bestPostgameTotals.salary.toLocaleString()}
+                    </small>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+          <button className="btn" onClick={() => setBestOpen(false)}>
+            Back to Game Day
           </button>
         </DialogContent>
       </Dialog>

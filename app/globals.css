@@ -945,6 +945,11 @@ small {
 .live-comparison-dialog {
   max-width: min(760px, calc(100% - 2rem));
 }
+.week-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
 .live-comparison {
   display: grid;
   gap: 10px;
@@ -1008,6 +1013,29 @@ small {
 }
 .live-player .live-status.final {
   color: #8f9cae;
+}
+.best-lineup-totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0 2px;
+  text-align: center;
+}
+.best-lineup-totals > div {
+  display: grid;
+  gap: 3px;
+}
+.best-lineup-totals span,
+.best-lineup-totals > b {
+  color: #aab5c4;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.best-lineup-totals small {
+  color: #aab5c4;
+  font-size: 12px;
 }
 .live-comparison-head.own-only,
 .live-comparison-row.own-only {
