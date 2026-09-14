@@ -815,7 +815,7 @@ function ConnectedLeagueView({
             {adapted.results.length ? (
               <div className="table-wrap">
                 <table
-                  className="standings-table responsive-table"
+                  className="standings-table responsive-table weekly-leaderboard-table"
                   aria-label="Weekly leaderboard"
                 >
                   <thead>
@@ -856,7 +856,7 @@ function ConnectedLeagueView({
                           {(adapted.results[0].score - r.score).toFixed(2)}
                         </td>
                         <td data-label="League points" className="gold">
-                          +{r.points}
+                          <span className="league-points-value">+{r.points}</span>
                           <small className="result-certainty">
                             {contest?.results.find(
                               (result) => result.user_id === r.id,
