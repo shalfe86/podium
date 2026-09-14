@@ -13,6 +13,12 @@ function throwIf(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
+function liveGameStatus(status: string): EspnGameMapping['status'] {
+  return status === 'live' || status === 'halftime' || status === 'final'
+    ? status
+    : 'upcoming';
+}
+
 export function createEspnStore(
   db: DatabaseClient = adminClient(),
 ): EspnProviderStore {
@@ -126,6 +132,58 @@ export function createEspnStore(
         { onConflict: 'provider_id,resource_type,external_id,payload_hash' },
       );
       throwIf(error);
+    },
+  };
+}
+
+export function createEspnHistoricalStore(
+  db: DatabaseClient = adminClient(),
+): EspnProviderStore {
+  const store = createEspnStore(db);
+  return {
+    ...store,
+    async resolveGames(scheduleGameIds) {
+      if (!scheduleGameIds.length) return [];
+      const { data: games, error } = await db
+        .from('nfl_schedule_games')
+        .select('id,provider,provider_id,kickoff,home_team,away_team,status')
+        .in('id', scheduleGameIds);
+      throwIf(error);
+      const unresolved = (games ?? []).filter(
+        (game) => game.provider !== 'espn' || !game.provider_id,
+      );
+      const fallback = new Map<string, string>();
+      if (unresolved.length) {
+        const { data, error: mappingError } = await db
+          .from('provider_schedule_games')
+          .select('schedule_game_id,external_id')
+          .eq('provider_id', 'espn')
+          .in(
+            'schedule_game_id',
+            unresolved.map((game) => game.id),
+          );
+        throwIf(mappingError);
+        for (const row of data ?? [])
+          fallback.set(row.schedule_game_id, row.external_id);
+      }
+      return (games ?? []).flatMap((game): EspnGameMapping[] => {
+        const externalId =
+          game.provider === 'espn' && game.provider_id
+            ? game.provider_id
+            : fallback.get(game.id);
+        return externalId
+          ? [
+              {
+                gameId: game.id,
+                externalId,
+                kickoff: game.kickoff,
+                homeTeamId: game.home_team,
+                awayTeamId: game.away_team,
+                status: liveGameStatus(game.status),
+              },
+            ]
+          : [];
+      });
     },
   };
 }

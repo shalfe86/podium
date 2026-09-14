@@ -1,1 +1,15 @@
-{"framework":"nextjs","buildCommand":"pnpm build","installCommand":"pnpm install --frozen-lockfile"}
+{
+  "framework": "nextjs",
+  "buildCommand": "pnpm build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "crons": [
+    {
+      "path": "/api/cron/history?sweep=monday",
+      "schedule": "0 10 * * 1"
+    },
+    {
+      "path": "/api/cron/history?sweep=tuesday",
+      "schedule": "0 6 * * 2"
+    }
+  ]
+}
