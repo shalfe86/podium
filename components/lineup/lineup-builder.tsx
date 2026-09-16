@@ -291,6 +291,18 @@ export function Builder({
           {!state.saved &&
             !submittedIds &&
             ' You did not submit an entry for this week.'}
+          {temporarilyLocked && view === 'lineup' && (
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                setSelectionSlot(null);
+                setView('players');
+              }}
+            >
+              Browse players
+            </button>
+          )}
         </div>
       )}
       {message && (
@@ -329,6 +341,7 @@ export function Builder({
             excessSalary={
               minimum !== null ? 50000 - salary - minimum : 50000 - salary
             }
+            browseOnly={temporarilyLocked}
           />
         )}
       </div>

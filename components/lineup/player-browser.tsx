@@ -23,6 +23,7 @@ export function PlayerBrowser({
   initialPosition = 'QB',
   onBack,
   excessSalary,
+  browseOnly = false,
 }: {
   players: LineupPlayer[];
   games: Game[];
@@ -35,9 +36,11 @@ export function PlayerBrowser({
   initialPosition?: Slot;
   onBack?: () => void;
   excessSalary?: number;
+  browseOnly?: boolean;
 }) {
   const [query, setQuery] = useState('');
-  const position = initialPosition;
+  const [browsePosition, setBrowsePosition] = useState<Slot>('QB');
+  const position = browseOnly ? browsePosition : initialPosition;
   const [team, setTeam] = useState('ALL');
   const [sort, setSort] = useState('salary');
   const pool = useMemo(
@@ -96,7 +99,9 @@ export function PlayerBrowser({
       <div className="panel-heading">
         <div>
           <h2>
-            {onBack
+            {browseOnly
+              ? 'Browse players.'
+              : onBack
               ? `Select ${initialPosition === 'FLEX' ? 'a FLEX' : `a ${initialPosition}`}.`
               : 'Find your next starter.'}
           </h2>
@@ -120,6 +125,24 @@ export function PlayerBrowser({
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
+        {browseOnly && (
+          <label>
+            Position
+            <select
+              className="input"
+              value={browsePosition}
+              onChange={(event) =>
+                setBrowsePosition(event.target.value as Slot)
+              }
+            >
+              {(['QB', 'RB', 'WR', 'TE', 'DST'] as const).map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Team
           <select
