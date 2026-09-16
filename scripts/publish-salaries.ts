@@ -19,7 +19,7 @@ import {
   expectedPointsV1,
   median,
   projectionPerGame,
-  salaryFor,
+  salaryForPercentile,
   playerIdentity,
 } from '../lib/domain/salary';
 
@@ -327,6 +327,11 @@ type PricedPlayer = {
   game: ScheduleRow;
   salary: number;
   expected: number;
+  positionProjectionMin: number;
+  positionProjectionMax: number;
+  normalizedProjectionScore: number;
+  positionalPercentile: number;
+  finalSalaryScore: number;
   projectionPpg: number | null;
   historicalPpg: number | null;
   previousSeasonAverage: number | null;
@@ -475,6 +480,7 @@ for (const candidate of availableCandidates) {
   if (!current || score > currentScore) starterByTeam.set(candidate.player.team_id, candidate.player.id);
 }
 const priced: PricedPlayer[] = [];
+const expectedByPlayer = new Map<string, number>();
 for (const candidate of candidates) {
   const roleMultiplier =
     candidate.player.position === 'QB' &&
@@ -493,11 +499,36 @@ for (const candidate of candidates) {
     targetWeek: week,
     position: candidate.player.position,
   });
+  if (expected !== null && expected >= 0)
+    expectedByPlayer.set(candidate.player.id, expected);
+}
+for (const candidate of candidates) {
+  const roleMultiplier =
+    candidate.player.position === 'QB' &&
+    starterByTeam.get(candidate.player.team_id) !== candidate.player.id
+      ? 0.25
+      : candidate.roleMultiplier;
+  const expected = expectedByPlayer.get(candidate.player.id);
   if (expected === null || expected < 0) continue;
+  if (expected === undefined) continue;
+  const peerPoints = candidates
+    .filter((item) => item.player.position === candidate.player.position)
+    .map((item) => expectedByPlayer.get(item.player.id))
+    .filter((value): value is number => value !== undefined);
+  const salaryDetail = salaryForPercentile(
+    candidate.player.position,
+    expected,
+    peerPoints,
+  );
   priced.push({
     ...candidate,
-    salary: salaryFor(candidate.player.position, expected),
+    salary: salaryDetail.salary,
     expected: Math.round(expected * 100) / 100,
+    positionProjectionMin: salaryDetail.positionProjectionMin,
+    positionProjectionMax: salaryDetail.positionProjectionMax,
+    normalizedProjectionScore: salaryDetail.normalizedProjectionScore,
+    positionalPercentile: salaryDetail.positionalPercentile,
+    finalSalaryScore: salaryDetail.finalSalaryScore,
     historicalPpg:
       candidate.currentSeasonAverage ?? candidate.previousSeasonAverage,
     roleMultiplier,
@@ -634,6 +665,13 @@ if (existingSlateResult.data && refreshExisting) {
         opponent_rank: item.opponentRank,
         role_multiplier: item.roleMultiplier,
         final_expected_points: item.expected,
+        expected_fantasy_points: item.expected,
+        position_projection_min: item.positionProjectionMin,
+        position_projection_max: item.positionProjectionMax,
+        normalized_projection_score: item.normalizedProjectionScore,
+        positional_percentile: item.positionalPercentile,
+        final_salary_score: item.finalSalaryScore,
+        final_salary: item.salary,
         projection_sources: item.projectionSources,
       },
     }));
@@ -738,6 +776,13 @@ for (let index = 0; index < priced.length; index += 200) {
       opponent_rank: item.opponentRank,
       role_multiplier: item.roleMultiplier,
       final_expected_points: item.expected,
+      expected_fantasy_points: item.expected,
+      position_projection_min: item.positionProjectionMin,
+      position_projection_max: item.positionProjectionMax,
+      normalized_projection_score: item.normalizedProjectionScore,
+      positional_percentile: item.positionalPercentile,
+      final_salary_score: item.finalSalaryScore,
+      final_salary: item.salary,
       projection_sources: item.projectionSources,
     },
   }));

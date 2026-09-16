@@ -125,6 +125,45 @@ export function salaryFor(position: Position, points: number) {
   );
 }
 
+export function salaryForPercentile(
+  position: Position,
+  points: number,
+  peerPoints: readonly number[],
+) {
+  if (!Number.isFinite(points) || points < 0)
+    throw new Error('Expected fantasy points must be a non-negative number');
+  const band = salaryBands[position];
+  const values = peerPoints.filter(Number.isFinite).sort((a, b) => a - b);
+  const min = values[0] ?? points;
+  const max = values[values.length - 1] ?? points;
+  const normalizedProjection =
+    max > min ? Math.min(1, Math.max(0, (points - min) / (max - min))) : 0.5;
+  const lower = values.filter((value) => value < points).length;
+  const equal = values.filter((value) => value === points).length;
+  const percentile = values.length
+    ? (lower + Math.max(1, equal) / 2) / values.length
+    : 0.5;
+  const salaryScore = Math.min(
+    1,
+    Math.max(0, normalizedProjection * 0.65 + percentile * 0.35),
+  );
+  const salary = Math.min(
+    band.maximum,
+    Math.max(
+      band.minimum,
+      Math.round((band.minimum + salaryScore * (band.maximum - band.minimum)) / 100) * 100,
+    ),
+  );
+  return {
+    salary,
+    positionProjectionMin: min,
+    positionProjectionMax: max,
+    normalizedProjectionScore: normalizedProjection,
+    positionalPercentile: percentile,
+    finalSalaryScore: salaryScore,
+  };
+}
+
 export function projectionPerGame(input: {
   projectionType: string;
   projectedFantasyPoints: number | null;
