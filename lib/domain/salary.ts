@@ -80,7 +80,11 @@ export type V1ExpectedPointsInput = {
   previousSeasonAverage: number | null;
   previousSeasonConfidence?: number;
   currentSeasonAverage: number | null;
+  mostRecentGame?: number | null;
+  recentLast2Average?: number | null;
+  recentLast3Average?: number | null;
   recentLast4Average: number | null;
+  consistencyScore?: number | null;
   gamesPlayed: number;
   targetWeek?: number;
   position?: Position;
@@ -94,51 +98,59 @@ export type V1ExpectedPointsInput = {
  */
 export function expectedPointsV1(input: V1ExpectedPointsInput) {
   const games = Math.max(0, Math.floor(input.gamesPlayed));
-  const form =
-    input.currentSeasonAverage !== null && input.recentLast4Average !== null
-      ? input.currentSeasonAverage * 0.4 + input.recentLast4Average * 0.6
-      : input.currentSeasonAverage ??
-        input.recentLast4Average;
   const week = Math.max(1, Math.floor(input.targetWeek ?? 2));
-  const priorWeight =
-    week <= 2
-      ? 0.45
-      : week === 3
-        ? 0.4
-        : week === 4
-          ? 0.35
-          : week <= 6
-            ? 0.27
-            : week <= 8
-              ? 0.18
-              : 0.1;
-  const formWeight =
-    games <= 0
-      ? 0
-      : week <= 2
-        ? 0.25
-        : week === 3
-          ? 0.3
-          : week === 4
-            ? 0.35
-            : week <= 6
-              ? 0.45
-              : week <= 8
-                ? 0.57
-                : 0.7;
   const defense = input.position === 'DST';
-  const adjustedFormWeight = defense ? Math.min(formWeight, 0.15) : formWeight;
+  const reference =
+    input.previousSeasonAverage !== null && input.previousSeasonAverage > 0
+      ? input.previousSeasonAverage
+      : input.baseProjection;
+  const lower = defense ? 0.65 : 0.5;
+  const upper = defense ? 1.35 : 1.5;
+  const stabilize = (value: number | null | undefined) =>
+    value === null || value === undefined || reference === null
+      ? value ?? null
+      : Math.min(reference * upper, Math.max(reference * lower, value));
+  const current = stabilize(input.currentSeasonAverage);
+  const last1 = stabilize(input.mostRecentGame);
+  const last2 = stabilize(input.recentLast2Average);
+  const last3 = stabilize(input.recentLast3Average);
+  const last4 = stabilize(input.recentLast4Average);
+  const form =
+    games <= 0
+      ? null
+      : games === 1
+        ? last1 ?? current
+        : games === 2
+          ? weighted([[current, 0.45], [last2, 0.55]])
+          : games === 3
+            ? weighted([[current, 0.35], [last2, 0.25], [last3, 0.4]])
+            : weighted([[current, 0.3], [last2, 0.2], [last3, 0.2], [last4, 0.3]]);
+  const weights = defense
+    ? week <= 2
+      ? { prior: 0.6, form: 0.15, base: 0.25 }
+      : week === 3
+        ? { prior: 0.5, form: 0.25, base: 0.25 }
+        : week === 4
+          ? { prior: 0.4, form: 0.4, base: 0.2 }
+          : week <= 6
+            ? { prior: 0.3, form: 0.5, base: 0.2 }
+            : { prior: 0.2, form: 0.6, base: 0.2 }
+    : week <= 2
+      ? { prior: 0.45, form: 0.25, base: 0.3 }
+      : week === 3
+        ? { prior: 0.4, form: 0.35, base: 0.25 }
+        : week === 4
+          ? { prior: 0.35, form: 0.45, base: 0.2 }
+          : week <= 6
+            ? { prior: 0.25, form: 0.6, base: 0.15 }
+            : week <= 8
+              ? { prior: 0.15, form: 0.7, base: 0.15 }
+              : { prior: 0.1, form: 0.8, base: 0.1 };
   const confidence = Math.min(1, Math.max(0, input.previousSeasonConfidence ?? 1));
-  const effectivePriorWeight = priorWeight * confidence;
-  const weights = {
-    prior: effectivePriorWeight,
-    form: adjustedFormWeight,
-    base: Math.max(0, 1 - effectivePriorWeight - adjustedFormWeight),
-  };
   const components = [
     [input.baseProjection, weights.base],
     [form, weights.form],
-    [input.previousSeasonAverage, weights.prior],
+    [input.previousSeasonAverage, weights.prior * confidence],
   ] as const;
   const totalWeight = components.reduce(
     (total, [value, weight]) => total + (value === null ? 0 : weight),
@@ -151,11 +163,28 @@ export function expectedPointsV1(input: V1ExpectedPointsInput) {
       0,
     ) / totalWeight;
   const matchup = Math.min(
-    1.15,
-    Math.max(0.85, input.matchupMultiplier ?? 1),
+    1.12,
+    Math.max(0.88, input.matchupMultiplier ?? 1),
   );
-  const role = Math.min(1.1, Math.max(0, input.roleMultiplier ?? 1));
-  return Math.max(0, blended * matchup * role);
+  const rawRole = Math.min(1.15, Math.max(0, input.roleMultiplier ?? 1));
+  const role = input.position === 'QB' && rawRole < 0.5
+    ? rawRole
+    : 1 + (rawRole - 1) * 0.5;
+  const consistency = Math.min(1, Math.max(0, input.consistencyScore ?? 0.5));
+  const consistencyMultiplier = 0.97 + consistency * 0.06;
+  return Math.max(0, blended * matchup * role * consistencyMultiplier);
+}
+
+function weighted(values: readonly (readonly [number | null, number])[]) {
+  const totalWeight = values.reduce(
+    (sum, [value, weight]) => sum + (value === null ? 0 : weight),
+    0,
+  );
+  if (!totalWeight) return null;
+  return values.reduce(
+    (sum, [value, weight]) => sum + (value ?? 0) * weight,
+    0,
+  ) / totalWeight;
 }
 
 export function salaryFor(position: Position, points: number) {

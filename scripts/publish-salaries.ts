@@ -248,29 +248,6 @@ function average(values: number[]) {
     : null;
 }
 
-const matchupByPosition = new Map<string, Map<string, number>>();
-const leagueByPosition = new Map<string, Map<string, number>>();
-for (const row of historical) {
-  if (row.season !== season || row.week >= week) continue;
-  const points = Number(row.fantasy_points);
-  const position = positionByPlayer.get(row.player_id);
-  if (!Number.isFinite(points) || !position || position === 'DST') continue;
-  const opponent = canonicalTeamId(row.opponent_team_id);
-  const key = `${opponent}|${position}`;
-  const opponentGames = matchupByPosition.get(key) ?? new Map<string, number>();
-  opponentGames.set(
-    row.schedule_game_id,
-    (opponentGames.get(row.schedule_game_id) ?? 0) + points,
-  );
-  matchupByPosition.set(key, opponentGames);
-  const leagueGames = leagueByPosition.get(position) ?? new Map<string, number>();
-  leagueGames.set(
-    row.schedule_game_id,
-    (leagueGames.get(row.schedule_game_id) ?? 0) + points,
-  );
-  leagueByPosition.set(position, leagueGames);
-}
-
 const opponentRankByPosition = calculateOpponentRanks(
   historical,
   positionByPlayer,
@@ -278,27 +255,6 @@ const opponentRankByPosition = calculateOpponentRanks(
   week,
   historicalTeams,
 );
-
-function matchupMultiplier(team: string, position: Position) {
-  if (position === 'DST') return 1;
-  const opponent = gameByTeam.get(team);
-  if (!opponent) return 1;
-  const opponentTeam =
-    opponent.home_team === team ? opponent.away_team : opponent.home_team;
-  const opponentGames = matchupByPosition.get(
-    `${canonicalTeamId(opponentTeam)}|${position}`,
-  );
-  const leagueGames = leagueByPosition.get(position);
-  if (!opponentGames?.size || !leagueGames?.size) return 1;
-  const opponentAverage = average([...opponentGames.values()]);
-  const leagueAverage = average([...leagueGames.values()]);
-  if (opponentAverage === null || leagueAverage === null || leagueAverage <= 0)
-    return 1;
-  const shrunk =
-    (opponentGames.size * opponentAverage + 4 * leagueAverage) /
-    (opponentGames.size + 4);
-  return Math.min(1.15, Math.max(0.85, shrunk / leagueAverage));
-}
 
 function opponentRank(team: string, position: Position) {
   const opponent = gameByTeam.get(team);
@@ -310,6 +266,35 @@ function opponentRank(team: string, position: Position) {
       `${canonicalTeamId(opponentTeam)}|${position}`,
     ) ?? null
   );
+}
+
+function matchupMultiplier(rank: number | null) {
+  return rank === null ? 1 : 1 + ((rank - 16.5) / 15.5) * 0.12;
+}
+
+function consistencyScore(values: number[]) {
+  if (values.length < 2) return 0.5;
+  const mean = average(values);
+  if (mean === null || mean <= 0) return 0.5;
+  const variance =
+    values.reduce((total, value) => total + (value - mean) ** 2, 0) /
+    values.length;
+  return Math.min(1, Math.max(0, 1 - Math.sqrt(variance) / mean));
+}
+
+function opportunity(position: Position, stats: Record<string, unknown>) {
+  const passing = Number(stats.passing_attempts);
+  const rushing = Number(stats.rushing_attempts);
+  const targets = Number(stats.targets);
+  if (position === 'QB') return Number.isFinite(passing) ? passing : null;
+  if (position === 'RB')
+    return Number.isFinite(rushing) || Number.isFinite(targets)
+      ? (Number.isFinite(rushing) ? rushing : 0) +
+          (Number.isFinite(targets) ? targets * 1.5 : 0)
+      : null;
+  if (position === 'WR' || position === 'TE')
+    return Number.isFinite(targets) ? targets : null;
+  return null;
 }
 
 const identityGroups = new Map<string, PlayerRow[]>();
@@ -341,7 +326,11 @@ type PricedPlayer = {
   previousSeasonGamesPlayed: number;
   previousSeasonConfidence: number;
   currentSeasonAverage: number | null;
+  mostRecentGame: number | null;
+  recentLast2Average: number | null;
+  recentLast3Average: number | null;
   recentLast4Average: number | null;
+  consistencyScore: number;
   gamesPlayed: number;
   matchupMultiplier: number;
   opponentRank: number | null;
@@ -359,7 +348,11 @@ type Candidate = {
   previousSeasonGamesPlayed: number;
   previousSeasonConfidence: number;
   currentSeasonAverage: number | null;
+  mostRecentGame: number | null;
+  recentLast2Average: number | null;
+  recentLast3Average: number | null;
   recentLast4Average: number | null;
+  consistencyScore: number;
   gamesPlayed: number;
   projectionSources: string[];
   availability: AvailabilityStatus;
@@ -406,11 +399,10 @@ for (const group of identityGroups.values()) {
   const validPoints = points.filter(Number.isFinite);
   const currentRows = pointRows.filter(
     (row) => row.season === season && row.week < week,
-  );
+  ).sort((a, b) => a.week - b.week);
   const currentPoints = currentRows
     .map((row) => Number(row.fantasy_points))
     .filter(Number.isFinite);
-  const recentPoints = currentPoints.slice(-4);
   const previousSeasonPoints = pointRows
     .filter((row) => row.season === season - 1)
     .map((row) => Number(row.fantasy_points))
@@ -423,20 +415,45 @@ for (const group of identityGroups.values()) {
   const previousSeasonAverage = average(previousSeasonPoints);
   const previousSeasonConfidence = Math.min(1, previousSeasonGamesPlayed / 8);
   const currentSeasonAverage = average(currentPoints);
-  const recentLast4Average = average(recentPoints);
+  const mostRecentGame = currentPoints[currentPoints.length - 1] ?? null;
+  const recentLast2Average = average(currentPoints.slice(-2));
+  const recentLast3Average = average(currentPoints.slice(-3));
+  const recentLast4Average = average(currentPoints.slice(-4));
+  const consistency = consistencyScore(
+    currentPoints.length >= 2 ? currentPoints : previousSeasonPoints,
+  );
   const availability = latestAvailability.get(player.id);
-  const usageRows = currentRows.filter((row) => {
-    const stats = row.stats ?? {};
-    return ['rushing_attempts', 'passing_attempts', 'targets'].some((key) =>
-      Number.isFinite(Number(stats[key])),
-    );
-  });
-  const roleMultiplier =
-    player.position !== 'QB' && currentRows.length > 0 && !usageRows.length
-      ? 0.8
-      : player.position !== 'QB' && !currentRows.length && validPoints.length
-        ? 0.9
-        : 1;
+  const currentUsage = average(
+    currentRows
+      .map((row) => opportunity(player.position, row.stats ?? {}))
+      .filter((value): value is number => value !== null),
+  );
+  const previousUsage = average(
+    pointRows
+      .filter((row) => row.season === season - 1)
+      .map((row) => opportunity(player.position, row.stats ?? {}))
+      .filter((value): value is number => value !== null),
+  );
+  const usageRole =
+    player.position === 'DST' || player.position === 'QB'
+      ? 1
+      : currentUsage !== null && previousUsage !== null && previousUsage > 0
+        ? Math.min(1.15, Math.max(0.8, currentUsage / previousUsage))
+        : currentRows.length > 0 && currentUsage === null
+          ? 0.85
+          : !currentRows.length && validPoints.length
+            ? 0.95
+            : 1;
+  const availabilityRole =
+    availability?.status === 'doubtful'
+      ? 0.75
+      : availability?.status === 'questionable'
+        ? 0.95
+        : availability?.available_for_game === false
+          ? 0
+          : 1;
+  const roleMultiplier = usageRole * availabilityRole;
+  const rank = opponentRank(team, player.position);
   candidates.push({
     player: { ...player, team_id: team },
     game,
@@ -447,15 +464,19 @@ for (const group of identityGroups.values()) {
     previousSeasonGamesPlayed,
     previousSeasonConfidence,
     currentSeasonAverage,
+    mostRecentGame,
+    recentLast2Average,
+    recentLast3Average,
     recentLast4Average,
+    consistencyScore: consistency,
     gamesPlayed: currentPoints.length,
     projectionSources: [
       ...new Set(projectionRows.map((row) => row.provider_id)),
     ],
     availability: availability?.status ?? (player.active ? 'active' : 'out'),
     available: availability?.available_for_game ?? player.active,
-    matchupMultiplier: matchupMultiplier(team, player.position),
-    opponentRank: opponentRank(team, player.position),
+    matchupMultiplier: matchupMultiplier(rank),
+    opponentRank: rank,
     roleMultiplier,
   });
 }
@@ -494,7 +515,11 @@ for (const candidate of candidates) {
     previousSeasonAverage: candidate.previousSeasonAverage,
     previousSeasonConfidence: candidate.previousSeasonConfidence,
     currentSeasonAverage: candidate.currentSeasonAverage,
+    mostRecentGame: candidate.mostRecentGame,
+    recentLast2Average: candidate.recentLast2Average,
+    recentLast3Average: candidate.recentLast3Average,
     recentLast4Average: candidate.recentLast4Average,
+    consistencyScore: candidate.consistencyScore,
     gamesPlayed: candidate.gamesPlayed,
     matchupMultiplier: candidate.matchupMultiplier,
     roleMultiplier,
@@ -656,12 +681,19 @@ if (existingSlateResult.data && refreshExisting) {
         previous_season_avg: item.previousSeasonAverage,
         previous_season_total_points: item.previousSeasonTotalPoints,
         previous_season_games_played: item.previousSeasonGamesPlayed,
+        previous_season_games: item.previousSeasonGamesPlayed,
         previous_season_ppg: item.previousSeasonAverage,
         previous_season_confidence: item.previousSeasonConfidence,
         current_season_avg: item.currentSeasonAverage,
         current_season_average: item.currentSeasonAverage,
+        current_season_ppg: item.currentSeasonAverage,
+        most_recent_game: item.mostRecentGame,
+        recent_last2: item.recentLast2Average,
+        recent_last3: item.recentLast3Average,
         recent_last4_avg: item.recentLast4Average,
         recent_last4_average: item.recentLast4Average,
+        recent_last4: item.recentLast4Average,
+        consistency_score: item.consistencyScore,
         games_played: item.gamesPlayed,
         current_season_games_played: item.gamesPlayed,
         matchup_multiplier: item.matchupMultiplier,
@@ -771,12 +803,19 @@ for (let index = 0; index < priced.length; index += 200) {
       previous_season_avg: item.previousSeasonAverage,
       previous_season_total_points: item.previousSeasonTotalPoints,
       previous_season_games_played: item.previousSeasonGamesPlayed,
+      previous_season_games: item.previousSeasonGamesPlayed,
       previous_season_ppg: item.previousSeasonAverage,
       previous_season_confidence: item.previousSeasonConfidence,
       current_season_avg: item.currentSeasonAverage,
       current_season_average: item.currentSeasonAverage,
+      current_season_ppg: item.currentSeasonAverage,
+      most_recent_game: item.mostRecentGame,
+      recent_last2: item.recentLast2Average,
+      recent_last3: item.recentLast3Average,
       recent_last4_avg: item.recentLast4Average,
       recent_last4_average: item.recentLast4Average,
+      recent_last4: item.recentLast4Average,
+      consistency_score: item.consistencyScore,
       games_played: item.gamesPlayed,
       current_season_games_played: item.gamesPlayed,
       matchup_multiplier: item.matchupMultiplier,
