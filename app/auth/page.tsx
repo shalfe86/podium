@@ -20,6 +20,17 @@ export default function Auth() {
     setBusy(true);
     setMessage('');
     try {
+      if (mode === 'signin') {
+        const response = await fetch('/api/auth/signin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error ?? 'Unable to sign in.');
+        location.href = '/leagues';
+        return;
+      }
       const db = browserClient();
       let error;
       if (mode === 'signup') {
@@ -40,9 +51,6 @@ export default function Auth() {
           setMessage('If an account exists, a reset link is on its way.');
       } else if (mode === 'password') {
         ({ error } = await db.auth.updateUser({ password }));
-        if (!error) location.href = '/leagues';
-      } else {
-        ({ error } = await db.auth.signInWithPassword({ email, password }));
         if (!error) location.href = '/leagues';
       }
       if (error) throw error;
