@@ -11,6 +11,7 @@
 import { pathToFileURL } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { eligibleGame } from '../lib/domain/scoring';
+import { calculateOpponentRanks } from '../lib/domain/opponent-rank';
 import type { AvailabilityStatus, Position } from '../lib/domain/types';
 import {
   SALARY_MODEL_VERSION,
@@ -270,6 +271,13 @@ for (const row of historical) {
   leagueByPosition.set(position, leagueGames);
 }
 
+const opponentRankByPosition = calculateOpponentRanks(
+  historical,
+  positionByPlayer,
+  season,
+  week,
+);
+
 function matchupMultiplier(team: string, position: Position) {
   if (position === 'DST') return 1;
   const opponent = gameByTeam.get(team);
@@ -289,6 +297,19 @@ function matchupMultiplier(team: string, position: Position) {
     (opponentGames.size * opponentAverage + 4 * leagueAverage) /
     (opponentGames.size + 4);
   return Math.min(1.15, Math.max(0.85, shrunk / leagueAverage));
+}
+
+function opponentRank(team: string, position: Position) {
+  if (position === 'DST') return null;
+  const opponent = gameByTeam.get(team);
+  if (!opponent) return null;
+  const opponentTeam =
+    opponent.home_team === team ? opponent.away_team : opponent.home_team;
+  return (
+    opponentRankByPosition.get(
+      `${canonicalTeamId(opponentTeam)}|${position}`,
+    ) ?? null
+  );
 }
 
 const identityGroups = new Map<string, PlayerRow[]>();
@@ -313,6 +334,7 @@ type PricedPlayer = {
   recentLast4Average: number | null;
   gamesPlayed: number;
   matchupMultiplier: number;
+  opponentRank: number | null;
   roleMultiplier: number;
   projectionSources: string[];
   availability: AvailabilityStatus;
@@ -330,6 +352,7 @@ type Candidate = {
   availability: AvailabilityStatus;
   available: boolean;
   matchupMultiplier: number;
+  opponentRank: number | null;
   roleMultiplier: number;
 };
 const candidates: Candidate[] = [];
@@ -411,6 +434,7 @@ for (const group of identityGroups.values()) {
     availability: availability?.status ?? (player.active ? 'active' : 'out'),
     available: availability?.available_for_game ?? player.active,
     matchupMultiplier: matchupMultiplier(team, player.position),
+    opponentRank: opponentRank(team, player.position),
     roleMultiplier,
   });
 }
@@ -583,6 +607,7 @@ if (existingSlateResult.data && refreshExisting) {
         recent_last4_avg: item.recentLast4Average,
         games_played: item.gamesPlayed,
         matchup_multiplier: item.matchupMultiplier,
+        opponent_rank: item.opponentRank,
         role_multiplier: item.roleMultiplier,
         final_expected_points: item.expected,
         projection_sources: item.projectionSources,
@@ -679,6 +704,7 @@ for (let index = 0; index < priced.length; index += 200) {
       recent_last4_avg: item.recentLast4Average,
       games_played: item.gamesPlayed,
       matchup_multiplier: item.matchupMultiplier,
+      opponent_rank: item.opponentRank,
       role_multiplier: item.roleMultiplier,
       final_expected_points: item.expected,
       projection_sources: item.projectionSources,

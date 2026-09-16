@@ -8,6 +8,13 @@ import {
   type LineupPlayer,
 } from './player-detail-drawer';
 
+export function opponentRankClass(rank: number | null | undefined) {
+  if (rank === null || rank === undefined) return 'opponent-rank neutral';
+  if (rank <= 10) return 'opponent-rank tough';
+  if (rank <= 22) return 'opponent-rank middle';
+  return 'opponent-rank easy';
+}
+
 export function PlayerCard({
   player,
   game,
@@ -43,6 +50,9 @@ export function PlayerCard({
         <strong>{player.name}</strong>
         <span>
           {player.position} · {player.team} vs {player.opponent}
+        </span>
+        <span className={opponentRankClass(player.opponentRank)}>
+          OPRK {player.opponentRank ?? '—'}
         </span>
         <span>{kickoffLabel(game)}</span>
       </button>

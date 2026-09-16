@@ -1887,6 +1887,19 @@ html {
 .player-detail-button:hover strong {
   color: #a4d3ff;
 }
+.player-detail-button .opponent-rank {
+  font-weight: 700;
+}
+.player-detail-button .opponent-rank.tough {
+  color: #ff5d6c;
+}
+.player-detail-button .opponent-rank.middle,
+.player-detail-button .opponent-rank.neutral {
+  color: var(--foreground);
+}
+.player-detail-button .opponent-rank.easy {
+  color: #35e58b;
+}
 .player-toggle {
   min-width: 44px;
   min-height: 44px;

@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import type { Game, Slot } from '@/lib/domain/types';
 import { fits } from '@/lib/domain/scoring';
-import { PlayerCard } from './player-card';
+import { opponentRankClass, PlayerCard } from './player-card';
 import {
   expectedPoints,
   kickoffLabel,
@@ -221,6 +221,9 @@ export function PlayerBrowser({
                         <strong>{p.name}</strong>
                         <span>
                           {p.position} · {p.team} vs {p.opponent}
+                        </span>
+                        <span className={opponentRankClass(p.opponentRank)}>
+                          OPRK {p.opponentRank ?? '—'}
                         </span>
                         <span>
                           {kickoffLabel(games.find((g) => g.id === p.gameId))} ·{' '}

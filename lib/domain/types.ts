@@ -80,6 +80,7 @@ export interface Player {
   position: Position;
   team: string;
   opponent: string;
+  opponentRank?: number | null;
   gameId: string;
   salary: number;
   average: number;

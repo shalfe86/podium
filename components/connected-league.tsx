@@ -409,6 +409,7 @@ function ConnectedLeagueView({
           p.games.home_team === p.nfl_players.team_id
             ? p.games.away_team
             : p.games.home_team,
+        opponentRank: p.opponent_rank,
         gameId: p.game_id,
         salary: p.salary,
         average:

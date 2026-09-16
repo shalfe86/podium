@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient } from '@/lib/supabase/server';
 import { redactLineups } from '@/lib/server/lineup-privacy';
+import { calculateOpponentRanks } from '@/lib/domain/opponent-rank';
+import { canonicalTeamId } from '@/lib/domain/salary';
 
 /** Existing response names are stable; privileged model/provider payloads stay server-side. */
 export const CONTEST_SELECT = {
@@ -33,7 +35,41 @@ export function publicPricingDetail(value: unknown) {
         : null,
     projection_summary:
       typeof summary === 'string' ? summary.slice(0, 180) : null,
+    opponent_rank:
+      typeof detail.opponent_rank === 'number' &&
+      Number.isInteger(detail.opponent_rank) &&
+      detail.opponent_rank >= 1 &&
+      detail.opponent_rank <= 32
+        ? detail.opponent_rank
+        : null,
   };
+}
+
+async function loadOpponentRanks(db: SupabaseClient, slate: string) {
+  const { data: meta, error: metaError } = await db
+    .from('slates')
+    .select('season,week')
+    .eq('id', slate)
+    .maybeSingle();
+  if (metaError || !meta) return new Map<string, number>();
+  const { data: history, error: historyError } = await db
+    .from('historical_player_game_stats')
+    .select(
+      'schedule_game_id,player_id,opponent_team_id,season,week,fantasy_points',
+    )
+    .eq('season', meta.season)
+    .lt('week', meta.week);
+  if (historyError || !history?.length) return new Map<string, number>();
+  const playerIds = [...new Set(history.map((row) => row.player_id))];
+  const { data: players, error: playersError } = await db
+    .from('nfl_players')
+    .select('id,position')
+    .in('id', playerIds);
+  if (playersError) return new Map<string, number>();
+  const positions = new Map(
+    (players ?? []).map((player) => [player.id, player.position]),
+  );
+  return calculateOpponentRanks(history, positions, meta.season, meta.week);
 }
 
 export async function loadContest(
@@ -97,11 +133,28 @@ export async function loadContest(
 
   const rawLineups = responses[1].data as { user_id: string; lineup_players: { player_id: string; slot: number }[] }[] | null;
   const lineups = redactLineups(rawLineups, pool, userId);
+  const opponentRanks = await loadOpponentRanks(db, slate);
 
   return {
     pool: pool.map((row) => {
       const { pricing_detail, ...fields } = row;
-      return { ...fields, ...publicPricingDetail(pricing_detail) };
+      const player = row.nfl_players as {
+        position: string;
+        team_id: string;
+      };
+      const game = row.games as { home_team: string; away_team: string };
+      const opponent =
+        canonicalTeamId(
+          game.home_team === player.team_id ? game.away_team : game.home_team,
+        );
+      const publicDetail = publicPricingDetail(pricing_detail);
+      return {
+        ...fields,
+        ...publicDetail,
+        opponent_rank:
+          opponentRanks.get(`${opponent}|${player.position}`) ??
+          publicDetail.opponent_rank,
+      };
     }),
     lineups,
     results: responses[2].data,
