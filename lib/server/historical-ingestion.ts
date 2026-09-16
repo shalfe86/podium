@@ -144,7 +144,6 @@ export async function ingestCurrentNflWeekHistory(now = new Date()) {
     gamesFinal: finalGameIds.size,
     playerRows: playerRows.length,
     teamRows: teamRows.length,
-    failedGames:
-      'failedGameIds' in result ? result.failedGameIds.length : 0,
+    failedGames: result.failedGameIds?.length ?? 0,
   };
 }
