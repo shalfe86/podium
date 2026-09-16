@@ -27,7 +27,6 @@ import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
-const TEMPORARILY_LOCKED_WEEK = 2;
 type Result = {
   user_id: string;
   slate_id: string;
@@ -837,7 +836,6 @@ function ConnectedLeagueView({
             data={adapted}
             busy={busy}
             lockAt={active?.lock_at}
-            temporarilyLocked={active?.week === TEMPORARILY_LOCKED_WEEK}
             action={async (_, ids) => {
               const saved = await mutation('/api/lineups', {
                 leagueId,

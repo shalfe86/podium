@@ -84,14 +84,12 @@ export function Builder({
   busy,
   demo = false,
   lockAt,
-  temporarilyLocked = false,
 }: {
   data: { state: DemoState };
   action: (name: string, payload?: unknown) => Promise<void>;
   busy: boolean;
   demo?: boolean;
   lockAt?: string;
-  temporarilyLocked?: boolean;
 }) {
   const { state } = data;
   const [draftIds, setIds] = useState<string[]>(() =>
@@ -119,7 +117,7 @@ export function Builder({
       window.removeEventListener('focus', check);
     };
   }, [lockAt]);
-  const locked = temporarilyLocked || state.phase !== 'upcoming' || deadlinePassed;
+  const locked = state.phase !== 'upcoming' || deadlinePassed;
   const savedIds = submittedIds ?? ROSTER.map((_, i) => state.draft[i] ?? '');
   const ids = locked ? savedIds : draftIds;
   const eligible = useMemo(
@@ -282,27 +280,13 @@ export function Builder({
       {locked && (
         <div className="notice">
           <Lock size={16} className="inline-icon" />
-          {temporarilyLocked
-            ? 'Lineup entry is temporarily unavailable while Week 2 salaries are being finalized.'
-            : state.phase === 'final'
+          {state.phase === 'final'
             ? 'This week is final. Your submitted lineup is preserved.'
             : 'Kickoff has passed. Submitted lineups are locked.'}
           {demo && ' Use Practice lineup below to try a fresh demo roster.'}
           {!state.saved &&
             !submittedIds &&
             ' You did not submit an entry for this week.'}
-          {temporarilyLocked && view === 'lineup' && (
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                setSelectionSlot(null);
-                setView('players');
-              }}
-            >
-              Browse players
-            </button>
-          )}
         </div>
       )}
       {message && (
@@ -341,7 +325,6 @@ export function Builder({
             excessSalary={
               minimum !== null ? 50000 - salary - minimum : 50000 - salary
             }
-            browseOnly={temporarilyLocked}
           />
         )}
       </div>
