@@ -1,7 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient } from '@/lib/supabase/server';
 import { redactLineups } from '@/lib/server/lineup-privacy';
-import { calculateOpponentRanks } from '@/lib/domain/opponent-rank';
+import {
+  calculateOpponentRanks,
+  type OpponentHistoryRow,
+  type OpponentTeamHistoryRow,
+} from '@/lib/domain/opponent-rank';
 import { canonicalTeamId } from '@/lib/domain/salary';
 
 /** Existing response names are stable; privileged model/provider payloads stay server-side. */
@@ -52,44 +56,65 @@ async function loadOpponentRanks(db: SupabaseClient, slate: string) {
     .eq('id', slate)
     .maybeSingle();
   if (metaError || !meta) return new Map<string, number>();
-  const { data: history, error: historyError } = await db
-    .from('historical_player_game_stats')
-    .select(
-      'schedule_game_id,player_id,opponent_team_id,season,week,fantasy_points',
-    )
-    .eq('season', meta.season)
-    .lt('week', meta.week);
-  const { data: teamHistory, error: teamHistoryError } = await db
-    .from('historical_team_game_stats')
-    .select(
-      'schedule_game_id,team_id,opponent_team_id,season,week,fantasy_points',
-    )
-    .eq('season', meta.season)
-    .lt('week', meta.week);
-  if (
-    historyError ||
-    teamHistoryError ||
-    (!history?.length && !teamHistory?.length)
-  )
-    return new Map<string, number>();
-  const playerIds = [...new Set((history ?? []).map((row) => row.player_id))];
-  const { data: players, error: playersError } = playerIds.length
-    ? await db
-        .from('nfl_players')
-        .select('id,position')
-        .in('id', playerIds)
-    : { data: [], error: null };
-  if (playersError) return new Map<string, number>();
-  const positions = new Map(
-    (players ?? []).map((player) => [player.id, player.position]),
-  );
+  const history = await loadPlayerHistory(db, meta.season);
+  const teamHistory = await loadTeamHistory(db, meta.season);
+  if (!history.length && !teamHistory.length) return new Map<string, number>();
+  const playerIds = [...new Set(history.map((row) => row.player_id))];
+  const positions = new Map<string, 'QB' | 'RB' | 'WR' | 'TE' | 'DST'>();
+  for (let index = 0; index < playerIds.length; index += 200) {
+    const { data: players, error: playersError } = await db
+      .from('nfl_players')
+      .select('id,position')
+      .in('id', playerIds.slice(index, index + 200));
+    if (playersError) return new Map<string, number>();
+    for (const player of players ?? [])
+      positions.set(player.id, player.position);
+  }
   return calculateOpponentRanks(
-    history ?? [],
+    history,
     positions,
     meta.season,
     meta.week,
-    teamHistory ?? [],
+    teamHistory,
   );
+}
+
+async function loadPlayerHistory(db: SupabaseClient, season: number) {
+  const rows: OpponentHistoryRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('historical_player_game_stats')
+      .select(
+        'schedule_game_id,player_id,opponent_team_id,season,week,fantasy_points',
+      )
+      .gte('season', season - 1)
+      .lte('season', season)
+      .order('season')
+      .order('week')
+      .range(from, from + 999);
+    if (error) return [];
+    rows.push(...((data ?? []) as OpponentHistoryRow[]));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+
+async function loadTeamHistory(db: SupabaseClient, season: number) {
+  const rows: OpponentTeamHistoryRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('historical_team_game_stats')
+      .select(
+        'schedule_game_id,team_id,opponent_team_id,season,week,fantasy_points',
+      )
+      .gte('season', season - 1)
+      .lte('season', season)
+      .order('season')
+      .order('week')
+      .range(from, from + 999);
+    if (error) return [];
+    rows.push(...((data ?? []) as OpponentTeamHistoryRow[]));
+    if (!data || data.length < 1000) return rows;
+  }
 }
 
 export async function loadContest(
