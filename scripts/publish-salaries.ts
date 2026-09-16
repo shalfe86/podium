@@ -509,8 +509,7 @@ for (const candidate of candidates) {
       ? 0.25
       : candidate.roleMultiplier;
   const expected = expectedByPlayer.get(candidate.player.id);
-  if (expected === null || expected < 0) continue;
-  if (expected === undefined) continue;
+  if (expected === undefined || expected < 0) continue;
   const peerPoints = candidates
     .filter((item) => item.player.position === candidate.player.position)
     .map((item) => expectedByPlayer.get(item.player.id))
