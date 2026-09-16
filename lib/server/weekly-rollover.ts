@@ -55,13 +55,22 @@ export async function rolloverAfterHistoricalSweep(sweep: HistoricalSweep) {
     .eq('week', nextGame.week)
     .limit(1);
   throwIf(existingError);
-  if (existing?.[0])
+  if (existing?.[0]) {
+    const refresh = await publishCurrentSalarySlate(
+      db,
+      nextGame.season,
+      nextGame.week,
+      true,
+      true,
+    );
     return {
       status: 'already_published' as const,
       season: nextGame.season,
       week: nextGame.week,
       slateId: existing[0].id,
+      players: refresh.players,
     };
+  }
 
   const catalog = await syncEspnCatalog(
     db,
@@ -75,14 +84,23 @@ export async function rolloverAfterHistoricalSweep(sweep: HistoricalSweep) {
     .eq('week', nextGame.week)
     .limit(1);
   throwIf(refreshedExistingError);
-  if (refreshedExisting?.[0])
+  if (refreshedExisting?.[0]) {
+    const refresh = await publishCurrentSalarySlate(
+      db,
+      nextGame.season,
+      nextGame.week,
+      true,
+      true,
+    );
     return {
       status: 'already_published' as const,
       season: nextGame.season,
       week: nextGame.week,
       slateId: refreshedExisting[0].id,
       catalog,
+      players: refresh.players,
     };
+  }
 
   const publication = await publishCurrentSalarySlate(
     db,

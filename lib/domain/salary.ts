@@ -31,6 +31,60 @@ export function expectedPoints(
   return projectionPpg ?? historicalPpg;
 }
 
+export type V1ExpectedPointsInput = {
+  baseProjection: number | null;
+  previousSeasonAverage: number | null;
+  currentSeasonAverage: number | null;
+  recentLast4Average: number | null;
+  gamesPlayed: number;
+  matchupMultiplier?: number;
+  roleMultiplier?: number;
+};
+
+/**
+ * Active V1 weekly blend. Early current-season samples influence the result
+ * without allowing one game to replace the preseason baseline outright.
+ */
+export function expectedPointsV1(input: V1ExpectedPointsInput) {
+  const games = Math.max(0, Math.floor(input.gamesPlayed));
+  const form =
+    input.currentSeasonAverage !== null && input.recentLast4Average !== null
+      ? input.currentSeasonAverage * 0.4 + input.recentLast4Average * 0.6
+      : input.currentSeasonAverage ??
+        input.recentLast4Average ??
+        input.previousSeasonAverage;
+  const weights =
+    games <= 0
+      ? { base: 0.75, form: 0.25, matchup: 0 }
+      : games === 1
+        ? { base: 0.6, form: 0.25, matchup: 0.15 }
+        : games === 2
+          ? { base: 0.5, form: 0.35, matchup: 0.15 }
+          : games === 3
+            ? { base: 0.4, form: 0.45, matchup: 0.15 }
+            : { base: 0.33, form: 0.52, matchup: 0.15 };
+  const components = [
+    [input.baseProjection, weights.base],
+    [form, weights.form],
+  ] as const;
+  const totalWeight = components.reduce(
+    (total, [value, weight]) => total + (value === null ? 0 : weight),
+    0,
+  );
+  if (!totalWeight) return null;
+  const blended =
+    components.reduce(
+      (total, [value, weight]) => total + (value ?? 0) * weight,
+      0,
+    ) / totalWeight;
+  const matchup = Math.min(
+    1.15,
+    Math.max(0.85, input.matchupMultiplier ?? 1),
+  );
+  const role = Math.min(1.1, Math.max(0, input.roleMultiplier ?? 1));
+  return Math.max(0, blended * matchup * role);
+}
+
 export function salaryFor(position: Position, points: number) {
   if (!Number.isFinite(points) || points < 0)
     throw new Error('Expected fantasy points must be a non-negative number');
