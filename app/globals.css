@@ -1154,7 +1154,7 @@ small {
 }
 .dashboard-summary {
   display: grid;
-  grid-template-columns: 1.1fr 1fr 1fr;
+  grid-template-columns: 1.1fr 1fr;
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -1357,7 +1357,7 @@ small {
     grid-template-columns: 1fr 1fr;
   }
   .dashboard-summary article:first-child {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
   .dashboard-columns {
     grid-template-columns: 1fr;

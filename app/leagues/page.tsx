@@ -193,29 +193,6 @@ export default function Leagues() {
               )}
             </div>
           </article>
-          <article className="summary-card">
-            <div className="summary-top">
-              <span>Podium slate</span>
-              <Trophy size={18} />
-            </div>
-            <div className="dashboard-game">
-              {data?.activeSlate ? (
-                <>
-                  <strong>Week {data.activeSlate.week}</strong>
-                  <span>{data.activeSlate.status}</span>
-                </>
-              ) : (
-                <>
-                  <strong>
-                    {data?.preparingWeek
-                      ? `Preparing Week ${data.preparingWeek}`
-                      : 'Preparing upcoming slate'}
-                  </strong>
-                  <span>Player catalog and schedule are loaded</span>
-                </>
-              )}
-            </div>
-          </article>
         </section>
 
         <div className="dashboard-columns">
