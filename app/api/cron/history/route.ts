@@ -20,14 +20,15 @@ export async function GET(request: Request) {
         : null;
     return json({ historical, rollover }, 200);
   } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
     console.error(
       JSON.stringify({
         operation: 'historical_nfl_ingestion_failed',
-        message: error instanceof Error ? error.message : 'Unknown error',
+        message,
       }),
     );
     return json(
-      { error: 'Historical NFL ingestion failed. Check server logs.' },
+      { error: 'Historical NFL ingestion failed', message },
       503,
     );
   }
