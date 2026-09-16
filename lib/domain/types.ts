@@ -55,6 +55,8 @@ export interface PlayerAvailability {
   capturedAt: string;
 }
 export interface Stats {
+  rushingAttempts?: number;
+  targets?: number;
   passingYards?: number;
   passingTD?: number;
   interceptions?: number;

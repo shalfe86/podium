@@ -123,6 +123,77 @@ type Contest = {
     locked_at: string | null;
   }[];
 };
+
+const playerStatFields: Record<Player['position'], (keyof Player['stats'])[]> = {
+  QB: [
+    'passingYards',
+    'passingTD',
+    'interceptions',
+    'rushingYards',
+    'rushingTD',
+    'fumblesLost',
+  ],
+  RB: [
+    'rushingAttempts',
+    'rushingYards',
+    'rushingTD',
+    'targets',
+    'receptions',
+    'receivingYards',
+    'receivingTD',
+    'fumblesLost',
+  ],
+  WR: [
+    'targets',
+    'receptions',
+    'receivingYards',
+    'receivingTD',
+    'rushingAttempts',
+    'rushingYards',
+    'rushingTD',
+    'fumblesLost',
+  ],
+  TE: [
+    'targets',
+    'receptions',
+    'receivingYards',
+    'receivingTD',
+    'rushingAttempts',
+    'rushingYards',
+    'rushingTD',
+    'fumblesLost',
+  ],
+  DST: [
+    'sacks',
+    'defensiveInterceptions',
+    'fumbleRecoveries',
+    'defensiveTD',
+    'safeties',
+    'blockedKicks',
+    'pointsAllowed',
+  ],
+};
+
+const playerStatLabels: Partial<Record<keyof Player['stats'], string>> = {
+  passingYards: 'Passing yards',
+  passingTD: 'Passing TD',
+  interceptions: 'Interceptions',
+  rushingAttempts: 'Rushing attempts',
+  rushingYards: 'Rushing yards',
+  rushingTD: 'Rushing TD',
+  targets: 'Targets',
+  receptions: 'Receptions',
+  receivingYards: 'Receiving yards',
+  receivingTD: 'Receiving TD',
+  fumblesLost: 'Fumbles lost',
+  sacks: 'Sacks',
+  defensiveInterceptions: 'Interceptions',
+  fumbleRecoveries: 'Fumble recoveries',
+  defensiveTD: 'Defensive TD',
+  safeties: 'Safeties',
+  blockedKicks: 'Blocked kicks',
+  pointsAllowed: 'Points allowed',
+};
 // Each resource shares its in-flight request. Its key and generation prevent a
 // late response from showing the previous week or overwriting a post-save refresh.
 function useRefreshResource<T>(url: string | null) {
@@ -263,6 +334,7 @@ function ConnectedLeagueView({
   const [adjustDelta, setAdjustDelta] = useState('0');
   const [adjustReason, setAdjustReason] = useState('');
   const [member, setMember] = useState<string | null>(null);
+  const [statPlayerId, setStatPlayerId] = useState<string | null>(null);
   const [bestOpen, setBestOpen] = useState(false);
   const [connection, setConnection] = useState('Connecting');
   const [settingsName, setSettingsName] = useState<string | null>(null);
@@ -534,6 +606,8 @@ function ConnectedLeagueView({
   const commissioner = !!data && data.userId === data.league.commissioner_id;
   const selectedLineup = entries.find((e) => e.id === member);
   const ownLineup = entries.find((e) => e.id === contest?.userId);
+  const statPlayer = players.find((player) => player.id === statPlayerId);
+  const statGame = games.find((game) => game.id === statPlayer?.gameId);
   const comparingOpponent = !!member && member !== contest?.userId;
   const selectedScore =
     adapted.results.find((result) => result.id === member)?.score ?? 0;
@@ -549,6 +623,17 @@ function ConnectedLeagueView({
       </div>
     );
   };
+  const statStatus =
+    statGame?.status === 'final'
+      ? 'FINAL'
+      : statGame?.status === 'live' || statGame?.status === 'halftime'
+        ? 'LIVE'
+        : 'Not started';
+  const visibleStatFields = statPlayer
+    ? playerStatFields[statPlayer.position].filter(
+        (field) => typeof statPlayer.stats[field] === 'number',
+      )
+    : [];
   const lineupTotals = (ids: readonly string[]) => ({
     points: ids.reduce((sum, id) => sum + finalPoints(id), 0),
     salary: ids.reduce(
@@ -582,7 +667,17 @@ function ConnectedLeagueView({
           : null;
     return (
       <div className="live-player">
-        <strong>{player?.name ?? 'Player unavailable'}</strong>
+        {player ? (
+          <button
+            className="live-player-name"
+            type="button"
+            onClick={() => setStatPlayerId(player.id)}
+          >
+            {player.name}
+          </button>
+        ) : (
+          <strong>Player unavailable</strong>
+        )}
         <span>
           {started
             ? `${(adapted.playerScores[id] ?? 0).toFixed(1)} pts`
@@ -1404,6 +1499,45 @@ function ConnectedLeagueView({
           </div>
           <button className="btn" onClick={() => setMember(null)}>
             Back to leaderboard
+          </button>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!statPlayer}
+        onOpenChange={(open) => !open && setStatPlayerId(null)}
+      >
+        <DialogContent className="live-stat-dialog">
+          <DialogTitle>{statPlayer?.name ?? 'Player statistics'}</DialogTitle>
+          <DialogDescription>
+            {statPlayer?.position} · {statPlayer?.team}
+            {statPlayer?.opponent ? ` vs ${statPlayer.opponent}` : ''}
+          </DialogDescription>
+          {statPlayer && (
+            <>
+              <div className="live-stat-summary">
+                <span>{finalPoints(statPlayer.id).toFixed(1)} pts</span>
+                <span
+                  className={`live-status ${statStatus === 'LIVE' ? 'live' : 'final'}`}
+                >
+                  {statStatus}
+                </span>
+              </div>
+              {visibleStatFields.length ? (
+                <dl className="player-detail-stats">
+                  {visibleStatFields.map((field) => (
+                    <div key={field}>
+                      <dt>{playerStatLabels[field] ?? field}</dt>
+                      <dd>{statPlayer.stats[field]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="notice">No game statistics are available yet.</p>
+              )}
+            </>
+          )}
+          <button className="btn" type="button" onClick={() => setStatPlayerId(null)}>
+            Back to matchup
           </button>
         </DialogContent>
       </Dialog>

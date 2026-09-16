@@ -998,6 +998,26 @@ small {
 .live-player strong {
   overflow-wrap: anywhere;
 }
+.live-player-name {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #6eaef5;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.live-player-name:hover,
+.live-player-name:focus-visible {
+  color: #8bc4ff;
+}
 .live-player span,
 .hidden-player {
   color: #aab5c4;
@@ -1013,6 +1033,24 @@ small {
 }
 .live-player .live-status.final {
   color: #8f9cae;
+}
+.live-stat-summary .live-status {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.live-stat-summary .live-status.live {
+  color: var(--primary);
+}
+.live-stat-summary .live-status.final {
+  color: #8f9cae;
+}
+.live-stat-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
 }
 .best-lineup-totals {
   display: grid;
