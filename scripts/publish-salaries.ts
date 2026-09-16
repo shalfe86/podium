@@ -330,6 +330,9 @@ type PricedPlayer = {
   projectionPpg: number | null;
   historicalPpg: number | null;
   previousSeasonAverage: number | null;
+  previousSeasonTotalPoints: number;
+  previousSeasonGamesPlayed: number;
+  previousSeasonConfidence: number;
   currentSeasonAverage: number | null;
   recentLast4Average: number | null;
   gamesPlayed: number;
@@ -345,6 +348,9 @@ type Candidate = {
   game: ScheduleRow;
   projectionPpg: number | null;
   previousSeasonAverage: number | null;
+  previousSeasonTotalPoints: number;
+  previousSeasonGamesPlayed: number;
+  previousSeasonConfidence: number;
   currentSeasonAverage: number | null;
   recentLast4Average: number | null;
   gamesPlayed: number;
@@ -398,12 +404,17 @@ for (const group of identityGroups.values()) {
     .map((row) => Number(row.fantasy_points))
     .filter(Number.isFinite);
   const recentPoints = currentPoints.slice(-4);
-  const previousSeasonAverage = average(
-    pointRows
-      .filter((row) => row.season === season - 1)
-      .map((row) => Number(row.fantasy_points))
-      .filter(Number.isFinite),
+  const previousSeasonPoints = pointRows
+    .filter((row) => row.season === season - 1)
+    .map((row) => Number(row.fantasy_points))
+    .filter(Number.isFinite);
+  const previousSeasonTotalPoints = previousSeasonPoints.reduce(
+    (total, points) => total + points,
+    0,
   );
+  const previousSeasonGamesPlayed = previousSeasonPoints.length;
+  const previousSeasonAverage = average(previousSeasonPoints);
+  const previousSeasonConfidence = Math.min(1, previousSeasonGamesPlayed / 8);
   const currentSeasonAverage = average(currentPoints);
   const recentLast4Average = average(recentPoints);
   const availability = latestAvailability.get(player.id);
@@ -425,6 +436,9 @@ for (const group of identityGroups.values()) {
     projectionPpg:
       projectionPpg === null ? null : Math.round(projectionPpg * 100) / 100,
     previousSeasonAverage,
+    previousSeasonTotalPoints,
+    previousSeasonGamesPlayed,
+    previousSeasonConfidence,
     currentSeasonAverage,
     recentLast4Average,
     gamesPlayed: currentPoints.length,
@@ -470,11 +484,14 @@ for (const candidate of candidates) {
   const expected = expectedPointsV1({
     baseProjection: candidate.projectionPpg,
     previousSeasonAverage: candidate.previousSeasonAverage,
+    previousSeasonConfidence: candidate.previousSeasonConfidence,
     currentSeasonAverage: candidate.currentSeasonAverage,
     recentLast4Average: candidate.recentLast4Average,
     gamesPlayed: candidate.gamesPlayed,
     matchupMultiplier: candidate.matchupMultiplier,
     roleMultiplier,
+    targetWeek: week,
+    position: candidate.player.position,
   });
   if (expected === null || expected < 0) continue;
   priced.push({
@@ -603,9 +620,16 @@ if (existingSlateResult.data && refreshExisting) {
         historical_ppg: item.historicalPpg,
         base_projection_ppg: item.projectionPpg,
         previous_season_avg: item.previousSeasonAverage,
+        previous_season_total_points: item.previousSeasonTotalPoints,
+        previous_season_games_played: item.previousSeasonGamesPlayed,
+        previous_season_ppg: item.previousSeasonAverage,
+        previous_season_confidence: item.previousSeasonConfidence,
         current_season_avg: item.currentSeasonAverage,
+        current_season_average: item.currentSeasonAverage,
         recent_last4_avg: item.recentLast4Average,
+        recent_last4_average: item.recentLast4Average,
         games_played: item.gamesPlayed,
+        current_season_games_played: item.gamesPlayed,
         matchup_multiplier: item.matchupMultiplier,
         opponent_rank: item.opponentRank,
         role_multiplier: item.roleMultiplier,
@@ -700,9 +724,16 @@ for (let index = 0; index < priced.length; index += 200) {
       historical_ppg: item.historicalPpg,
       base_projection_ppg: item.projectionPpg,
       previous_season_avg: item.previousSeasonAverage,
+      previous_season_total_points: item.previousSeasonTotalPoints,
+      previous_season_games_played: item.previousSeasonGamesPlayed,
+      previous_season_ppg: item.previousSeasonAverage,
+      previous_season_confidence: item.previousSeasonConfidence,
       current_season_avg: item.currentSeasonAverage,
+      current_season_average: item.currentSeasonAverage,
       recent_last4_avg: item.recentLast4Average,
+      recent_last4_average: item.recentLast4Average,
       games_played: item.gamesPlayed,
+      current_season_games_played: item.gamesPlayed,
       matchup_multiplier: item.matchupMultiplier,
       opponent_rank: item.opponentRank,
       role_multiplier: item.roleMultiplier,

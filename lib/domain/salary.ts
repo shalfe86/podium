@@ -34,9 +34,12 @@ export function expectedPoints(
 export type V1ExpectedPointsInput = {
   baseProjection: number | null;
   previousSeasonAverage: number | null;
+  previousSeasonConfidence?: number;
   currentSeasonAverage: number | null;
   recentLast4Average: number | null;
   gamesPlayed: number;
+  targetWeek?: number;
+  position?: Position;
   matchupMultiplier?: number;
   roleMultiplier?: number;
 };
@@ -51,21 +54,47 @@ export function expectedPointsV1(input: V1ExpectedPointsInput) {
     input.currentSeasonAverage !== null && input.recentLast4Average !== null
       ? input.currentSeasonAverage * 0.4 + input.recentLast4Average * 0.6
       : input.currentSeasonAverage ??
-        input.recentLast4Average ??
-        input.previousSeasonAverage;
-  const weights =
+        input.recentLast4Average;
+  const week = Math.max(1, Math.floor(input.targetWeek ?? 2));
+  const priorWeight =
+    week <= 2
+      ? 0.45
+      : week === 3
+        ? 0.4
+        : week === 4
+          ? 0.35
+          : week <= 6
+            ? 0.27
+            : week <= 8
+              ? 0.18
+              : 0.1;
+  const formWeight =
     games <= 0
-      ? { base: 0.75, form: 0.25, matchup: 0 }
-      : games === 1
-        ? { base: 0.6, form: 0.25, matchup: 0.15 }
-        : games === 2
-          ? { base: 0.5, form: 0.35, matchup: 0.15 }
-          : games === 3
-            ? { base: 0.4, form: 0.45, matchup: 0.15 }
-            : { base: 0.33, form: 0.52, matchup: 0.15 };
+      ? 0
+      : week <= 2
+        ? 0.25
+        : week === 3
+          ? 0.3
+          : week === 4
+            ? 0.35
+            : week <= 6
+              ? 0.45
+              : week <= 8
+                ? 0.57
+                : 0.7;
+  const defense = input.position === 'DST';
+  const adjustedFormWeight = defense ? Math.min(formWeight, 0.15) : formWeight;
+  const confidence = Math.min(1, Math.max(0, input.previousSeasonConfidence ?? 1));
+  const effectivePriorWeight = priorWeight * confidence;
+  const weights = {
+    prior: effectivePriorWeight,
+    form: adjustedFormWeight,
+    base: Math.max(0, 1 - effectivePriorWeight - adjustedFormWeight),
+  };
   const components = [
     [input.baseProjection, weights.base],
     [form, weights.form],
+    [input.previousSeasonAverage, weights.prior],
   ] as const;
   const totalWeight = components.reduce(
     (total, [value, weight]) => total + (value === null ? 0 : weight),
