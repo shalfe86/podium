@@ -57,7 +57,12 @@ export default function Leagues() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const response = await fetch('/api/leagues', { cache: 'no-store' });
+    let response = await fetch('/api/leagues', { cache: 'no-store' });
+    if (response.status === 401) {
+      const { error } = await browserClient().auth.refreshSession();
+      if (!error)
+        response = await fetch('/api/leagues', { cache: 'no-store' });
+    }
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error);
     setData(payload);

@@ -24,6 +24,7 @@ export const config = {
   matcher: [
     '/leagues/:path*',
     '/schedule/:path*',
+    '/profile/:path*',
     '/auth/:path*',
     '/api/leagues/:path*',
     '/api/league/:path*',

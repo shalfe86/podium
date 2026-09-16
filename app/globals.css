@@ -1333,9 +1333,17 @@ small {
     padding: 28px 13px 20px;
   }
   .account-rail .brand-text,
-  .account-user > span:last-child,
-  .account-signout {
+  .account-user > span:last-child {
     display: none;
+  }
+  .account-signout {
+    display: inline-flex;
+    width: 46px;
+    min-height: 46px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0;
   }
   .account-nav a {
     justify-content: center;
@@ -1432,6 +1440,9 @@ small {
   }
   .account-user {
     display: none;
+  }
+  .account-signout {
+    margin-top: 0;
   }
   .account-main {
     padding: 26px 18px 42px;
