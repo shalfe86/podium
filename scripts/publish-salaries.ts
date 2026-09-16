@@ -276,6 +276,7 @@ const opponentRankByPosition = calculateOpponentRanks(
   positionByPlayer,
   season,
   week,
+  historicalTeams,
 );
 
 function matchupMultiplier(team: string, position: Position) {
@@ -300,7 +301,6 @@ function matchupMultiplier(team: string, position: Position) {
 }
 
 function opponentRank(team: string, position: Position) {
-  if (position === 'DST') return null;
   const opponent = gameByTeam.get(team);
   if (!opponent) return null;
   const opponentTeam =

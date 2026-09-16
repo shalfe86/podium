@@ -59,17 +59,37 @@ async function loadOpponentRanks(db: SupabaseClient, slate: string) {
     )
     .eq('season', meta.season)
     .lt('week', meta.week);
-  if (historyError || !history?.length) return new Map<string, number>();
-  const playerIds = [...new Set(history.map((row) => row.player_id))];
-  const { data: players, error: playersError } = await db
-    .from('nfl_players')
-    .select('id,position')
-    .in('id', playerIds);
+  const { data: teamHistory, error: teamHistoryError } = await db
+    .from('historical_team_game_stats')
+    .select(
+      'schedule_game_id,team_id,opponent_team_id,season,week,fantasy_points',
+    )
+    .eq('season', meta.season)
+    .lt('week', meta.week);
+  if (
+    historyError ||
+    teamHistoryError ||
+    (!history?.length && !teamHistory?.length)
+  )
+    return new Map<string, number>();
+  const playerIds = [...new Set((history ?? []).map((row) => row.player_id))];
+  const { data: players, error: playersError } = playerIds.length
+    ? await db
+        .from('nfl_players')
+        .select('id,position')
+        .in('id', playerIds)
+    : { data: [], error: null };
   if (playersError) return new Map<string, number>();
   const positions = new Map(
     (players ?? []).map((player) => [player.id, player.position]),
   );
-  return calculateOpponentRanks(history, positions, meta.season, meta.week);
+  return calculateOpponentRanks(
+    history ?? [],
+    positions,
+    meta.season,
+    meta.week,
+    teamHistory ?? [],
+  );
 }
 
 export async function loadContest(

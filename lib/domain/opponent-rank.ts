@@ -10,11 +10,21 @@ export type OpponentHistoryRow = {
   fantasy_points: number | string | null;
 };
 
+export type OpponentTeamHistoryRow = {
+  schedule_game_id: string;
+  team_id: string;
+  opponent_team_id: string;
+  season: number;
+  week: number;
+  fantasy_points: number | string | null;
+};
+
 export function calculateOpponentRanks(
   rows: readonly OpponentHistoryRow[],
   positions: ReadonlyMap<string, Position>,
   season: number,
   week: number,
+  teamRows: readonly OpponentTeamHistoryRow[] = [],
 ) {
   const byPosition = new Map<string, Map<string, number>>();
   const leagueByPosition = new Map<Position, Map<string, number>>();
@@ -38,8 +48,27 @@ export function calculateOpponentRanks(
     );
     leagueByPosition.set(position, leagueGames);
   }
+  for (const row of teamRows) {
+    if (row.season !== season || row.week >= week) continue;
+    const points = Number(row.fantasy_points);
+    if (!Number.isFinite(points)) continue;
+    const offense = canonicalTeamId(row.opponent_team_id);
+    const key = `${offense}|DST`;
+    const defenseGames = byPosition.get(key) ?? new Map<string, number>();
+    defenseGames.set(
+      row.schedule_game_id,
+      (defenseGames.get(row.schedule_game_id) ?? 0) + points,
+    );
+    byPosition.set(key, defenseGames);
+    const leagueGames = leagueByPosition.get('DST') ?? new Map<string, number>();
+    leagueGames.set(
+      row.schedule_game_id,
+      (leagueGames.get(row.schedule_game_id) ?? 0) + points,
+    );
+    leagueByPosition.set('DST', leagueGames);
+  }
   const ranks = new Map<string, number>();
-  for (const position of ['QB', 'RB', 'WR', 'TE'] as Position[]) {
+  for (const position of ['QB', 'RB', 'WR', 'TE', 'DST'] as Position[]) {
     const leagueGames = leagueByPosition.get(position);
     if (!leagueGames?.size) continue;
     const leagueAverage = average([...leagueGames.values()]);
