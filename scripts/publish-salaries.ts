@@ -332,6 +332,8 @@ type PricedPlayer = {
   normalizedProjectionScore: number;
   positionalPercentile: number;
   finalSalaryScore: number;
+  baseCurveSalary: number;
+  percentileAdjustment: number;
   projectionPpg: number | null;
   historicalPpg: number | null;
   previousSeasonAverage: number | null;
@@ -528,6 +530,8 @@ for (const candidate of candidates) {
     normalizedProjectionScore: salaryDetail.normalizedProjectionScore,
     positionalPercentile: salaryDetail.positionalPercentile,
     finalSalaryScore: salaryDetail.finalSalaryScore,
+    baseCurveSalary: salaryDetail.baseCurveSalary,
+    percentileAdjustment: salaryDetail.percentileAdjustment,
     historicalPpg:
       candidate.currentSeasonAverage ?? candidate.previousSeasonAverage,
     roleMultiplier,
@@ -665,11 +669,14 @@ if (existingSlateResult.data && refreshExisting) {
         role_multiplier: item.roleMultiplier,
         final_expected_points: item.expected,
         expected_fantasy_points: item.expected,
+        position: item.player.position,
+        base_curve_salary: item.baseCurveSalary,
         position_projection_min: item.positionProjectionMin,
         position_projection_max: item.positionProjectionMax,
         normalized_projection_score: item.normalizedProjectionScore,
         projection_score: item.normalizedProjectionScore,
         positional_percentile: item.positionalPercentile,
+        percentile_adjustment: item.percentileAdjustment,
         final_salary_score: item.finalSalaryScore,
         final_salary: item.salary,
         projection_sources: item.projectionSources,
@@ -777,11 +784,14 @@ for (let index = 0; index < priced.length; index += 200) {
       role_multiplier: item.roleMultiplier,
       final_expected_points: item.expected,
       expected_fantasy_points: item.expected,
+      position: item.player.position,
+      base_curve_salary: item.baseCurveSalary,
       position_projection_min: item.positionProjectionMin,
       position_projection_max: item.positionProjectionMax,
       normalized_projection_score: item.normalizedProjectionScore,
       projection_score: item.normalizedProjectionScore,
       positional_percentile: item.positionalPercentile,
+      percentile_adjustment: item.percentileAdjustment,
       final_salary_score: item.finalSalaryScore,
       final_salary: item.salary,
       projection_sources: item.projectionSources,

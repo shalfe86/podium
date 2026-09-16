@@ -13,12 +13,48 @@ const salaryBands: Record<
   DST: { minimum: 2000, maximum: 5000, dollarsPerPoint: 240 },
 };
 
-const projectionRanges: Record<Position, { floor: number; ceiling: number }> = {
-  QB: { floor: 10, ceiling: 30 },
-  RB: { floor: 4, ceiling: 28 },
-  WR: { floor: 4, ceiling: 26 },
-  TE: { floor: 3, ceiling: 22 },
-  DST: { floor: 2, ceiling: 16 },
+const salaryCurves: Record<Position, readonly { points: number; salary: number }[]> = {
+  QB: [
+    { points: 12, salary: 4000 },
+    { points: 15, salary: 5000 },
+    { points: 19, salary: 6200 },
+    { points: 22, salary: 7000 },
+    { points: 25, salary: 7800 },
+    { points: 30, salary: 8500 },
+  ],
+  RB: [
+    { points: 4, salary: 3000 },
+    { points: 8, salary: 4200 },
+    { points: 10, salary: 4800 },
+    { points: 14, salary: 6000 },
+    { points: 17, salary: 7000 },
+    { points: 20, salary: 7800 },
+    { points: 24, salary: 8800 },
+    { points: 28, salary: 9500 },
+  ],
+  WR: [
+    { points: 5, salary: 3000 },
+    { points: 8, salary: 4200 },
+    { points: 12, salary: 5600 },
+    { points: 15, salary: 6800 },
+    { points: 18, salary: 8200 },
+    { points: 21, salary: 9000 },
+    { points: 26, salary: 9500 },
+  ],
+  TE: [
+    { points: 3, salary: 2500 },
+    { points: 6, salary: 3500 },
+    { points: 11, salary: 5000 },
+    { points: 16, salary: 6500 },
+    { points: 22, salary: 7500 },
+  ],
+  DST: [
+    { points: 2, salary: 2000 },
+    { points: 4, salary: 2500 },
+    { points: 8, salary: 3500 },
+    { points: 12, salary: 4300 },
+    { points: 16, salary: 5000 },
+  ],
 };
 
 export function median(values: number[]) {
@@ -142,35 +178,58 @@ export function salaryForPercentile(
     throw new Error('Expected fantasy points must be a non-negative number');
   const band = salaryBands[position];
   const values = peerPoints.filter(Number.isFinite).sort((a, b) => a - b);
-  const range = projectionRanges[position];
+  const curve = salaryCurves[position];
+  const floor = curve[0].points;
+  const ceiling = curve[curve.length - 1].points;
   const normalizedProjection = Math.min(
     1,
-    Math.max(0, (points - range.floor) / (range.ceiling - range.floor)),
+    Math.max(0, (points - floor) / (ceiling - floor)),
   );
   const lower = values.filter((value) => value < points).length;
   const equal = values.filter((value) => value === points).length;
   const percentile = values.length
     ? (lower + Math.max(1, equal) / 2) / values.length
     : 0.5;
-  const salaryScore = Math.min(
-    1,
-    Math.max(0, normalizedProjection * 0.85 + percentile * 0.15),
-  );
+  const baseCurveSalary = interpolateSalary(curve, points);
+  const percentileAdjustment =
+    (percentile - 0.5) * 0.15 * (band.maximum - band.minimum);
   const salary = Math.min(
     band.maximum,
     Math.max(
       band.minimum,
-      Math.round((band.minimum + salaryScore * (band.maximum - band.minimum)) / 100) * 100,
+      Math.round((baseCurveSalary + percentileAdjustment) / 100) * 100,
     ),
   );
+  const salaryScore =
+    (salary - band.minimum) / (band.maximum - band.minimum);
   return {
     salary,
-    positionProjectionMin: range.floor,
-    positionProjectionMax: range.ceiling,
+    positionProjectionMin: floor,
+    positionProjectionMax: ceiling,
     normalizedProjectionScore: normalizedProjection,
     positionalPercentile: percentile,
     finalSalaryScore: salaryScore,
+    baseCurveSalary,
+    percentileAdjustment,
   };
+}
+
+function interpolateSalary(
+  curve: readonly { points: number; salary: number }[],
+  points: number,
+) {
+  if (points <= curve[0].points) return curve[0].salary;
+  const last = curve[curve.length - 1];
+  if (points >= last.points) return last.salary;
+  for (let index = 1; index < curve.length; index += 1) {
+    const upper = curve[index];
+    const lower = curve[index - 1];
+    if (points <= upper.points) {
+      const progress = (points - lower.points) / (upper.points - lower.points);
+      return lower.salary + progress * (upper.salary - lower.salary);
+    }
+  }
+  return last.salary;
 }
 
 export function projectionPerGame(input: {
