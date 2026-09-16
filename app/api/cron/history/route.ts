@@ -1,7 +1,9 @@
 import { json } from '@/lib/server/http';
 import { ingestCurrentNflWeekHistory } from '@/lib/server/historical-ingestion';
+import { rolloverAfterHistoricalSweep } from '@/lib/server/weekly-rollover';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 export async function GET(request: Request) {
   if (
@@ -10,7 +12,13 @@ export async function GET(request: Request) {
   )
     return json({ error: 'Unauthorized' }, 401);
   try {
-    return json(await ingestCurrentNflWeekHistory(), 200);
+    const historical = await ingestCurrentNflWeekHistory();
+    const sweep = new URL(request.url).searchParams.get('sweep');
+    const rollover =
+      sweep === 'tuesday'
+        ? await rolloverAfterHistoricalSweep(historical)
+        : null;
+    return json({ historical, rollover }, 200);
   } catch (error) {
     console.error(
       JSON.stringify({

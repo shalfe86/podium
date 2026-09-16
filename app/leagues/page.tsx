@@ -45,6 +45,7 @@ type DashboardData = {
     status: string;
     lock_at: string;
   } | null;
+  preparingWeek: number | null;
 };
 
 export default function Leagues() {
@@ -205,7 +206,11 @@ export default function Leagues() {
                 </>
               ) : (
                 <>
-                  <strong>Preparing Week 1</strong>
+                  <strong>
+                    {data?.preparingWeek
+                      ? `Preparing Week ${data.preparingWeek}`
+                      : 'Preparing upcoming slate'}
+                  </strong>
                   <span>Player catalog and schedule are loaded</span>
                 </>
               )}

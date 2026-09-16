@@ -1,23 +1,7 @@
 import { createHash } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
+import { pathToFileURL } from 'node:url';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { canonicalTeamId } from '../lib/domain/salary';
-
-const season = Number(process.argv[2] ?? new Date().getFullYear());
-const baseUrl =
-  process.env.ESPN_API_BASE ??
-  'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
-const supabaseUrl =
-  process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!Number.isInteger(season) || season < 2000 || season > 2100)
-  throw new Error('Pass a valid NFL season, for example: 2026');
-if (!supabaseUrl || !serviceKey)
-  throw new Error(
-    'Set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY',
-  );
-const db = createClient(supabaseUrl, serviceKey, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
 
 type Team = { id: string; abbreviation: string; displayName: string };
 type Event = {
@@ -40,6 +24,24 @@ type Athlete = {
   status?: { type?: string; name?: string };
 };
 type Roster = { athletes?: Array<{ items?: Athlete[] }> };
+
+export async function syncEspnCatalog(
+  db: SupabaseClient,
+  season: number,
+  availabilityWeek?: number,
+  baseUrl =
+    process.env.ESPN_API_BASE ??
+    'https://site.api.espn.com/apis/site/v2/sports/football/nfl',
+) {
+  if (!Number.isInteger(season) || season < 2000 || season > 2100)
+    throw new Error('Pass a valid NFL season, for example: 2026');
+  if (
+    availabilityWeek !== undefined &&
+    (!Number.isInteger(availabilityWeek) ||
+      availabilityWeek < 1 ||
+      availabilityWeek > 22)
+  )
+    throw new Error('Pass a valid NFL week from 1 through 22');
 
 async function getJson<T>(path: string) {
   const response = await fetch(
@@ -295,6 +297,7 @@ await upsert(
   'provider_id,external_id',
 );
 const firstWeek = Math.min(...events.map((event) => event.week?.number ?? 99));
+const snapshotWeek = availabilityWeek ?? firstWeek;
 const availabilityRows = [...playerRows, ...dstRows].map((player) => {
   const source = eligible.find(
     ({ athlete }) => athlete.id === player.provider_id,
@@ -304,7 +307,7 @@ const availabilityRows = [...playerRows, ...dstRows].map((player) => {
     player_id: player.id,
     team_id: player.team_id,
     season,
-    week: firstWeek,
+    week: snapshotWeek,
     status: state.status,
     injury_status: player.injury_status ?? null,
     practice_status: null,
@@ -321,17 +324,42 @@ for (const batch of batches(availabilityRows)) {
     .insert(batch);
   if (error) throw error;
 }
-console.log(
-  JSON.stringify({
-    provider: 'espn',
-    season,
-    regularSeasonGames: events.length,
-    teams: teamRowsCount(),
-    offensivePlayers: playerRows.length,
-    dstPlayers: dstRows.length,
-    availabilityWeek: firstWeek,
-  }),
-);
 function teamRowsCount() {
   return teams.size;
+}
+const summary = {
+  provider: 'espn',
+  season,
+  regularSeasonGames: events.length,
+  teams: teamRowsCount(),
+  offensivePlayers: playerRows.length,
+  dstPlayers: dstRows.length,
+  availabilityWeek: snapshotWeek,
+};
+console.log(JSON.stringify(summary));
+return summary;
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const season = Number(process.argv[2] ?? new Date().getFullYear());
+  const availabilityWeek = process.argv[3]
+    ? Number(process.argv[3])
+    : undefined;
+  const supabaseUrl =
+    process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey)
+    throw new Error(
+      'Set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY',
+    );
+  const db = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  void syncEspnCatalog(db, season, availabilityWeek).catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }

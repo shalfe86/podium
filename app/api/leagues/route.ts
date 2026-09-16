@@ -46,6 +46,8 @@ export async function GET() {
       leagues: memberships.data ?? [],
       upcomingGames: games.data ?? [],
       activeSlate: slates.data?.[0] ?? null,
+      preparingWeek:
+        slates.data?.[0]?.week ?? games.data?.[0]?.week ?? null,
     });
   } catch (e) {
     return failure(e);

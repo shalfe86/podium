@@ -7,7 +7,8 @@
  *   pnpm publish:slate 2026 1             # dry run
  *   pnpm publish:slate 2026 1 --publish   # create the immutable slate
  */
-import { createClient } from '@supabase/supabase-js';
+import { pathToFileURL } from 'node:url';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { eligibleGame } from '../lib/domain/scoring';
 import type { AvailabilityStatus, Position } from '../lib/domain/types';
 import {
@@ -19,22 +20,6 @@ import {
   salaryFor,
   playerIdentity,
 } from '../lib/domain/salary';
-
-const season = Number(process.argv[2]);
-const week = Number(process.argv[3]);
-const publish = process.argv.includes('--publish');
-const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!Number.isInteger(season) || season < 2000 || season > 2100)
-  throw new Error('Pass a valid season, for example: 2026');
-if (!Number.isInteger(week) || week < 1 || week > 22)
-  throw new Error('Pass a valid NFL week from 1 through 22');
-if (!url || !key)
-  throw new Error('Set the Supabase server environment variables');
-
-const db = createClient(url, key, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
 
 type DbError = { message: string };
 async function paged<T>(
@@ -89,6 +74,17 @@ type AvailabilityRow = {
   captured_at: string;
 };
 type ProviderTeamRow = { external_id: string; team_id: string };
+
+export async function publishCurrentSalarySlate(
+  db: SupabaseClient,
+  season: number,
+  week: number,
+  publish = true,
+) {
+  if (!Number.isInteger(season) || season < 2000 || season > 2100)
+    throw new Error('Pass a valid season, for example: 2026');
+  if (!Number.isInteger(week) || week < 1 || week > 22)
+    throw new Error('Pass a valid NFL week from 1 through 22');
 
 const [
   scheduleResult,
@@ -367,7 +363,8 @@ console.log(
     2,
   ),
 );
-if (!publish) process.exit(0);
+if (!publish)
+  return { published: false, slateId: null, players: priced.length };
 if (existingSlateResult.data)
   throw new Error(
     `Week ${week} already has slate ${existingSlateResult.data.id}; salaries are immutable after publication`,
@@ -449,3 +446,29 @@ for (let index = 0; index < priced.length; index += 200) {
   if (error) throw error;
 }
 console.log(`Published slate ${slateId} with ${priced.length} salaries`);
+return { published: true, slateId: String(slateId), players: priced.length };
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const season = Number(process.argv[2]);
+  const week = Number(process.argv[3]);
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key)
+    throw new Error('Set the Supabase server environment variables');
+  const db = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  void publishCurrentSalarySlate(
+    db,
+    season,
+    week,
+    process.argv.includes('--publish'),
+  ).catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
