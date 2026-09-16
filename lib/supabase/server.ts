@@ -2,7 +2,8 @@ import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
-export async function userClient() {
+import type { NextResponse } from 'next/server';
+export async function userClient(response?: NextResponse) {
   const jar = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -14,13 +15,14 @@ export async function userClient() {
     cookies: {
       getAll: () => jar.getAll(),
       setAll: (values) => {
-        try {
-          values.forEach(({ name, value, options }) =>
-            jar.set(name, value, options),
-          );
-        } catch {
-          /* Server components cannot set cookies; proxy refreshes the session. */
-        }
+        values.forEach(({ name, value, options }) => {
+          try {
+            jar.set(name, value, options);
+          } catch {
+            /* Server components cannot set cookies; proxy refreshes the session. */
+          }
+          response?.cookies.set(name, value, options);
+        });
       },
     },
   });
