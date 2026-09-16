@@ -13,6 +13,14 @@ const salaryBands: Record<
   DST: { minimum: 2000, maximum: 5000, dollarsPerPoint: 240 },
 };
 
+const projectionRanges: Record<Position, { floor: number; ceiling: number }> = {
+  QB: { floor: 10, ceiling: 30 },
+  RB: { floor: 4, ceiling: 28 },
+  WR: { floor: 4, ceiling: 26 },
+  TE: { floor: 3, ceiling: 22 },
+  DST: { floor: 2, ceiling: 16 },
+};
+
 export function median(values: number[]) {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (!sorted.length) return null;
@@ -134,10 +142,11 @@ export function salaryForPercentile(
     throw new Error('Expected fantasy points must be a non-negative number');
   const band = salaryBands[position];
   const values = peerPoints.filter(Number.isFinite).sort((a, b) => a - b);
-  const min = values[0] ?? points;
-  const max = values[values.length - 1] ?? points;
-  const normalizedProjection =
-    max > min ? Math.min(1, Math.max(0, (points - min) / (max - min))) : 0.5;
+  const range = projectionRanges[position];
+  const normalizedProjection = Math.min(
+    1,
+    Math.max(0, (points - range.floor) / (range.ceiling - range.floor)),
+  );
   const lower = values.filter((value) => value < points).length;
   const equal = values.filter((value) => value === points).length;
   const percentile = values.length
@@ -145,7 +154,7 @@ export function salaryForPercentile(
     : 0.5;
   const salaryScore = Math.min(
     1,
-    Math.max(0, normalizedProjection * 0.65 + percentile * 0.35),
+    Math.max(0, normalizedProjection * 0.85 + percentile * 0.15),
   );
   const salary = Math.min(
     band.maximum,
@@ -156,8 +165,8 @@ export function salaryForPercentile(
   );
   return {
     salary,
-    positionProjectionMin: min,
-    positionProjectionMax: max,
+    positionProjectionMin: range.floor,
+    positionProjectionMax: range.ceiling,
     normalizedProjectionScore: normalizedProjection,
     positionalPercentile: percentile,
     finalSalaryScore: salaryScore,
