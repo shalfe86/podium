@@ -65,6 +65,7 @@ type Contest = {
     player_id: string;
     salary: number;
     expected_fantasy_points: number | null;
+    opponent_rank: number | null;
     projection_confidence?: number | null;
     projection_summary?: string | null;
     game_id: string;
