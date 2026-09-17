@@ -12,6 +12,10 @@ import {
   CalendarDays,
   ArrowLeftRight,
   LogOut,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Search,
 } from 'lucide-react';
 import { browserClient } from '@/lib/supabase/browser';
 import {
@@ -700,6 +704,53 @@ function ConnectedLeagueView({
     data?.results
       .filter((result) => !result.provisional && result.user_id === data.userId)
       .reduce((total, result) => total + result.league_points, 0) ?? 0;
+  const seasonStandings = (data?.members ?? [])
+    .map((leagueMember) => {
+      const finalized = (data?.results ?? []).filter(
+        (result) =>
+          !result.provisional && result.user_id === leagueMember.user_id,
+      );
+      return {
+        id: leagueMember.user_id,
+        name: leagueMember.profiles.display_name,
+        points: finalized.reduce(
+          (total, result) => total + result.league_points,
+          0,
+        ),
+        fantasyPoints: finalized.reduce(
+          (total, result) => total + Number(result.fantasy_score),
+          0,
+        ),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.points - a.points ||
+        b.fantasyPoints - a.fantasyPoints ||
+        a.name.localeCompare(b.name),
+    )
+    .map((standing, index) => ({ ...standing, rank: index + 1 }));
+  const podiumMembers = [2, 1, 3]
+    .map((rank) => seasonStandings.find((standing) => standing.rank === rank))
+    .filter((standing): standing is (typeof seasonStandings)[number] =>
+      Boolean(standing),
+    );
+  const currentUser = data?.members.find(
+    (leagueMember) => leagueMember.user_id === data?.userId,
+  );
+  const currentLineupIds = (ownLineup?.playerIds ?? []).filter(
+    (playerId) => playerId && playerId !== 'hidden',
+  );
+  const currentLineupSalary = currentLineupIds.reduce(
+    (total, playerId) =>
+      total + (players.find((player) => player.id === playerId)?.salary ?? 0),
+    0,
+  );
+  const lineupStatus = state.saved
+    ? phase === 'upcoming'
+      ? 'Submitted'
+      : 'Locked'
+    : 'Not submitted';
 
   const navigation: NavigationItem[] = [
     {
@@ -774,6 +825,13 @@ function ConnectedLeagueView({
       },
     },
   ];
+  const leagueSectionTabs: { view: LeagueTab; label: string }[] = [
+    { view: 'live', label: 'Overview' },
+    { view: 'lineup', label: 'Lineup' },
+    { view: 'standings', label: 'Standings' },
+    { view: 'history', label: 'Results' },
+    { view: 'members', label: 'Members' },
+  ];
   if (!data)
     return (
       <main className="page">
@@ -804,48 +862,80 @@ function ConnectedLeagueView({
       items={navigation}
       connection={connection}
     >
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">
-            {data?.league.current_season} SEASON · PRIVATE LEAGUE
+      {tab === 'live' ? (
+        <header className="league-overview-header">
+          <Link
+            className="league-back-button"
+            href="/leagues"
+            aria-label="Back to your leagues"
+          >
+            <ChevronLeft size={24} />
+          </Link>
+          <span className="league-icon" aria-hidden="true">
+            <Trophy size={25} />
           </span>
-          <h1 style={{ marginTop: 12 }}>
-            {data?.league.name ?? 'Your league'}
-          </h1>
-          <p className="heading-sub">
-            {active
-              ? `Week ${active.week} · Locks ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
-              : 'No slate has been published for this season yet.'}
-          </p>
-        </div>
-        {data?.slates.length ? (
-          <div className="week-controls">
-            <label className="muted" style={{ fontSize: 13 }}>
-              Week{' '}
-              <select
-                className="input"
-                value={slate}
-                disabled={busy}
-                onChange={(e) => setSlate(e.target.value)}
-              >
-                {data.slates.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    Week {s.week} · {s.status}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {tab === 'live' && allGamesFinal && (
-              <button
-                className="btn ghost"
-                onClick={() => setBestOpen(true)}
-              >
-                Best Lineup
-              </button>
-            )}
+          <div className="league-overview-title">
+            <h1>{data.league.name}</h1>
+            <p>
+              {data.members.length}{' '}
+              {data.members.length === 1 ? 'member' : 'members'}
+              {commissioner ? ' · Commissioner' : ''}
+            </p>
           </div>
-        ) : null}
-      </div>
+          <Link
+            className="league-settings-button"
+            href={`/leagues/${leagueId}?view=members`}
+            aria-label="League settings"
+          >
+            <Settings size={23} />
+          </Link>
+        </header>
+      ) : (
+        <div className="page-heading">
+          <div>
+            <span className="eyebrow">
+              {data.league.current_season} SEASON · PRIVATE LEAGUE
+            </span>
+            <h1 style={{ marginTop: 12 }}>{data.league.name}</h1>
+            <p className="heading-sub">
+              {active
+                ? `Week ${active.week} · Locks ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
+                : 'No slate has been published for this season yet.'}
+            </p>
+          </div>
+          {data.slates.length ? (
+            <div className="week-controls">
+              <label className="muted" style={{ fontSize: 13 }}>
+                Week{' '}
+                <select
+                  className="input"
+                  value={slate}
+                  disabled={busy}
+                  onChange={(e) => setSlate(e.target.value)}
+                >
+                  {data.slates.map((weekOption) => (
+                    <option key={weekOption.id} value={weekOption.id}>
+                      Week {weekOption.week} · {weekOption.status}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          ) : null}
+        </div>
+      )}
+      <nav className="league-section-tabs" aria-label="League sections">
+        {leagueSectionTabs.map(({ view, label }) => (
+          <Link
+            key={view}
+            className={tab === view ? 'active' : undefined}
+            href={`/leagues/${leagueId}?view=${view}`}
+            aria-current={tab === view ? 'page' : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       {message && (
         <output
           className={messageError ? 'notice error' : 'notice'}
@@ -876,7 +966,7 @@ function ConnectedLeagueView({
           minute.
         </output>
       )}
-      {active && (
+      {active && tab !== 'live' && (
         <p className="contest-state">
           <span className="pill">
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
@@ -903,27 +993,29 @@ function ConnectedLeagueView({
             Kickoff has passed. Waiting for the provider’s first game update.
           </output>
         )}
-      <section
-        className={`league-summary ${tab === 'lineup' ? 'lineup-overview' : ''}`}
-        aria-label="League overview"
-      >
-        <article>
-          <span>Members</span>
-          <strong>{data.members.length}</strong>
-        </article>
-        <article>
-          <span>Your Podium Points</span>
-          <strong>{userSeasonPoints}</strong>
-        </article>
-        <article>
-          <span>Current week</span>
-          <strong>{active ? `Week ${active.week}` : 'Not published'}</strong>
-        </article>
-        <article>
-          <span>Contest status</span>
-          <strong>{active ? phase : 'Preparing'}</strong>
-        </article>
-      </section>
+      {tab !== 'live' && (
+        <section
+          className={`league-summary ${tab === 'lineup' ? 'lineup-overview' : ''}`}
+          aria-label="League overview"
+        >
+          <article>
+            <span>Members</span>
+            <strong>{data.members.length}</strong>
+          </article>
+          <article>
+            <span>Your Podium Points</span>
+            <strong>{userSeasonPoints}</strong>
+          </article>
+          <article>
+            <span>Current week</span>
+            <strong>{active ? `Week ${active.week}` : 'Not published'}</strong>
+          </article>
+          <article>
+            <span>Contest status</span>
+            <strong>{active ? phase : 'Preparing'}</strong>
+          </article>
+        </section>
+      )}
       {tab === 'lineup' &&
         (contest && players.length ? (
           <Builder
@@ -953,8 +1045,175 @@ function ConnectedLeagueView({
           </div>
         ))}
       {tab === 'live' && (
-        <div className="main-grid">
-          <section className="panel">
+        <>
+          <div className="league-overview-layout">
+            <section
+              className="current-podium-card"
+              aria-labelledby="current-podium-title"
+            >
+              <div className="current-podium-heading">
+                <h2 id="current-podium-title">
+                  <Trophy size={22} aria-hidden="true" />
+                  Current Podium
+                </h2>
+                {phase === 'live' && (
+                  <span className="live-standings-badge">
+                    <i aria-hidden="true" /> Live Standings
+                  </span>
+                )}
+              </div>
+              <div className="podium-stage">
+                {podiumMembers.map((standing) => (
+                  <article
+                    className={`podium-place place-${standing.rank}`}
+                    key={standing.id}
+                  >
+                    <span className="podium-rank">
+                      {standing.rank === 1
+                        ? '1st'
+                        : standing.rank === 2
+                          ? '2nd'
+                          : '3rd'}
+                    </span>
+                    <span className="podium-avatar" aria-hidden="true">
+                      {standing.name.trim().charAt(0).toUpperCase() || '?'}
+                    </span>
+                    <strong>{standing.name}</strong>
+                    <span className="podium-points">
+                      {standing.points} {standing.points === 1 ? 'pt' : 'pts'}
+                    </span>
+                  </article>
+                ))}
+              </div>
+              <p className="podium-explainer">
+                League leaders · Ties broken by total fantasy points.
+              </p>
+              <Link
+                className="btn primary podium-lineup-action"
+                href={`/leagues/${leagueId}?view=lineup`}
+              >
+                Build / Edit Lineup
+              </Link>
+            </section>
+
+            <section
+              className="overview-quick-actions"
+              aria-label="League shortcuts"
+            >
+              <Link href={`/leagues/${leagueId}?view=standings`}>
+                <span className="quick-action-icon">
+                  <Trophy size={22} />
+                </span>
+                <span>
+                  <strong>Standings</strong>
+                  <small>View current rankings</small>
+                </span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </Link>
+              <Link href={`/leagues/${leagueId}?view=history`}>
+                <span className="quick-action-icon">
+                  <History size={22} />
+                </span>
+                <span>
+                  <strong>Results</strong>
+                  <small>Past weeks &amp; history</small>
+                </span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </Link>
+              <Link href={`/leagues/${leagueId}?view=lineup`}>
+                <span className="quick-action-icon">
+                  <Search size={22} />
+                </span>
+                <span>
+                  <strong>Players</strong>
+                  <small>Browse players &amp; salaries</small>
+                </span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </Link>
+              <Link href={`/leagues/${leagueId}?view=members`}>
+                <span className="quick-action-icon">
+                  <Settings size={22} />
+                </span>
+                <span>
+                  <strong>League Settings</strong>
+                  <small>Rules, scoring &amp; preferences</small>
+                </span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </Link>
+            </section>
+
+            <section className="your-team-card" aria-labelledby="your-team-title">
+              <div className="your-team-heading">
+                <h2 id="your-team-title">Your Team</h2>
+                <Link href={`/leagues/${leagueId}?view=lineup`}>
+                  View Lineup <ChevronRight size={18} aria-hidden="true" />
+                </Link>
+              </div>
+              <div className="your-team-content">
+                <span className="your-team-avatar" aria-hidden="true">
+                  {(currentUser?.profiles.display_name ?? '')
+                    .trim()
+                    .charAt(0)
+                    .toUpperCase() || '?'}
+                </span>
+                <div className="your-team-identity">
+                  <strong>{currentUser?.profiles.display_name ?? 'You'}</strong>
+                  <span className={state.saved ? 'submitted' : 'not-submitted'}>
+                    {lineupStatus}
+                  </span>
+                </div>
+                <div className="your-team-stat">
+                  <strong>
+                    $
+                    {Math.max(0, 50000 - currentLineupSalary).toLocaleString()}
+                  </strong>
+                  <span>Remaining</span>
+                </div>
+                <div className="your-team-stat">
+                  <strong>
+                    {currentLineupIds.length} / {ROSTER.length}
+                  </strong>
+                  <span>Players</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section className="overview-weekly-section" aria-labelledby="current-week-title">
+            <div className="overview-weekly-heading">
+              <div>
+                <span className="eyebrow">CURRENT WEEK</span>
+                <h2 id="current-week-title">
+                  {active ? `Week ${active.week}` : 'Preparing next slate'}
+                </h2>
+                {active && <span className="pill">{phase.toUpperCase()}</span>}
+              </div>
+              {data.slates.length ? (
+                <div className="week-controls">
+                  <select
+                    className="input"
+                    aria-label="Select week"
+                    value={slate}
+                    disabled={busy}
+                    onChange={(event) => setSlate(event.target.value)}
+                  >
+                    {data.slates.map((weekOption) => (
+                      <option key={weekOption.id} value={weekOption.id}>
+                        Week {weekOption.week} · {weekOption.status}
+                      </option>
+                    ))}
+                  </select>
+                  {allGamesFinal && (
+                    <button className="btn ghost" onClick={() => setBestOpen(true)}>
+                      Best Lineup
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </section>
+          <div className="main-grid overview-live-grid">
+            <section className="panel">
             <div className="panel-heading">
               <div>
                 <h2>
@@ -1042,8 +1301,8 @@ function ConnectedLeagueView({
                 ? 'Finalized results. Corrections are versioned.'
                 : 'League points are provisional until all games are final.'}
             </div>
-          </section>
-          <section className="panel">
+            </section>
+            <section className="panel">
             <div className="panel-heading">
               <h2>Stat changes</h2>
             </div>
@@ -1078,8 +1337,9 @@ function ConnectedLeagueView({
                 </p>
               )}
             </div>
-          </section>
-        </div>
+            </section>
+          </div>
+        </>
       )}
       {tab === 'standings' && (
         <section className="panel">
