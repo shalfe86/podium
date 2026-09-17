@@ -15,6 +15,7 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Search,
 } from 'lucide-react';
 import { browserClient } from '@/lib/supabase/browser';
@@ -1068,12 +1069,22 @@ function ConnectedLeagueView({
                     className={`podium-place place-${standing.rank}`}
                     key={standing.id}
                   >
-                    <span className="podium-rank">
-                      {standing.rank === 1
-                        ? '1st'
-                        : standing.rank === 2
-                          ? '2nd'
-                          : '3rd'}
+                    <span className="podium-place-marker">
+                      {standing.rank === 1 && (
+                        <Crown
+                          className="podium-crown"
+                          size={28}
+                          strokeWidth={2.4}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="podium-rank">
+                        {standing.rank === 1
+                          ? '1st'
+                          : standing.rank === 2
+                            ? '2nd'
+                            : '3rd'}
+                      </span>
                     </span>
                     <span className="podium-avatar" aria-hidden="true">
                       {standing.name.trim().charAt(0).toUpperCase() || '?'}
