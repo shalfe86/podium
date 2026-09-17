@@ -19,6 +19,7 @@ import {
   expectedPointsV1,
   median,
   projectionPerGame,
+  salaryFantasyValue,
   salaryForPercentile,
   playerIdentity,
 } from '../lib/domain/salary';
@@ -248,6 +249,90 @@ function average(values: number[]) {
     : null;
 }
 
+function addGameFantasyPoints(
+  values: Map<string, Map<string, number>>,
+  key: string,
+  gameId: string,
+  points: number,
+) {
+  const games = values.get(key) ?? new Map<string, number>();
+  games.set(gameId, (games.get(gameId) ?? 0) + points);
+  values.set(key, games);
+}
+
+function opponentBlendWeights(targetWeek: number) {
+  if (targetWeek <= 2) return { historical: 0.4, current: 0.6 };
+  if (targetWeek === 3) return { historical: 0.3, current: 0.7 };
+  if (targetWeek === 4) return { historical: 0.2, current: 0.8 };
+  return { historical: 0.1, current: 0.9 };
+}
+
+function positionFantasyPointsAllowed() {
+  const priorGames = new Map<string, Map<string, number>>();
+  const currentGames = new Map<string, Map<string, number>>();
+  for (const row of historical) {
+    if (
+      row.season !== season - 1 &&
+      !(row.season === season && row.week < week)
+    )
+      continue;
+    const position = positionByPlayer.get(row.player_id);
+    const points = Number(row.fantasy_points);
+    if (!position || position === 'DST' || !Number.isFinite(points)) continue;
+    addGameFantasyPoints(
+      row.season === season - 1 ? priorGames : currentGames,
+      `${canonicalTeamId(row.opponent_team_id)}|${position}`,
+      row.schedule_game_id,
+      points,
+    );
+  }
+  for (const row of historicalTeams) {
+    if (
+      row.season !== season - 1 &&
+      !(row.season === season && row.week < week)
+    )
+      continue;
+    const points = Number(row.fantasy_points);
+    if (!Number.isFinite(points)) continue;
+    addGameFantasyPoints(
+      row.season === season - 1 ? priorGames : currentGames,
+      `${canonicalTeamId(row.opponent_team_id)}|DST`,
+      row.schedule_game_id,
+      points,
+    );
+  }
+  const weights = opponentBlendWeights(week);
+  const result = new Map<string, number>();
+  for (const position of ['QB', 'RB', 'WR', 'TE', 'DST'] as Position[]) {
+    const keys = new Set(
+      [...priorGames.keys(), ...currentGames.keys()].filter((key) =>
+        key.endsWith(`|${position}`),
+      ),
+    );
+    const priorLeagueAverage = average(
+      [...priorGames.entries()]
+        .filter(([key]) => key.endsWith(`|${position}`))
+        .flatMap(([, games]) => [...games.values()]),
+    );
+    for (const key of keys) {
+      const prior =
+        average([...(priorGames.get(key)?.values() ?? [])]) ??
+        priorLeagueAverage;
+      const current = average([
+        ...(currentGames.get(key)?.values() ?? []),
+      ]);
+      const value =
+        prior === null
+          ? current
+          : current === null
+            ? prior
+            : prior * weights.historical + current * weights.current;
+      if (value !== null) result.set(key, value);
+    }
+  }
+  return result;
+}
+
 const opponentRankByPosition = calculateOpponentRanks(
   historical,
   positionByPlayer,
@@ -255,14 +340,29 @@ const opponentRankByPosition = calculateOpponentRanks(
   week,
   historicalTeams,
 );
+const opponentFpAllowedByPosition = positionFantasyPointsAllowed();
+
+function upcomingOpponentTeam(team: string) {
+  const game = gameByTeam.get(team);
+  if (!game) return null;
+  return game.home_team === team ? game.away_team : game.home_team;
+}
 
 function opponentRank(team: string, position: Position) {
-  const opponent = gameByTeam.get(team);
-  if (!opponent) return null;
-  const opponentTeam =
-    opponent.home_team === team ? opponent.away_team : opponent.home_team;
+  const opponentTeam = upcomingOpponentTeam(team);
+  if (!opponentTeam) return null;
   return (
     opponentRankByPosition.get(
+      `${canonicalTeamId(opponentTeam)}|${position}`,
+    ) ?? null
+  );
+}
+
+function opponentPositionFpAllowed(team: string, position: Position) {
+  const opponentTeam = upcomingOpponentTeam(team);
+  if (!opponentTeam) return null;
+  return (
+    opponentFpAllowedByPosition.get(
       `${canonicalTeamId(opponentTeam)}|${position}`,
     ) ?? null
   );
@@ -326,6 +426,10 @@ type PricedPlayer = {
   previousSeasonGamesPlayed: number;
   previousSeasonConfidence: number;
   currentSeasonAverage: number | null;
+  earlierCurrentSeasonAverage: number | null;
+  earlierCurrentSeasonGames: number;
+  recentGameCount: number;
+  recentFantasyAverage: number | null;
   mostRecentGame: number | null;
   recentLast2Average: number | null;
   recentLast3Average: number | null;
@@ -334,7 +438,16 @@ type PricedPlayer = {
   gamesPlayed: number;
   matchupMultiplier: number;
   opponentRank: number | null;
+  opponentPositionFpAllowed: number | null;
   roleMultiplier: number;
+  salaryRoleAdjustment: number;
+  salaryFantasyValue: number;
+  salaryHistoricalWeight: number;
+  salaryEarlierSeasonWeight: number;
+  salaryRecentWeight: number;
+  salaryOpponentWeight: number;
+  salaryFallbackWeight: number;
+  salaryFallbackUsed: boolean;
   projectionSources: string[];
   availability: AvailabilityStatus;
   available: boolean;
@@ -348,6 +461,9 @@ type Candidate = {
   previousSeasonGamesPlayed: number;
   previousSeasonConfidence: number;
   currentSeasonAverage: number | null;
+  earlierCurrentSeasonAverage: number | null;
+  earlierCurrentSeasonGames: number;
+  recentFantasyPoints: number[];
   mostRecentGame: number | null;
   recentLast2Average: number | null;
   recentLast3Average: number | null;
@@ -359,6 +475,7 @@ type Candidate = {
   available: boolean;
   matchupMultiplier: number;
   opponentRank: number | null;
+  opponentPositionFpAllowed: number | null;
   roleMultiplier: number;
 };
 const candidates: Candidate[] = [];
@@ -415,6 +532,9 @@ for (const group of identityGroups.values()) {
   const previousSeasonAverage = average(previousSeasonPoints);
   const previousSeasonConfidence = Math.min(1, previousSeasonGamesPlayed / 8);
   const currentSeasonAverage = average(currentPoints);
+  const recentFantasyPoints = currentPoints.slice(-4);
+  const earlierCurrentSeasonPoints = currentPoints.slice(0, -4).slice(-10);
+  const earlierCurrentSeasonAverage = average(earlierCurrentSeasonPoints);
   const mostRecentGame = currentPoints[currentPoints.length - 1] ?? null;
   const recentLast2Average = average(currentPoints.slice(-2));
   const recentLast3Average = average(currentPoints.slice(-3));
@@ -464,6 +584,9 @@ for (const group of identityGroups.values()) {
     previousSeasonGamesPlayed,
     previousSeasonConfidence,
     currentSeasonAverage,
+    earlierCurrentSeasonAverage,
+    earlierCurrentSeasonGames: earlierCurrentSeasonPoints.length,
+    recentFantasyPoints,
     mostRecentGame,
     recentLast2Average,
     recentLast3Average,
@@ -477,6 +600,10 @@ for (const group of identityGroups.values()) {
     available: availability?.available_for_game ?? player.active,
     matchupMultiplier: matchupMultiplier(rank),
     opponentRank: rank,
+    opponentPositionFpAllowed: opponentPositionFpAllowed(
+      team,
+      player.position,
+    ),
     roleMultiplier,
   });
 }
@@ -504,6 +631,10 @@ for (const candidate of availableCandidates) {
 }
 const priced: PricedPlayer[] = [];
 const expectedByPlayer = new Map<string, number>();
+const salaryValueByPlayer = new Map<
+  string,
+  NonNullable<ReturnType<typeof salaryFantasyValue>>
+>();
 for (const candidate of candidates) {
   const roleMultiplier =
     candidate.player.position === 'QB' &&
@@ -528,6 +659,18 @@ for (const candidate of candidates) {
   });
   if (expected !== null && expected >= 0)
     expectedByPlayer.set(candidate.player.id, expected);
+  const salaryValue = salaryFantasyValue({
+    position: candidate.player.position,
+    targetWeek: week,
+    previousSeasonPpg: candidate.previousSeasonAverage,
+    previousSeasonConfidence: candidate.previousSeasonConfidence,
+    earlierCurrentSeasonPpg: candidate.earlierCurrentSeasonAverage,
+    recentFantasyPoints: candidate.recentFantasyPoints,
+    opponentPositionFpAllowed: candidate.opponentPositionFpAllowed,
+    fallbackProjection: candidate.projectionPpg,
+    roleMultiplier,
+  });
+  if (salaryValue) salaryValueByPlayer.set(candidate.player.id, salaryValue);
 }
 for (const candidate of candidates) {
   const roleMultiplier =
@@ -537,14 +680,16 @@ for (const candidate of candidates) {
       : candidate.roleMultiplier;
   const expected = expectedByPlayer.get(candidate.player.id);
   if (expected === undefined || expected < 0) continue;
-  const peerPoints = candidates
+  const salaryValue = salaryValueByPlayer.get(candidate.player.id);
+  if (!salaryValue) continue;
+  const peerValues = candidates
     .filter((item) => item.player.position === candidate.player.position)
-    .map((item) => expectedByPlayer.get(item.player.id))
+    .map((item) => salaryValueByPlayer.get(item.player.id)?.value)
     .filter((value): value is number => value !== undefined);
   const salaryDetail = salaryForPercentile(
     candidate.player.position,
-    expected,
-    peerPoints,
+    salaryValue.value,
+    peerValues,
   );
   priced.push({
     ...candidate,
@@ -560,6 +705,16 @@ for (const candidate of candidates) {
     historicalPpg:
       candidate.currentSeasonAverage ?? candidate.previousSeasonAverage,
     roleMultiplier,
+    recentGameCount: salaryValue.recentGameCount,
+    recentFantasyAverage: salaryValue.recentPpg,
+    salaryRoleAdjustment: salaryValue.roleAdjustment,
+    salaryFantasyValue: salaryValue.value,
+    salaryHistoricalWeight: salaryValue.weights.historical,
+    salaryEarlierSeasonWeight: salaryValue.weights.earlier,
+    salaryRecentWeight: salaryValue.weights.recent,
+    salaryOpponentWeight: salaryValue.weights.opponent,
+    salaryFallbackWeight: salaryValue.weights.fallback,
+    salaryFallbackUsed: salaryValue.fallbackUsed,
   });
 }
 
@@ -683,7 +838,23 @@ if (existingSlateResult.data && refreshExisting) {
         previous_season_games_played: item.previousSeasonGamesPlayed,
         previous_season_games: item.previousSeasonGamesPlayed,
         previous_season_ppg: item.previousSeasonAverage,
+        previous_season_fantasy_ppg: item.previousSeasonAverage,
         previous_season_confidence: item.previousSeasonConfidence,
+        earlier_current_season_ppg: item.earlierCurrentSeasonAverage,
+        earlier_current_season_games: item.earlierCurrentSeasonGames,
+        recent_game_count: item.recentGameCount,
+        recent_fantasy_ppg: item.recentFantasyAverage,
+        opponent_position_fp_allowed: item.opponentPositionFpAllowed,
+        historical_weight: item.salaryHistoricalWeight,
+        earlier_season_weight: item.salaryEarlierSeasonWeight,
+        recent_weight: item.salaryRecentWeight,
+        opponent_weight: item.salaryOpponentWeight,
+        fallback_weight: item.salaryFallbackWeight,
+        salary_fantasy_value: item.salaryFantasyValue,
+        role_adjustment: item.salaryRoleAdjustment,
+        position_relative_adjustment: item.percentileAdjustment,
+        base_salary: item.baseCurveSalary,
+        fallback_used: item.salaryFallbackUsed,
         current_season_avg: item.currentSeasonAverage,
         current_season_average: item.currentSeasonAverage,
         current_season_ppg: item.currentSeasonAverage,
@@ -805,7 +976,23 @@ for (let index = 0; index < priced.length; index += 200) {
       previous_season_games_played: item.previousSeasonGamesPlayed,
       previous_season_games: item.previousSeasonGamesPlayed,
       previous_season_ppg: item.previousSeasonAverage,
+      previous_season_fantasy_ppg: item.previousSeasonAverage,
       previous_season_confidence: item.previousSeasonConfidence,
+      earlier_current_season_ppg: item.earlierCurrentSeasonAverage,
+      earlier_current_season_games: item.earlierCurrentSeasonGames,
+      recent_game_count: item.recentGameCount,
+      recent_fantasy_ppg: item.recentFantasyAverage,
+      opponent_position_fp_allowed: item.opponentPositionFpAllowed,
+      historical_weight: item.salaryHistoricalWeight,
+      earlier_season_weight: item.salaryEarlierSeasonWeight,
+      recent_weight: item.salaryRecentWeight,
+      opponent_weight: item.salaryOpponentWeight,
+      fallback_weight: item.salaryFallbackWeight,
+      salary_fantasy_value: item.salaryFantasyValue,
+      role_adjustment: item.salaryRoleAdjustment,
+      position_relative_adjustment: item.percentileAdjustment,
+      base_salary: item.baseCurveSalary,
+      fallback_used: item.salaryFallbackUsed,
       current_season_avg: item.currentSeasonAverage,
       current_season_average: item.currentSeasonAverage,
       current_season_ppg: item.currentSeasonAverage,

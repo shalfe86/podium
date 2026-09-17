@@ -1,6 +1,6 @@
 import type { Position } from './types';
 
-export const SALARY_MODEL_VERSION = 'podium_projection_v1';
+export const SALARY_MODEL_VERSION = 'podium_fantasy_production_v1';
 
 const salaryBands: Record<
   Position,
@@ -173,6 +173,115 @@ export function expectedPointsV1(input: V1ExpectedPointsInput) {
   const consistency = Math.min(1, Math.max(0, input.consistencyScore ?? 0.5));
   const consistencyMultiplier = 0.97 + consistency * 0.06;
   return Math.max(0, blended * matchup * role * consistencyMultiplier);
+}
+
+export type SalaryFantasyValueInput = {
+  position: Position;
+  targetWeek: number;
+  previousSeasonPpg: number | null;
+  previousSeasonConfidence: number;
+  earlierCurrentSeasonPpg: number | null;
+  recentFantasyPoints: readonly number[];
+  opponentPositionFpAllowed: number | null;
+  fallbackProjection: number | null;
+  roleMultiplier: number;
+};
+
+/** Fantasy-production value used only for salary pricing. */
+export function salaryFantasyValue(input: SalaryFantasyValueInput) {
+  const targetWeights =
+    input.targetWeek <= 2
+      ? { historical: 0.6, earlier: 0, recent: 0.25, opponent: 0.15 }
+      : input.targetWeek === 3
+        ? { historical: 0.45, earlier: 0, recent: 0.4, opponent: 0.15 }
+        : input.targetWeek === 4
+          ? { historical: 0.35, earlier: 0, recent: 0.5, opponent: 0.15 }
+          : { historical: 0.25, earlier: 0.1, recent: 0.5, opponent: 0.15 };
+  const validRecent = input.recentFantasyPoints.filter(
+    (value) => Number.isFinite(value) && value >= 0,
+  );
+  const outlierReference =
+    validValue(input.previousSeasonPpg) ??
+    validValue(input.fallbackProjection) ??
+    median(validRecent);
+  const outlierCeiling =
+    outlierReference === null
+      ? null
+      : input.position === 'DST'
+        ? Math.max(outlierReference * 1.5, outlierReference + 6)
+        : Math.max(outlierReference * 1.75, outlierReference + 10);
+  const stabilizedRecent = validRecent.map((value) =>
+    outlierCeiling === null ? value : Math.min(value, outlierCeiling),
+  );
+  const recentPpg = stabilizedRecent.length
+    ? stabilizedRecent.reduce((total, value) => total + value, 0) /
+      stabilizedRecent.length
+    : null;
+  const previousSeasonPpg = validValue(input.previousSeasonPpg);
+  const earlierCurrentSeasonPpg = validValue(input.earlierCurrentSeasonPpg);
+  const opponentPositionFpAllowed = validValue(
+    input.opponentPositionFpAllowed,
+  );
+  const confidence = Math.min(
+    1,
+    Math.max(0, input.previousSeasonConfidence),
+  );
+  const historicalWeight =
+    previousSeasonPpg === null ? 0 : targetWeights.historical * confidence;
+  const earlierWeight =
+    earlierCurrentSeasonPpg === null ? 0 : targetWeights.earlier;
+  const recentWeight = recentPpg === null ? 0 : targetWeights.recent;
+  const opponentWeight =
+    opponentPositionFpAllowed === null ? 0 : targetWeights.opponent;
+  const hasProduction =
+    previousSeasonPpg !== null ||
+    earlierCurrentSeasonPpg !== null ||
+    recentPpg !== null;
+  const fallback = validValue(input.fallbackProjection);
+  const fallbackWeight =
+    !hasProduction && fallback !== null ? targetWeights.historical : 0;
+  const totalWeight =
+    historicalWeight +
+    earlierWeight +
+    recentWeight +
+    opponentWeight +
+    fallbackWeight;
+  if (!totalWeight) return null;
+  const weightedValue =
+    ((previousSeasonPpg ?? 0) * historicalWeight +
+      (earlierCurrentSeasonPpg ?? 0) * earlierWeight +
+      (recentPpg ?? 0) * recentWeight +
+      (opponentPositionFpAllowed ?? 0) * opponentWeight +
+      (fallback ?? 0) * fallbackWeight) /
+    totalWeight;
+  const rawRole = Math.min(1.15, Math.max(0, input.roleMultiplier));
+  const roleAdjustment =
+    input.position === 'QB' && rawRole < 0.5
+      ? rawRole
+      : 1 + (rawRole - 1) * 0.5;
+  return {
+    value: Math.max(0, weightedValue * roleAdjustment),
+    recentPpg,
+    recentGameCount: stabilizedRecent.length,
+    roleAdjustment,
+    fallbackUsed: fallbackWeight > 0,
+    weights: {
+      historical: historicalWeight / totalWeight,
+      earlier: earlierWeight / totalWeight,
+      recent: recentWeight / totalWeight,
+      opponent: opponentWeight / totalWeight,
+      fallback: fallbackWeight / totalWeight,
+    },
+  };
+}
+
+function validValue(value: number | null | undefined) {
+  return value !== null &&
+    value !== undefined &&
+    Number.isFinite(value) &&
+    value >= 0
+    ? value
+    : null;
 }
 
 function weighted(values: readonly (readonly [number | null, number])[]) {
