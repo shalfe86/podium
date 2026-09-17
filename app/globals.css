@@ -1935,30 +1935,27 @@ html {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
   gap: 0;
-  min-height: 278px;
-  margin-inline: 4px;
-  padding: 78px 8px 28px;
-  perspective: 850px;
+  width: min(100%, 680px);
+  min-height: 228px;
+  margin-inline: auto;
+  padding: 54px 6px 18px;
 }
 .podium-stage::before {
   content: '';
   position: absolute;
   z-index: -2;
-  left: 2%;
-  right: 2%;
-  bottom: 5px;
-  height: 42px;
-  border: 1px solid #5592c646;
-  border-radius: 13px;
+  left: 1%;
+  right: 1%;
+  bottom: 3px;
+  height: 15px;
+  border: 1px solid #4b82b04a;
+  border-radius: 7px 7px 9px 9px;
   background:
-    radial-gradient(ellipse at 50% 5%, #67b9f72d, transparent 58%),
-    linear-gradient(180deg, #234e7066, #071827dc 72%);
-  transform: perspective(300px) rotateX(46deg) scaleX(0.99);
-  transform-origin: bottom;
+    linear-gradient(180deg, #4a8fc64f 0 12%, #102f4ccf 23%, #071725ed 100%);
   box-shadow:
-    inset 0 1px 0 #b5ddff38,
-    inset 0 -13px 22px #01070da8,
-    0 14px 28px #000a;
+    inset 0 1px 0 #a9d8ff49,
+    inset 0 -6px 9px #01070da3,
+    0 8px 16px #0009;
 }
 .podium-stage::after {
   content: '';
@@ -1966,179 +1963,176 @@ html {
   z-index: -3;
   left: 9%;
   right: 9%;
-  bottom: 0;
-  height: 22px;
+  bottom: -2px;
+  height: 12px;
   border-radius: 50%;
   background: #008cff24;
-  filter: blur(13px);
+  filter: blur(9px);
 }
 .podium-place {
-  --podium-edge: #b8d0e46f;
-  --podium-face-top: #536c8470;
-  --podium-face-bottom: #0e1b29e2;
-  --podium-top-light: #cce7fa75;
-  --podium-top-dark: #3b50676b;
-  --podium-side: #0b1824ca;
+  --podium-edge: #b8d0e45c;
+  --podium-face-top: #536c8465;
+  --podium-face-bottom: #0b1724e8;
+  --podium-top-light: #d3ecfd72;
+  --podium-top-dark: #3b506761;
+  --podium-side: #0a1621b8;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 2px;
   min-width: 0;
-  min-height: 142px;
-  padding: 27px 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--podium-edge) 76%, transparent);
+  height: 94px;
+  padding: 3px 6px 7px;
+  border: 1px solid color-mix(in srgb, var(--podium-edge) 64%, transparent);
   border-bottom-color: #07101a94;
-  border-radius: 11px 11px 8px 8px;
+  border-radius: 10px 10px 5px 5px;
   background:
-    linear-gradient(106deg, #ffffff18 0, transparent 10% 78%, #ffffff09 96%),
-    radial-gradient(ellipse at 48% 6%, #e2f4ff20, transparent 45%),
-    linear-gradient(174deg, transparent 0 36%, #ffffff08 42%, transparent 53%),
+    linear-gradient(107deg, #ffffff14 0, transparent 13% 81%, #ffffff07 97%),
+    radial-gradient(ellipse at 50% 2%, #e2f4ff1b, transparent 40%),
     linear-gradient(180deg, var(--podium-face-top), var(--podium-face-bottom));
-  backdrop-filter: blur(11px) saturate(115%);
-  -webkit-backdrop-filter: blur(11px) saturate(115%);
+  backdrop-filter: blur(8px) saturate(110%);
+  -webkit-backdrop-filter: blur(8px) saturate(110%);
   text-align: center;
   box-shadow:
-    inset 1px 0 0 #ffffff1f,
-    inset -1px 0 0 #00000052,
-    inset 0 13px 26px #d8efff10,
-    inset 0 -42px 48px #02060bb5,
-    0 14px 25px #00000075;
+    inset 1px 0 0 #ffffff1a,
+    inset -1px 0 0 #00000042,
+    inset 0 10px 20px #d8efff0e,
+    inset 0 -29px 32px #02060bb8,
+    0 9px 17px #00000070;
 }
 .podium-place::before {
   content: '';
   position: absolute;
   z-index: 1;
-  left: 2px;
-  right: 2px;
-  top: -18px;
-  height: 26px;
-  border: 1px solid color-mix(in srgb, var(--podium-edge) 72%, transparent);
-  border-radius: 11px 11px 6px 6px;
+  left: 1px;
+  right: 1px;
+  top: -10px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, var(--podium-edge) 62%, transparent);
+  border-radius: 10px 10px 5px 5px;
   background:
-    radial-gradient(ellipse at 42% 22%, #ffffff32, transparent 46%),
-    linear-gradient(90deg, #ffffff18, transparent 28% 76%, #0003),
+    radial-gradient(ellipse at 42% 15%, #ffffff29, transparent 48%),
+    linear-gradient(90deg, #ffffff13, transparent 28% 76%, #0002),
     linear-gradient(180deg, var(--podium-top-light), var(--podium-top-dark));
-  transform: perspective(110px) rotateX(43deg) scaleX(0.97);
-  transform-origin: bottom;
   box-shadow:
-    inset 0 1px 0 #ffffff4a,
-    0 -1px 8px color-mix(in srgb, var(--podium-edge) 28%, transparent);
+    inset 0 1px 0 #ffffff45,
+    0 -1px 6px color-mix(in srgb, var(--podium-edge) 22%, transparent);
 }
 .podium-place::after {
   content: '';
   position: absolute;
   z-index: 0;
-  top: -5px;
-  right: -6px;
-  bottom: 4px;
-  width: 7px;
-  border: 1px solid color-mix(in srgb, var(--podium-edge) 38%, transparent);
+  top: -1px;
+  right: -3px;
+  bottom: 5px;
+  width: 3px;
+  border: 1px solid color-mix(in srgb, var(--podium-edge) 25%, transparent);
   border-left: 0;
-  border-radius: 0 7px 8px 0;
-  background:
-    linear-gradient(180deg, #ffffff12, transparent 18%),
-    linear-gradient(180deg, var(--podium-top-dark), var(--podium-side));
-  clip-path: polygon(0 0, 100% 7px, 100% calc(100% - 6px), 0 100%);
-  box-shadow: inset 2px 0 5px #ffffff0d;
-  opacity: 0.82;
+  border-radius: 0 5px 5px 0;
+  background: linear-gradient(180deg, var(--podium-top-dark), var(--podium-side));
+  box-shadow: inset 1px 0 2px #ffffff0a;
+  opacity: 0.48;
 }
 .podium-place > * {
   position: relative;
   z-index: 2;
 }
 .podium-place.place-2 {
-  margin-right: -7px;
+  margin-right: -9px;
 }
 .podium-place.place-1 {
-  --podium-edge: #57c7ff9c;
-  --podium-face-top: #087bc77a;
-  --podium-face-bottom: #06152cde;
-  --podium-top-light: #55cfff9e;
-  --podium-top-dark: #0a72ba82;
-  --podium-side: #04162bd9;
+  --podium-edge: #57c7ff8a;
+  --podium-face-top: #087bc778;
+  --podium-face-bottom: #041329ec;
+  --podium-top-light: #5bd2ffa1;
+  --podium-top-dark: #0a72ba78;
+  --podium-side: #04162bb8;
   z-index: 3;
-  min-height: 202px;
-  margin-inline: -3px;
-  padding-top: 31px;
+  height: 136px;
+  margin-inline: -7px;
+  padding-top: 4px;
   box-shadow:
-    inset 1px 0 0 #c8efff2f,
-    inset -1px 0 0 #00142e91,
-    inset 0 20px 36px #42c4ff22,
-    inset 0 -56px 62px #010812c9,
-    0 0 24px #008cff3e,
-    0 17px 28px #0000008a;
+    inset 1px 0 0 #c8efff26,
+    inset -1px 0 0 #00142e85,
+    inset 0 16px 27px #42c4ff20,
+    inset 0 -42px 48px #010812cf,
+    0 0 20px #008cff37,
+    0 11px 20px #00000082;
 }
 .podium-place.place-3 {
-  --podium-edge: #d89a7278;
-  --podium-face-top: #85513e68;
-  --podium-face-bottom: #1c1114df;
-  --podium-top-light: #e9ac8078;
-  --podium-top-dark: #70433270;
-  --podium-side: #170d10d6;
+  --podium-edge: #d89a7268;
+  --podium-face-top: #85513e60;
+  --podium-face-bottom: #1a1013e8;
+  --podium-top-light: #e9ac8074;
+  --podium-top-dark: #70433266;
+  --podium-side: #170d10b8;
   z-index: 1;
-  min-height: 126px;
-  margin-left: -7px;
+  height: 94px;
+  margin-left: -9px;
 }
 .podium-place.place-3::after {
-  left: -6px;
+  left: -3px;
   right: auto;
   border-right: 0;
-  border-left: 1px solid color-mix(in srgb, var(--podium-edge) 38%, transparent);
-  border-radius: 7px 0 0 8px;
-  clip-path: polygon(100% 0, 0 9px, 0 calc(100% - 4px), 100% 100%);
+  border-left: 1px solid color-mix(in srgb, var(--podium-edge) 25%, transparent);
+  border-radius: 5px 0 0 5px;
 }
 .podium-place-marker {
   position: absolute;
-  top: -55px;
+  top: -28px;
   left: 0;
   right: 0;
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: 0;
   pointer-events: none;
 }
 .place-1 .podium-place-marker {
-  top: -73px;
+  top: -44px;
 }
 .podium-crown {
+  width: 20px;
+  height: 20px;
   color: #ffda54;
   fill: #ffcc3d;
-  filter: drop-shadow(0 0 7px #ffc7388a);
+  filter: drop-shadow(0 0 5px #ffc7386b);
 }
 .podium-rank {
   color: #dbe9f8;
   font-weight: 800;
-  font-size: 16px;
-  text-shadow: 0 2px 7px #000;
+  font-size: 14px;
+  text-shadow: 0 2px 5px #000;
 }
 .place-1 .podium-rank {
   color: #ffdc63;
-  font-size: 19px;
+  font-size: 16px;
 }
 .place-3 .podium-rank {
   color: #f3ba75;
 }
 .podium-avatar {
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 2px solid #c7def2;
   border-radius: 50%;
   color: #f6faff;
   background: linear-gradient(145deg, #32485eec, #101b27f2);
-  font-size: 23px;
+  margin-top: -15px;
+  margin-bottom: -10px;
+  font-size: 18px;
   font-weight: 800;
   box-shadow:
     inset 0 1px 0 #fff5,
     0 4px 13px #0009;
 }
 .place-1 .podium-avatar {
-  width: 64px;
-  height: 64px;
+  width: 50px;
+  height: 50px;
   border-color: #31bdff;
   background: linear-gradient(145deg, #174a72ef, #071829f5);
   box-shadow:
@@ -2152,19 +2146,21 @@ html {
 }
 .podium-place strong {
   width: 100%;
-  min-height: 34px;
-  font-size: 14px;
-  line-height: 1.2;
+  min-height: 16px;
+  max-height: 31px;
+  font-size: 13px;
+  line-height: 1.15;
   overflow-wrap: anywhere;
+  overflow: hidden;
 }
 .podium-points {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 8px #000;
 }
 .podium-explainer {
-  padding: 15px 0;
+  padding: 9px 0 11px;
   color: #9eb1c8;
   text-align: center;
   font-size: 12px;
@@ -3133,31 +3129,33 @@ html {
     font-size: 11px;
   }
   .podium-stage {
-    min-height: 268px;
+    min-height: 220px;
     margin-inline: 0;
-    padding-inline: 7px;
-    padding-top: 76px;
+    padding: 54px 4px 17px;
   }
   .podium-place {
+    height: 88px;
     padding-inline: 5px;
   }
   .podium-place.place-2 {
-    margin-right: -5px;
+    margin-right: -8px;
   }
   .podium-place.place-1 {
-    margin-inline: -2px;
+    height: 128px;
+    margin-inline: -6px;
   }
   .podium-place.place-3 {
-    margin-left: -5px;
+    height: 88px;
+    margin-left: -8px;
   }
   .podium-avatar {
-    width: 50px;
-    height: 50px;
-    font-size: 20px;
+    width: 42px;
+    height: 42px;
+    font-size: 18px;
   }
   .place-1 .podium-avatar {
-    width: 58px;
-    height: 58px;
+    width: 48px;
+    height: 48px;
   }
   .overview-quick-actions {
     gap: 9px;
