@@ -19,7 +19,7 @@ export type OpponentTeamHistoryRow = {
   fantasy_points: number | string | null;
 };
 
-/** Rank matchups using prior-year strength plus opponent-adjusted current play. */
+/** Rank matchups by fantasy points allowed per game. */
 export function calculateOpponentRanks(
   rows: readonly OpponentHistoryRow[],
   positions: ReadonlyMap<string, Position>,
@@ -37,29 +37,8 @@ export function calculateOpponentRanks(
   const currentTeamRows = teamRows.filter(
     (row) => row.season === season && row.week < week,
   );
-  const playerBaseline = baselineByEntity(
-    previousRows,
-    currentRows,
-    (row) => row.player_id,
-  );
-  const dstBaseline = baselineByEntity(
-    previousTeamRows,
-    currentTeamRows,
-    (row) => canonicalTeamId(row.team_id),
-  );
   const priorGames = new Map<string, Map<string, number>>();
   const currentGames = new Map<string, Map<string, number>>();
-  const expectedGames = new Map<string, Map<string, number>>();
-  const playerLeagueValues = new Map<Position, number[]>();
-
-  for (const row of [...previousRows, ...currentRows]) {
-    const position = positions.get(row.player_id);
-    const points = number(row.fantasy_points);
-    if (!position || position === 'DST' || points === null) continue;
-    const values = playerLeagueValues.get(position) ?? [];
-    values.push(points);
-    playerLeagueValues.set(position, values);
-  }
   for (const row of previousRows) {
     const position = positions.get(row.player_id);
     const points = number(row.fantasy_points);
@@ -76,12 +55,7 @@ export function calculateOpponentRanks(
     const points = number(row.fantasy_points);
     if (!position || position === 'DST' || points === null) continue;
     const key = `${canonicalTeamId(row.opponent_team_id)}|${position}`;
-    const expected =
-      playerBaseline.get(row.player_id) ??
-      average(playerLeagueValues.get(position) ?? []) ??
-      points;
     addGameValue(currentGames, key, row.schedule_game_id, points);
-    addGameValue(expectedGames, key, row.schedule_game_id, expected);
   }
 
   for (const row of previousTeamRows) {
@@ -94,21 +68,11 @@ export function calculateOpponentRanks(
       points,
     );
   }
-  const dstLeagueAverage = average(
-    [...previousTeamRows, ...currentTeamRows]
-      .map((row) => number(row.fantasy_points))
-      .filter((value): value is number => value !== null),
-  );
   for (const row of currentTeamRows) {
     const points = number(row.fantasy_points);
     if (points === null) continue;
     const key = `${canonicalTeamId(row.opponent_team_id)}|DST`;
-    const expected =
-      dstBaseline.get(canonicalTeamId(row.team_id)) ??
-      dstLeagueAverage ??
-      points;
     addGameValue(currentGames, key, row.schedule_game_id, points);
-    addGameValue(expectedGames, key, row.schedule_game_id, expected);
   }
 
   const ranks = new Map<string, number>();
@@ -119,11 +83,6 @@ export function calculateOpponentRanks(
         key.endsWith(`|${position}`),
       ),
     );
-    const currentLeagueAverage = average(
-      [...currentGames.entries()]
-        .filter(([key]) => key.endsWith(`|${position}`))
-        .flatMap(([, games]) => [...games.values()]),
-    );
     const previousLeagueAverage = average(
       [...priorGames.entries()]
         .filter(([key]) => key.endsWith(`|${position}`))
@@ -132,28 +91,14 @@ export function calculateOpponentRanks(
     const entries = [...keys]
       .map((key) => {
         const prior = average([...(priorGames.get(key)?.values() ?? [])]);
-        const actual = currentGames.get(key);
-        const expected = expectedGames.get(key);
-        const adjustedValues = actual
-          ? [...actual.entries()].map(([game, points]) =>
-              (currentLeagueAverage ?? points) -
-              ((expected?.get(game) ?? points) - points),
-            )
-          : [];
-        const adjustedCurrent = average(adjustedValues);
-        const stableCurrent =
-          adjustedCurrent === null
-            ? null
-            : shrinkToLeague(
-                adjustedCurrent,
-                actual?.size ?? 0,
-                currentLeagueAverage ?? adjustedCurrent,
-              );
+        const current = average([
+          ...(currentGames.get(key)?.values() ?? []),
+        ]);
         return {
           key,
           score: blend(
             prior ?? previousLeagueAverage,
-            stableCurrent,
+            current,
             weights.historical,
             weights.current,
           ),
@@ -170,42 +115,10 @@ export function calculateOpponentRanks(
 }
 
 function seasonWeights(week: number) {
-  if (week <= 2) return { historical: 0.7, current: 0.3 };
-  if (week === 3) return { historical: 0.55, current: 0.45 };
-  if (week === 4) return { historical: 0.4, current: 0.6 };
-  if (week <= 6) return { historical: 0.25, current: 0.75 };
+  if (week <= 2) return { historical: 0.4, current: 0.6 };
+  if (week === 3) return { historical: 0.3, current: 0.7 };
+  if (week === 4) return { historical: 0.2, current: 0.8 };
   return { historical: 0.1, current: 0.9 };
-}
-
-function baselineByEntity<T extends { fantasy_points: number | string | null }>(
-  previous: readonly T[],
-  current: readonly T[],
-  keyOf: (row: T) => string,
-) {
-  const prior = new Map<string, number[]>();
-  const recent = new Map<string, number[]>();
-  for (const row of previous) addValue(prior, keyOf(row), row.fantasy_points);
-  for (const row of current) addValue(recent, keyOf(row), row.fantasy_points);
-  const result = new Map<string, number>();
-  for (const key of new Set([...prior.keys(), ...recent.keys()])) {
-    const priorAverage = average(prior.get(key) ?? []);
-    const recentAverage = average(recent.get(key) ?? []);
-    if (priorAverage !== null) result.set(key, priorAverage);
-    else if (recentAverage !== null) result.set(key, recentAverage);
-  }
-  return result;
-}
-
-function addValue(
-  map: Map<string, number[]>,
-  key: string,
-  value: number | string | null,
-) {
-  const points = number(value);
-  if (points === null) return;
-  const values = map.get(key) ?? [];
-  values.push(points);
-  map.set(key, values);
 }
 
 function addGameValue(
@@ -217,11 +130,6 @@ function addGameValue(
   const games = map.get(key) ?? new Map<string, number>();
   games.set(game, (games.get(game) ?? 0) + value);
   map.set(key, games);
-}
-
-function shrinkToLeague(value: number, games: number, league: number) {
-  const leagueGames = 3;
-  return (games * value + leagueGames * league) / (games + leagueGames);
 }
 
 function blend(
