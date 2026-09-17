@@ -119,7 +119,7 @@ export async function GET() {
       season:
         activeSlate?.season ??
         games.data?.[0]?.season ??
-        memberships.data?.[0]?.leagues.current_season ??
+        memberships.data?.[0]?.leagues?.[0]?.current_season ??
         null,
       week: activeSlate?.week ?? games.data?.[0]?.week ?? null,
       status: activeSlate?.status ?? null,
