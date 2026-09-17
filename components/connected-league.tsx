@@ -1086,15 +1086,99 @@ function ConnectedLeagueView({
                             : '3rd'}
                       </span>
                     </span>
-                    <span className="podium-avatar" aria-hidden="true">
-                      {standing.name.trim().charAt(0).toUpperCase() || '?'}
-                    </span>
-                    <strong>{standing.name}</strong>
-                    <span className="podium-points">
-                      {standing.points} {standing.points === 1 ? 'pt' : 'pts'}
+                    <svg
+                      className="podium-shell"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <defs>
+                        <linearGradient
+                          id={`podium-front-${standing.rank}`}
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0"
+                            stopColor="var(--podium-front-top)"
+                          />
+                          <stop
+                            offset="0.3"
+                            stopColor="var(--podium-front-mid)"
+                          />
+                          <stop
+                            offset="1"
+                            stopColor="var(--podium-front-bottom)"
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id={`podium-top-${standing.rank}`}
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0"
+                            stopColor="var(--podium-top-highlight)"
+                          />
+                          <stop
+                            offset="1"
+                            stopColor="var(--podium-top-shadow)"
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id={`podium-reflection-${standing.rank}`}
+                          x1="0"
+                          y1="0"
+                          x2="1"
+                          y2="1"
+                        >
+                          <stop offset="0" stopColor="#ffffff20" />
+                          <stop offset="0.42" stopColor="#ffffff05" />
+                          <stop offset="0.72" stopColor="#ffffff00" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        className="podium-shell-front"
+                        d="M4 8 H96 Q98 8 98 12 V96 Q98 99 95 99 H5 Q2 99 2 96 V12 Q2 8 4 8 Z"
+                        fill={`url(#podium-front-${standing.rank})`}
+                      />
+                      <path
+                        className="podium-shell-reflection"
+                        d="M5 9 H34 L21 99 H5 Q2 99 2 96 V12 Q2 9 5 9 Z"
+                        fill={`url(#podium-reflection-${standing.rank})`}
+                      />
+                      <path
+                        className="podium-shell-top"
+                        d="M7 1 H93 Q97 1 98 4 L99 7 Q99 9 96 9 H4 Q1 9 1 7 L2 4 Q3 1 7 1 Z"
+                        fill={`url(#podium-top-${standing.rank})`}
+                      />
+                      <path
+                        className="podium-shell-top-edge"
+                        d="M4 8 H96"
+                      />
+                      <path
+                        className="podium-shell-side-edge"
+                        d="M98 12 V95"
+                      />
+                    </svg>
+                    <span className="podium-content">
+                      <span className="podium-avatar" aria-hidden="true">
+                        {standing.name.trim().charAt(0).toUpperCase() || '?'}
+                      </span>
+                      <strong title={standing.name}>{standing.name}</strong>
+                      <span className="podium-points">
+                        {standing.points}{' '}
+                        {standing.points === 1 ? 'pt' : 'pts'}
+                      </span>
                     </span>
                   </article>
                 ))}
+                <span className="podium-base" aria-hidden="true" />
               </div>
               <p className="podium-explainer">
                 League leaders · Ties broken by total fantasy points.
