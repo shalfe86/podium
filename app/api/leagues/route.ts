@@ -1,5 +1,6 @@
 import { requireUser, adminClient } from '@/lib/supabase/server';
 import { json, failure, sameOrigin } from '@/lib/server/http';
+import { ROSTER } from '@/lib/domain/scoring';
 import { z } from 'zod';
 export async function GET() {
   try {
@@ -20,7 +21,7 @@ export async function GET() {
         .maybeSingle(),
       db
         .from('nfl_schedule_games')
-        .select('id,week,kickoff,status,home_team,away_team')
+        .select('id,season,week,kickoff,status,home_team,away_team')
         .gte('kickoff', now)
         .eq('season_type', 'regular')
         .order('kickoff', { ascending: true })
@@ -34,6 +35,100 @@ export async function GET() {
     ]);
     for (const response of [memberships, profile, games, slates])
       if (response.error) throw response.error;
+    const leagueIds = (memberships.data ?? []).map(
+      (membership) => membership.league_id,
+    );
+    const activeSlate = slates.data?.[0] ?? null;
+    const [leagueMembers, results, lineups] = leagueIds.length
+      ? await Promise.all([
+          db
+            .from('league_members')
+            .select('league_id,user_id')
+            .in('league_id', leagueIds),
+          db
+            .from('weekly_results')
+            .select(
+              'league_id,user_id,fantasy_score,league_points,provisional',
+            )
+            .in('league_id', leagueIds),
+          activeSlate
+            ? db
+                .from('lineups')
+                .select(
+                  'league_id,submitted_at,locked_at,lineup_players(slot)',
+                )
+                .eq('user_id', user.id)
+                .eq('slate_id', activeSlate.id)
+                .in('league_id', leagueIds)
+            : Promise.resolve({ data: [], error: null }),
+        ])
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+    for (const response of [leagueMembers, results, lineups])
+      if (response.error) throw response.error;
+
+    const dashboardLeagues = (memberships.data ?? []).map((membership) => {
+      const members = (leagueMembers.data ?? []).filter(
+        (member) => member.league_id === membership.league_id,
+      );
+      const standings = members
+        .map((member) => {
+          const finalized = (results.data ?? []).filter(
+            (result) =>
+              result.league_id === membership.league_id &&
+              result.user_id === member.user_id &&
+              !result.provisional,
+          );
+          return {
+            userId: member.user_id,
+            podiumPoints: finalized.reduce(
+              (total, result) => total + result.league_points,
+              0,
+            ),
+            fantasyPoints: finalized.reduce(
+              (total, result) => total + Number(result.fantasy_score),
+              0,
+            ),
+          };
+        })
+        .sort(
+          (a, b) =>
+            b.podiumPoints - a.podiumPoints ||
+            b.fantasyPoints - a.fantasyPoints,
+        );
+      const lineup = (lineups.data ?? []).find(
+        (candidate) => candidate.league_id === membership.league_id,
+      );
+      return {
+        ...membership,
+        memberCount: members.length,
+        currentRank:
+          standings.findIndex((standing) => standing.userId === user.id) + 1,
+        lineup: {
+          submitted: Boolean(lineup?.submitted_at),
+          submittedAt: lineup?.submitted_at ?? null,
+          lockedAt: lineup?.locked_at ?? null,
+          playerCount: lineup?.lineup_players?.length ?? 0,
+        },
+      };
+    });
+    const currentPeriod = {
+      season:
+        activeSlate?.season ??
+        games.data?.[0]?.season ??
+        memberships.data?.[0]?.leagues.current_season ??
+        null,
+      week: activeSlate?.week ?? games.data?.[0]?.week ?? null,
+      status: activeSlate?.status ?? null,
+      lockAt: activeSlate?.lock_at ?? null,
+      lineupsOpen: Boolean(
+        activeSlate?.status === 'upcoming' &&
+          new Date(activeSlate.lock_at).getTime() > Date.now(),
+      ),
+    };
     return json({
       user: {
         id: user.id,
@@ -43,11 +138,13 @@ export async function GET() {
           user.user_metadata.display_name ??
           'Podium member',
       },
-      leagues: memberships.data ?? [],
+      leagues: dashboardLeagues,
       upcomingGames: games.data ?? [],
-      activeSlate: slates.data?.[0] ?? null,
+      activeSlate,
       preparingWeek:
         slates.data?.[0]?.week ?? games.data?.[0]?.week ?? null,
+      currentPeriod,
+      rosterSize: ROSTER.length,
     });
   } catch (e) {
     return failure(e);

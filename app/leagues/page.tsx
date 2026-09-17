@@ -4,16 +4,17 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  CalendarCheck,
   CalendarDays,
+  Check,
   ChevronRight,
-  LogOut,
+  CircleAlert,
+  ClipboardList,
   Plus,
   Shield,
   Trophy,
-  UserRound,
   Users,
 } from 'lucide-react';
-import { browserClient } from '@/lib/supabase/browser';
 
 type League = {
   league_id: string;
@@ -24,6 +25,14 @@ type League = {
     name: string;
     current_season: number;
     commissioner_id: string;
+  };
+  memberCount: number;
+  currentRank: number;
+  lineup: {
+    submitted: boolean;
+    submittedAt: string | null;
+    lockedAt: string | null;
+    playerCount: number;
   };
 };
 
@@ -46,6 +55,14 @@ type DashboardData = {
     lock_at: string;
   } | null;
   preparingWeek: number | null;
+  currentPeriod: {
+    season: number | null;
+    week: number | null;
+    status: string | null;
+    lockAt: string | null;
+    lineupsOpen: boolean;
+  };
+  rosterSize: number;
 };
 
 export default function Leagues() {
@@ -55,6 +72,7 @@ export default function Leagues() {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [openAction, setOpenAction] = useState<'create' | 'join' | null>(null);
 
   async function load() {
     const response = await fetch('/api/leagues', { cache: 'no-store' });
@@ -96,12 +114,39 @@ export default function Leagues() {
       .join('')
       .slice(0, 2)
       .toUpperCase() ?? 'P';
-  const nextGame = data?.upcomingGames[0];
+  const lineupsOpen = data?.currentPeriod.lineupsOpen ?? false;
+  const lineupNeeded =
+    lineupsOpen && data
+      ? data.leagues.filter((league) => !league.lineup.submitted).length
+      : 0;
+  const lineupState = data?.activeSlate
+    ? lineupsOpen
+      ? 'Lineups open'
+      : data.activeSlate.status === 'live'
+        ? 'Week live'
+        : 'Lineups locked'
+    : 'Schedule pending';
+
+  function ordinal(rank: number) {
+    const remainder = rank % 100;
+    if (remainder >= 11 && remainder <= 13) return `${rank}th`;
+    return `${rank}${rank % 10 === 1 ? 'st' : rank % 10 === 2 ? 'nd' : rank % 10 === 3 ? 'rd' : 'th'}`;
+  }
+
+  function dueLabel(lockAt: string | null) {
+    if (!lockAt) return null;
+    return `Lineup due ${new Date(lockAt).toLocaleString('en-US', {
+      timeZone: 'America/New_York',
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    })}`;
+  }
 
   return (
-    <div className="account-shell">
-      <aside className="account-rail">
-        <Link className="brand" href="/leagues">
+    <div className="dashboard-home">
+      <header className="dashboard-appbar">
+        <Link className="brand dashboard-brand" href="/leagues">
           <span className="brand-mark" aria-hidden="true">
             <i />
             <i />
@@ -111,141 +156,73 @@ export default function Leagues() {
             podium<span className="gold">.</span>
           </span>
         </Link>
-        <nav className="account-nav" aria-label="Account navigation">
-          <Link className="active" href="/leagues">
-            <Trophy size={18} /> Dashboard
+        <div className="dashboard-appbar-actions">
+          <Link href="/schedule" aria-label="View NFL schedule">
+            <CalendarDays size={22} />
           </Link>
-          <Link href="/schedule">
-            <CalendarDays size={18} /> NFL schedule
+          <Link className="dashboard-avatar" href="/profile" aria-label="Open profile">
+            {initials}
           </Link>
-          <Link href="/profile">
-            <UserRound size={18} /> Profile
-          </Link>
-        </nav>
-        <div className="account-user">
-          <span className="avatar">{initials}</span>
-          <span>
-            <strong>{data?.user.displayName ?? 'Loading…'}</strong>
-            <small>{data?.user.email}</small>
-          </span>
         </div>
-        <button
-          className="btn ghost account-signout"
-          onClick={async () => {
-            await browserClient().auth.signOut();
-            location.href = '/auth';
-          }}
-        >
-          <LogOut size={17} /> Sign out
-        </button>
-      </aside>
+      </header>
 
-      <main className="account-main">
-        <header className="account-topbar">
-          <div>
-            <span className="eyebrow">YOUR PODIUM</span>
-            <h1>
-              Welcome, {data?.user.displayName?.split(' ')[0] ?? 'member'}.
-            </h1>
-          </div>
-          <Link className="btn" href="/schedule">
-            View the 2026 schedule <ChevronRight size={16} />
-          </Link>
-        </header>
+      <main className="dashboard-page">
+        <section className="dashboard-welcome">
+          <h1>Welcome, {data?.user.displayName?.split(' ')[0] ?? 'member'}</h1>
+          <p>
+            {data?.currentPeriod.week ? `Week ${data.currentPeriod.week}` : 'NFL season'}
+            {data?.currentPeriod.season ? ` · ${data.currentPeriod.season} Season` : ''}
+          </p>
+        </section>
 
         {message && <output className="notice error">{message}</output>}
 
-        <section className="dashboard-summary" aria-label="Season overview">
-          <article className="summary-card featured">
-            <div className="summary-top">
-              <span>Your leagues</span>
-              <Shield size={18} />
-            </div>
-            <div className="big-number">{data?.leagues.length ?? '—'}</div>
-            <p className="summary-foot">
-              Private groups competing every Sunday afternoon
-            </p>
-          </article>
-          <article className="summary-card">
-            <div className="summary-top">
-              <span>Next NFL game</span>
-              <CalendarDays size={18} />
-            </div>
-            <div className="dashboard-game">
-              {nextGame ? (
-                <>
-                  <strong>
-                    {nextGame.away_team} @ {nextGame.home_team}
-                  </strong>
-                  <span>
-                    Week {nextGame.week} ·{' '}
-                    {new Date(nextGame.kickoff).toLocaleString('en-US', {
-                      timeZone: 'America/New_York',
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </>
-              ) : (
-                <span>Schedule is ready for the season.</span>
-              )}
-            </div>
-          </article>
+        <section className="dashboard-overview" aria-label="Your overview">
+          <h2>Your overview</h2>
+          <div className="dashboard-overview-grid">
+            <article>
+              <span className="dashboard-icon"><Users size={22} /></span>
+              <strong>{data?.leagues.length ?? '—'}</strong>
+              <b>Leagues</b>
+              <small>You’re a member</small>
+            </article>
+            <article>
+              <span className="dashboard-icon"><ClipboardList size={22} /></span>
+              <strong>{data ? lineupNeeded : '—'}</strong>
+              <b>{lineupNeeded === 1 ? 'Lineup Needed' : 'Lineups Needed'}</b>
+              <small>{lineupNeeded ? 'Get it set' : 'You’re set'}</small>
+            </article>
+            <article>
+              <span className="dashboard-icon"><CalendarCheck size={22} /></span>
+              <strong>{data?.currentPeriod.week ? `Week ${data.currentPeriod.week}` : '—'}</strong>
+              <b>{data?.currentPeriod.season ? `${data.currentPeriod.season} Season` : 'Current week'}</b>
+              <small>{lineupState}</small>
+            </article>
+          </div>
         </section>
 
-        <div className="dashboard-columns">
-          <section className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Your leagues</h2>
-                <p>Open a league to manage your lineup and standings.</p>
-              </div>
-              <span className="pill">
-                <Users size={13} /> {data?.leagues.length ?? 0}
-              </span>
-            </div>
-            <div className="league-list">
-              {data?.leagues.map((membership) => (
-                <Link
-                  className="league-row"
-                  key={membership.league_id}
-                  href={`/leagues/${membership.league_id}`}
-                >
-                  <span className="league-icon">
-                    <Shield size={19} />
-                  </span>
-                  <span>
-                    <strong>{membership.leagues.name}</strong>
-                    <small>
-                      {membership.role} · {membership.leagues.current_season}{' '}
-                      season
-                    </small>
-                  </span>
-                  <ChevronRight size={18} />
-                </Link>
-              ))}
-              {data && data.leagues.length === 0 && (
-                <div className="dashboard-empty">
-                  <Shield size={28} />
-                  <strong>Your first league starts here.</strong>
-                  <p>Create one for your group or join with an invite code.</p>
-                </div>
-              )}
-              {!data && <div className="dashboard-empty">Loading leagues…</div>}
-            </div>
-          </section>
+        <nav className="dashboard-primary-actions" aria-label="Dashboard actions">
+          <button type="button" onClick={() => setOpenAction(openAction === 'join' ? null : 'join')}>
+            <span className="dashboard-action-icon"><Plus size={21} /></span>
+            <span>Join League</span>
+          </button>
+          <button type="button" onClick={() => setOpenAction(openAction === 'create' ? null : 'create')}>
+            <span className="dashboard-action-icon"><Users size={21} /></span>
+            <span>Create League</span>
+          </button>
+          <Link href="/schedule">
+            <span className="dashboard-action-icon"><CalendarDays size={21} /></span>
+            <span>View Schedule</span>
+          </Link>
+        </nav>
 
-          <div className="dashboard-actions">
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Create a league</h2>
-                  <p>You’ll be the commissioner.</p>
-                </div>
-                <Plus size={19} className="gold" />
-              </div>
+        {openAction && (
+          <section className="dashboard-action-form" aria-label={`${openAction} league`}>
+            <div>
+              <h2>{openAction === 'create' ? 'Create a league' : 'Join a league'}</h2>
+              <p>{openAction === 'create' ? 'You’ll be the commissioner.' : 'Use the invite code from your commissioner.'}</p>
+            </div>
+            {openAction === 'create' ? (
               <form
                 className="form-stack"
                 onSubmit={(event) => {
@@ -269,16 +246,7 @@ export default function Leagues() {
                   {busy ? 'Creating…' : 'Create league'}
                 </button>
               </form>
-            </section>
-
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Join a league</h2>
-                  <p>Paste the code from your commissioner.</p>
-                </div>
-                <Users size={19} className="gold" />
-              </div>
+            ) : (
               <form
                 className="form-stack"
                 onSubmit={(event) => {
@@ -302,9 +270,79 @@ export default function Leagues() {
                   Join league
                 </button>
               </form>
-            </section>
+            )}
+          </section>
+        )}
+
+        <section className="dashboard-leagues-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <span className="eyebrow">YOUR PODIUM</span>
+              <h2>Your Leagues</h2>
+            </div>
+            {data && <span>{data.leagues.length}</span>}
           </div>
-        </div>
+          <div className="dashboard-league-list">
+            {data?.leagues.map((membership) => {
+              const due = dueLabel(data.currentPeriod.lockAt);
+              return (
+                <Link
+                  className="dashboard-league-card"
+                  key={membership.league_id}
+                  href={`/leagues/${membership.league_id}`}
+                >
+                  <span className="dashboard-league-head">
+                    <span className="dashboard-league-icon"><Shield size={27} /></span>
+                    <span className="dashboard-league-title">
+                      <strong>{membership.leagues.name}</strong>
+                      <small>
+                        {membership.memberCount} {membership.memberCount === 1 ? 'member' : 'members'}
+                        {membership.role === 'commissioner' && ' · Commissioner'}
+                      </small>
+                    </span>
+                    <ChevronRight size={23} />
+                  </span>
+                  <span className="dashboard-league-stats">
+                    <span>
+                      <Trophy size={18} />
+                      <strong>{membership.currentRank > 0 ? ordinal(membership.currentRank) : '—'}</strong>
+                      <small>Your Rank</small>
+                    </span>
+                    <span className="dashboard-lineup-state">
+                      <b className={membership.lineup.submitted ? 'submitted' : 'needed'}>
+                        {membership.lineup.submitted ? <Check size={13} /> : <CircleAlert size={13} />}
+                        {membership.lineup.submitted ? 'Submitted' : 'Not Submitted'}
+                      </b>
+                      <small>
+                        {membership.lineup.submitted
+                          ? 'Lineup complete'
+                          : lineupsOpen
+                            ? due ?? 'Lineup open'
+                            : 'Lineup closed'}
+                      </small>
+                    </span>
+                    <span>
+                      <strong>{membership.lineup.playerCount} / {data.rosterSize}</strong>
+                      <small>Players Selected</small>
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
+            {data && data.leagues.length === 0 && (
+              <div className="dashboard-empty dashboard-league-empty">
+                <Shield size={30} />
+                <strong>Your first league starts here.</strong>
+                <p>Join a league with an invite code or create one for your group.</p>
+                <div>
+                  <button className="btn primary" onClick={() => setOpenAction('join')}>Join League</button>
+                  <button className="btn" onClick={() => setOpenAction('create')}>Create League</button>
+                </div>
+              </div>
+            )}
+            {!data && <div className="dashboard-empty">Loading leagues…</div>}
+          </div>
+        </section>
       </main>
     </div>
   );
