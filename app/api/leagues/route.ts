@@ -31,14 +31,38 @@ export async function GET() {
         .select('id,season,week,status,lock_at')
         .neq('status', 'final')
         .order('lock_at', { ascending: true })
-        .limit(1),
+        .limit(100),
     ]);
     for (const response of [memberships, profile, games, slates])
       if (response.error) throw response.error;
     const leagueIds = (memberships.data ?? []).map(
       (membership) => membership.league_id,
     );
-    const activeSlate = slates.data?.[0] ?? null;
+    const memberSeason =
+      memberships.data?.[0]?.leagues?.[0]?.current_season ?? null;
+    const seasonSlates = (slates.data ?? []).filter(
+      (slate) => memberSeason === null || slate.season === memberSeason,
+    );
+    const nowMs = Date.now();
+    const activeSlate =
+      seasonSlates.find((slate) => slate.status === 'live') ??
+      seasonSlates
+        .filter(
+          (slate) =>
+            slate.status === 'upcoming' &&
+            new Date(slate.lock_at).getTime() >= nowMs,
+        )
+        .sort(
+          (a, b) =>
+            new Date(a.lock_at).getTime() - new Date(b.lock_at).getTime(),
+        )[0] ??
+      seasonSlates
+        .filter((slate) => new Date(slate.lock_at).getTime() < nowMs)
+        .sort(
+          (a, b) =>
+            new Date(b.lock_at).getTime() - new Date(a.lock_at).getTime(),
+        )[0] ??
+      null;
     const [leagueMembers, results, lineups] = leagueIds.length
       ? await Promise.all([
           db
@@ -142,7 +166,7 @@ export async function GET() {
       upcomingGames: games.data ?? [],
       activeSlate,
       preparingWeek:
-        slates.data?.[0]?.week ?? games.data?.[0]?.week ?? null,
+        activeSlate?.week ?? games.data?.[0]?.week ?? null,
       currentPeriod,
       rosterSize: ROSTER.length,
     });
