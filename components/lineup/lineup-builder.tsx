@@ -366,6 +366,7 @@ export function Builder({
             games={state.games}
             season={season}
             salaryRemaining={salaryRemaining}
+            averageSalary={averageSalary}
             rosterCount={rosterCount}
             rosterSize={ROSTER.length}
             ids={ids}

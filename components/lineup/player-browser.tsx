@@ -6,13 +6,13 @@ import type { Game, Position, Slot } from '@/lib/domain/types';
 import { PlayerCard } from './player-card';
 import type { LineupPlayer } from './player-detail-drawer';
 
-const positions: Position[] = ['QB', 'RB', 'WR', 'TE', 'DST'];
-const positionSubtitles: Record<Position, string> = {
+const positionSubtitles: Record<Position | 'FLEX', string> = {
   QB: 'Choose your quarterback',
   RB: 'Choose your running back',
   WR: 'Choose your wide receiver',
   TE: 'Choose your tight end',
   DST: 'Choose your defense',
+  FLEX: 'Choose an eligible flex player',
 };
 
 export function PlayerBrowser({
@@ -20,6 +20,7 @@ export function PlayerBrowser({
   games,
   season,
   salaryRemaining,
+  averageSalary,
   rosterCount,
   rosterSize,
   ids,
@@ -37,6 +38,7 @@ export function PlayerBrowser({
   games: Game[];
   season: number;
   salaryRemaining: number;
+  averageSalary: number;
   rosterCount: number;
   rosterSize: number;
   ids: string[];
@@ -51,16 +53,21 @@ export function PlayerBrowser({
   excessSalary?: number;
 }) {
   const [query, setQuery] = useState('');
-  const [position, setPosition] = useState<Position>(
-    initialPosition === 'FLEX' ? 'RB' : initialPosition,
-  );
   const [team, setTeam] = useState('ALL');
   const [sort, setSort] = useState('salary');
+  const position = initialPosition;
   useEffect(() => {
-    setPosition(initialPosition === 'FLEX' ? 'RB' : initialPosition);
+    setTeam('ALL');
   }, [initialPosition]);
   const positionPlayers = useMemo(
-    () => players.filter((player) => player.position === position),
+    () =>
+      players.filter((player) =>
+        position === 'FLEX'
+          ? player.position === 'RB' ||
+            player.position === 'WR' ||
+            player.position === 'TE'
+          : player.position === position,
+      ),
     [players, position],
   );
   const pool = useMemo(
@@ -72,14 +79,33 @@ export function PlayerBrowser({
             p.name.toLowerCase().includes(query.trim().toLowerCase()),
         )
         .sort((a, b) => {
-          const projection = (p: LineupPlayer) =>
-            Number.isFinite(p.average) ? p.average : -Infinity;
+          const fppg = (p: LineupPlayer) =>
+            Number.isFinite(p.currentSeasonFppg) ? p.currentSeasonFppg : null;
+          const oprk = (p: LineupPlayer) =>
+            Number.isFinite(p.opponentRank) ? p.opponentRank : null;
+          const compareOptional = (
+            left: number | null,
+            right: number | null,
+            descending: boolean,
+          ) => {
+            if (left === null && right === null) return 0;
+            if (left === null) return 1;
+            if (right === null) return -1;
+            return descending ? right - left : left - right;
+          };
           return (
             (sort === 'salary'
               ? b.salary - a.salary
               : sort === 'salary-asc'
                 ? a.salary - b.salary
-                : projection(b) - projection(a)) || a.name.localeCompare(b.name)
+                : sort === 'fppg'
+                  ? compareOptional(fppg(a), fppg(b), true)
+                  : sort === 'fppg-asc'
+                    ? compareOptional(fppg(a), fppg(b), false)
+                    : sort === 'oprk'
+                      ? compareOptional(oprk(a), oprk(b), true)
+                      : compareOptional(oprk(a), oprk(b), false)) ||
+            a.name.localeCompare(b.name)
           );
         }),
     [positionPlayers, team, query, sort],
@@ -134,12 +160,12 @@ export function PlayerBrowser({
           <strong>${salaryRemaining.toLocaleString()}</strong>
         </div>
         <div>
-          <span>Roster</span>
-          <strong>{rosterCount} <small>/ {rosterSize}</small></strong>
+          <span>Avg Salary</span>
+          <strong>${averageSalary.toLocaleString()}</strong>
         </div>
         <div>
-          <span>{position} in Pool</span>
-          <strong>{positionPlayers.length}</strong>
+          <span>Roster</span>
+          <strong>{rosterCount} <small>/ {rosterSize}</small></strong>
         </div>
       </div>
 
@@ -179,34 +205,13 @@ export function PlayerBrowser({
           >
             <option value="salary">Salary: high to low</option>
             <option value="salary-asc">Salary: low to high</option>
-            <option value="projection">Projection: high to low</option>
+            <option value="fppg">FPPG: high to low</option>
+            <option value="fppg-asc">FPPG: low to high</option>
+            <option value="oprk">OPRK: high to low</option>
+            <option value="oprk-asc">OPRK: low to high</option>
           </select>
         </label>
       </div>
-
-      <nav className="player-position-tabs" aria-label="Player positions">
-        {positions.map((item) => (
-          <button
-            type="button"
-            key={item}
-            className={position === item ? 'active' : undefined}
-            aria-pressed={position === item}
-            onClick={() => {
-              setPosition(item);
-              setTeam('ALL');
-            }}
-          >
-            {item}
-          </button>
-        ))}
-      </nav>
-
-      <output className="pool-count">
-        {pool.length} players
-        {query || team !== 'ALL'
-          ? ' match your filters'
-          : ` in the pool`}
-      </output>
       {!pool.length && (
         <div className="dashboard-empty">
           <strong>No players found.</strong>
