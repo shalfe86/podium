@@ -868,7 +868,13 @@ function ConnectedLeagueView({
       active={tab}
       items={navigation}
       connection={connection}
-      pageClassName={tab === 'lineup' ? 'lineup-view-page' : undefined}
+      pageClassName={
+        tab === 'live'
+          ? 'game-day-view'
+          : tab === 'lineup'
+            ? 'lineup-view-page'
+            : undefined
+      }
     >
       {tab === 'live' ? (
         <header className="league-overview-header">
