@@ -914,6 +914,51 @@ small {
   grid-template-columns: 1fr 1fr;
   gap: 22px;
 }
+.member-status-row {
+  gap: 12px;
+}
+.member-status-avatar {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #173552;
+  color: #bfe1ff;
+  font-weight: 800;
+}
+.member-status-identity {
+  min-width: 0;
+  flex: 1;
+}
+.member-status-identity strong {
+  overflow-wrap: anywhere;
+}
+.member-submission-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.member-submission-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.member-submission-status.submitted {
+  color: #45dfa2;
+  background: #12392f;
+}
+.member-submission-status.not-submitted {
+  color: #ff7582;
+  background: #3c2029;
+}
 .form-stack {
   padding: 0 24px 24px;
   display: grid;

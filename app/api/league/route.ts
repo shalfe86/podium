@@ -32,12 +32,42 @@ export async function GET(request: Request) {
         .limit(20),
     ]);
     for (const r of [members, results, slates]) if (r.error) throw r.error;
+    const nowMs = Date.now();
+    const currentSlate =
+      slates.data?.find((item) => item.status === 'live') ??
+      slates.data
+        ?.filter(
+          (item) =>
+            item.status === 'upcoming' &&
+            new Date(item.lock_at).getTime() >= nowMs,
+        )
+        .sort(
+          (a, b) =>
+            new Date(a.lock_at).getTime() - new Date(b.lock_at).getTime(),
+        )[0] ??
+      slates.data
+        ?.filter((item) => new Date(item.lock_at).getTime() < nowMs)
+        .sort(
+          (a, b) =>
+            new Date(b.lock_at).getTime() - new Date(a.lock_at).getTime(),
+        )[0] ??
+      null;
+    const lineupStatuses = currentSlate
+      ? await adminClient()
+          .from('lineups')
+          .select('user_id,submitted_at')
+          .eq('league_id', id)
+          .eq('slate_id', currentSlate.id)
+      : { data: [], error: null };
+    if (lineupStatuses.error) throw lineupStatuses.error;
     return json({
       userId: user.id,
       league: data,
       members: members.data,
       results: results.data,
       slates: slates.data,
+      activeSlateId: currentSlate?.id ?? null,
+      lineupStatuses: lineupStatuses.data ?? [],
     });
   } catch (e) {
     return failure(e);

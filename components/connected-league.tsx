@@ -16,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
-  Search,
 } from 'lucide-react';
 import { browserClient } from '@/lib/supabase/browser';
 import {
@@ -63,6 +62,8 @@ type LeagueData = {
     status: 'upcoming' | 'live' | 'final';
     lock_at: string;
   }[];
+  activeSlateId: string | null;
+  lineupStatuses: { user_id: string; submitted_at: string }[];
 };
 type Contest = {
   userId: string;
@@ -318,7 +319,8 @@ function ConnectedLeagueView({
   const [chosenSlate, setSlate] = useState('');
   const slate = data?.slates.some((s) => s.id === chosenSlate)
     ? chosenSlate
-    : data?.slates.find((s) => s.status !== 'final')?.id ||
+    : data?.activeSlateId ||
+      data?.slates.find((s) => s.status !== 'final')?.id ||
       data?.slates[0]?.id ||
       '';
   const {
@@ -744,6 +746,12 @@ function ConnectedLeagueView({
     );
   const currentUser = data?.members.find(
     (leagueMember) => leagueMember.user_id === data?.userId,
+  );
+  const currentWeekSubmissions = new Map(
+    (data?.lineupStatuses ?? []).map((submission) => [
+      submission.user_id,
+      submission,
+    ]),
   );
   const currentLineupIds = (ownLineup?.playerIds ?? []).filter(
     (playerId) => playerId && playerId !== 'hidden',
@@ -1228,13 +1236,13 @@ function ConnectedLeagueView({
                 </span>
                 <ChevronRight size={20} aria-hidden="true" />
               </Link>
-              <Link href={`/leagues/${leagueId}?view=lineup`}>
+              <Link href={`/leagues/${leagueId}?view=members`}>
                 <span className="quick-action-icon">
-                  <Search size={22} />
+                  <Users size={22} />
                 </span>
                 <span>
-                  <strong>Players</strong>
-                  <small>Browse players &amp; salaries</small>
+                  <strong>League</strong>
+                  <small>View members &amp; lineup status</small>
                 </span>
                 <ChevronRight size={20} aria-hidden="true" />
               </Link>
@@ -1589,17 +1597,33 @@ function ConnectedLeagueView({
         <div className="settings-grid">
           <section className="panel">
             <div className="panel-heading">
-              <h2>Your crew</h2>
+              <div>
+                <h2>Your crew</h2>
+                <p>Current week lineup status</p>
+              </div>
             </div>
             {!data.members.length && (
               <p className="rules-list">No members to display.</p>
             )}
             {data?.members.map((m) => (
-              <div className="slot-row" key={m.user_id}>
-                <div style={{ flex: 1 }}>
+              <div className="slot-row member-status-row" key={m.user_id}>
+                <span className="member-status-avatar" aria-hidden="true">
+                  {m.profiles.display_name.trim().charAt(0).toUpperCase() || '?'}
+                </span>
+                <div className="member-status-identity">
                   <strong>{m.profiles.display_name}</strong>
-                  <p className="member-sub">{m.role}</p>
+                  <p className="member-sub">
+                    {m.role === 'commissioner' ? 'Commissioner' : 'Member'}
+                  </p>
                 </div>
+                <span
+                  className={`member-submission-status ${currentWeekSubmissions.has(m.user_id) ? 'submitted' : 'not-submitted'}`}
+                >
+                  <i aria-hidden="true" />
+                  {currentWeekSubmissions.has(m.user_id)
+                    ? 'Submitted'
+                    : 'Not Submitted'}
+                </span>
                 {commissioner && m.user_id !== data.userId && (
                   <button
                     className="btn"
