@@ -66,10 +66,12 @@ type LeagueData = {
 };
 type Contest = {
   userId: string;
+  season: number | null;
   pool: {
     player_id: string;
     salary: number;
     expected_fantasy_points: number | null;
+    current_season_fppg: number | null;
     opponent_rank: number | null;
     projection_confidence?: number | null;
     projection_summary?: string | null;
@@ -494,6 +496,10 @@ function ConnectedLeagueView({
           p.expected_fantasy_points == null
             ? Number.NaN
             : Number(p.expected_fantasy_points),
+        currentSeasonFppg:
+          p.current_season_fppg == null
+            ? null
+            : Number(p.current_season_fppg),
         projectionConfidence: p.projection_confidence,
         projectionSummary: p.projection_summary,
         status:
@@ -1022,6 +1028,7 @@ function ConnectedLeagueView({
           <Builder
             key={slate + state.draft.join()}
             data={adapted}
+            season={contest.season ?? data.league.current_season}
             busy={busy}
             lockAt={active?.lock_at}
             action={async (_, ids) => {

@@ -1,19 +1,27 @@
 'use client';
 
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { Plus, Search, X } from 'lucide-react';
-import type { Game, Slot } from '@/lib/domain/types';
-import { fits } from '@/lib/domain/scoring';
-import { opponentRankClass, PlayerCard } from './player-card';
-import {
-  expectedPoints,
-  kickoffLabel,
-  type LineupPlayer,
-} from './player-detail-drawer';
+import { Search } from 'lucide-react';
+import type { Game, Position, Slot } from '@/lib/domain/types';
+import { PlayerCard } from './player-card';
+import type { LineupPlayer } from './player-detail-drawer';
+
+const positions: Position[] = ['QB', 'RB', 'WR', 'TE', 'DST'];
+const positionSubtitles: Record<Position, string> = {
+  QB: 'Choose your quarterback',
+  RB: 'Choose your running back',
+  WR: 'Choose your wide receiver',
+  TE: 'Choose your tight end',
+  DST: 'Choose your defense',
+};
 
 export function PlayerBrowser({
   players,
   games,
+  season,
+  salaryRemaining,
+  rosterCount,
+  rosterSize,
   ids,
   locked,
   busy,
@@ -26,6 +34,10 @@ export function PlayerBrowser({
 }: {
   players: LineupPlayer[];
   games: Game[];
+  season: number;
+  salaryRemaining: number;
+  rosterCount: number;
+  rosterSize: number;
   ids: string[];
   locked: boolean;
   busy: boolean;
@@ -37,15 +49,23 @@ export function PlayerBrowser({
   excessSalary?: number;
 }) {
   const [query, setQuery] = useState('');
-  const position = initialPosition;
+  const [position, setPosition] = useState<Position>(
+    initialPosition === 'FLEX' ? 'RB' : initialPosition,
+  );
   const [team, setTeam] = useState('ALL');
   const [sort, setSort] = useState('salary');
+  useEffect(() => {
+    setPosition(initialPosition === 'FLEX' ? 'RB' : initialPosition);
+  }, [initialPosition]);
+  const positionPlayers = useMemo(
+    () => players.filter((player) => player.position === position),
+    [players, position],
+  );
   const pool = useMemo(
     () =>
-      players
+      positionPlayers
         .filter(
           (p) =>
-            fits(position, p.position) &&
             (team === 'ALL' || p.team === team) &&
             p.name.toLowerCase().includes(query.trim().toLowerCase()),
         )
@@ -60,7 +80,7 @@ export function PlayerBrowser({
                 : projection(b) - projection(a)) || a.name.localeCompare(b.name)
           );
         }),
-    [players, position, team, query, sort],
+    [positionPlayers, team, query, sort],
   );
 
   const prevTrigger = useRef(`${position}-${ids.join(',')}`);
@@ -92,22 +112,35 @@ export function PlayerBrowser({
   }, [position, ids, pool, sort, excessSalary]);
 
   return (
-    <section className="panel player-browser" aria-label="Player pool">
-      <div className="panel-heading">
+    <section className="player-browser player-select" aria-label="Player pool">
+      <header className="player-select-hero">
         <div>
-          <h2>
-            {onBack
-              ? `Select ${initialPosition === 'FLEX' ? 'a FLEX' : `a ${initialPosition}`}.`
-              : 'Find your next starter.'}
-          </h2>
-          <p>Weekly salary · Expected fantasy points</p>
+          <span>{season} season</span>
+          <h2>Select Players</h2>
+          <p>{positionSubtitles[position]}</p>
         </div>
         {onBack && (
-          <button className="btn" type="button" onClick={onBack}>
+          <button className="btn player-select-back" type="button" onClick={onBack}>
             Back to lineup
           </button>
         )}
+      </header>
+
+      <div className="player-select-summary" aria-label="Lineup summary">
+        <div>
+          <span>Salary Remaining</span>
+          <strong>${salaryRemaining.toLocaleString()}</strong>
+        </div>
+        <div>
+          <span>Roster</span>
+          <strong>{rosterCount} <small>/ {rosterSize}</small></strong>
+        </div>
+        <div>
+          <span>{position} in Pool</span>
+          <strong>{positionPlayers.length}</strong>
+        </div>
       </div>
+
       <div className="lineup-filters">
         <label className="filter-input">
           <span className="sr-only">Search players</span>
@@ -115,7 +148,7 @@ export function PlayerBrowser({
           <input
             className="input"
             type="search"
-            placeholder="Find a player…"
+            placeholder="Find a player..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -128,7 +161,7 @@ export function PlayerBrowser({
             onChange={(e) => setTeam(e.target.value)}
           >
             <option value="ALL">All teams</option>
-            {[...new Set(players.map((p) => p.team))].sort().map((t) => (
+            {[...new Set(positionPlayers.map((p) => p.team))].sort().map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -144,10 +177,28 @@ export function PlayerBrowser({
           >
             <option value="salary">Salary: high to low</option>
             <option value="salary-asc">Salary: low to high</option>
-            <option value="projection">Expected FP: high to low</option>
+            <option value="projection">Projection: high to low</option>
           </select>
         </label>
       </div>
+
+      <nav className="player-position-tabs" aria-label="Player positions">
+        {positions.map((item) => (
+          <button
+            type="button"
+            key={item}
+            className={position === item ? 'active' : undefined}
+            aria-pressed={position === item}
+            onClick={() => {
+              setPosition(item);
+              setTeam('ALL');
+            }}
+          >
+            {item}
+          </button>
+        ))}
+      </nav>
+
       <output className="pool-count">
         {pool.length} players
         {query || team !== 'ALL'
@@ -170,7 +221,7 @@ export function PlayerBrowser({
           </button>
         </div>
       )}
-      <div className="mobile-player-list">
+      <div className="player-select-list mobile-player-list">
         {pool.map((p) => (
           <PlayerCard
             key={p.id}
@@ -186,81 +237,6 @@ export function PlayerBrowser({
           />
         ))}
       </div>
-      {!!pool.length && (
-        <div className="desktop-player-table">
-          <table className="standings-table">
-            <caption className="sr-only">
-              Available players, weekly salary, expected fantasy points, and
-              lineup selection
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">PLAYER / MATCHUP</th>
-                <th scope="col">SALARY</th>
-                <th scope="col">EXPECTED FP</th>
-                <th scope="col">LINEUP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pool.map((p) => {
-                const selected = ids.includes(p.id);
-                const reason = reasonFor(p);
-                return (
-                  <tr
-                    key={p.id}
-                    id={`player-row-desktop-${p.id}`}
-                    className={selected ? 'is-selected' : undefined}
-                  >
-                    <td>
-                      <button
-                        className="player-detail-button"
-                        type="button"
-                        onClick={() => onDetails(p)}
-                        aria-label={`Details for ${p.name}`}
-                      >
-                        <strong>{p.name}</strong>
-                        <span>
-                          {p.position} · {p.team} vs {p.opponent}
-                        </span>
-                        <span className={opponentRankClass(p.opponentRank)}>
-                          OPRK {p.opponentRank ?? '—'}
-                        </span>
-                        <span>
-                          {kickoffLabel(games.find((g) => g.id === p.gameId))} ·{' '}
-                          {p.available === false
-                            ? 'Unavailable'
-                            : p.status.replaceAll('_', ' ')}
-                        </span>
-                      </button>
-                    </td>
-                    <td>${p.salary.toLocaleString()}</td>
-                    <td>{expectedPoints(p)}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="player-toggle"
-                        onClick={() => onToggle(p)}
-                        aria-pressed={selected}
-                        disabled={locked || busy || (!selected && !!reason)}
-                        aria-label={`${selected ? 'Remove' : 'Add'} ${p.name}${!selected && reason ? `: ${reason}` : ''}`}
-                      >
-                        {selected ? (
-                          <X size={18} aria-hidden="true" />
-                        ) : (
-                          <Plus size={18} aria-hidden="true" />
-                        )}
-                      </button>
-                      {reason && !selected && (
-                        <small className="pool-reason">{reason}</small>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
     </section>
   );
 }

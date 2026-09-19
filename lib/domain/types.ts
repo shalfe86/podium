@@ -86,6 +86,7 @@ export interface Player {
   gameId: string;
   salary: number;
   average: number;
+  currentSeasonFppg?: number | null;
   projectionConfidence?: number | null;
   projectionSummary?: string | null;
   status: string;

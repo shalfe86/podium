@@ -117,6 +117,98 @@ async function loadTeamHistory(db: SupabaseClient, season: number) {
   }
 }
 
+async function loadCurrentSeasonFppg(
+  db: SupabaseClient,
+  slate: string,
+  pool: readonly (Record<string, unknown> & { pricing_detail: unknown })[],
+) {
+  const { data: meta, error: metaError } = await db
+    .from('slates')
+    .select('season,week')
+    .eq('id', slate)
+    .maybeSingle();
+  if (metaError || !meta)
+    return { season: null, averages: new Map<string, number>() };
+
+  const playerIds = pool
+    .map((row) => row.player_id)
+    .filter((id): id is string => typeof id === 'string');
+  const dstTeams = new Map<string, string>();
+  for (const row of pool) {
+    const player = row.nfl_players as
+      | { position?: unknown; team_id?: unknown }
+      | undefined;
+    if (
+      typeof row.player_id === 'string' &&
+      player?.position === 'DST' &&
+      typeof player.team_id === 'string'
+    )
+      dstTeams.set(row.player_id, player.team_id);
+  }
+
+  const playerTotals = new Map<string, { points: number; games: number }>();
+  for (let index = 0; index < playerIds.length; index += 200) {
+    const batch = playerIds.slice(index, index + 200);
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from('historical_player_game_stats')
+        .select('player_id,fantasy_points')
+        .eq('season', meta.season)
+        .lt('week', meta.week)
+        .in('player_id', batch)
+        .order('player_id')
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      for (const row of data ?? []) {
+        const points = Number(row.fantasy_points);
+        if (!Number.isFinite(points)) continue;
+        const total = playerTotals.get(row.player_id) ?? {
+          points: 0,
+          games: 0,
+        };
+        total.points += points;
+        total.games += 1;
+        playerTotals.set(row.player_id, total);
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
+
+  const teamTotals = new Map<string, { points: number; games: number }>();
+  const teamIds = [...new Set(dstTeams.values())];
+  if (teamIds.length) {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from('historical_team_game_stats')
+        .select('team_id,fantasy_points')
+        .eq('season', meta.season)
+        .lt('week', meta.week)
+        .in('team_id', teamIds)
+        .order('team_id')
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      for (const row of data ?? []) {
+        const points = Number(row.fantasy_points);
+        if (!Number.isFinite(points)) continue;
+        const total = teamTotals.get(row.team_id) ?? { points: 0, games: 0 };
+        total.points += points;
+        total.games += 1;
+        teamTotals.set(row.team_id, total);
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
+
+  const averages = new Map<string, number>();
+  for (const [playerId, total] of playerTotals)
+    if (total.games) averages.set(playerId, total.points / total.games);
+  for (const [playerId, teamId] of dstTeams) {
+    const total = teamTotals.get(teamId);
+    if (total?.games) averages.set(playerId, total.points / total.games);
+  }
+  return { season: meta.season, averages };
+}
+
 export async function loadContest(
   db: SupabaseClient,
   league: string,
@@ -178,9 +270,13 @@ export async function loadContest(
 
   const rawLineups = responses[1].data as { user_id: string; lineup_players: { player_id: string; slot: number }[] }[] | null;
   const lineups = redactLineups(rawLineups, pool, userId);
-  const opponentRanks = await loadOpponentRanks(db, slate);
+  const [opponentRanks, currentSeasonHistory] = await Promise.all([
+    loadOpponentRanks(db, slate),
+    loadCurrentSeasonFppg(db, slate, pool),
+  ]);
 
   return {
+    season: currentSeasonHistory.season,
     pool: pool.map((row) => {
       const { pricing_detail, ...fields } = row;
       const player = row.nfl_players as {
@@ -196,6 +292,8 @@ export async function loadContest(
       return {
         ...fields,
         ...publicDetail,
+        current_season_fppg:
+          currentSeasonHistory.averages.get(String(row.player_id)) ?? null,
         opponent_rank:
           opponentRanks.get(`${opponent}|${player.position}`) ??
           publicDetail.opponent_rank,

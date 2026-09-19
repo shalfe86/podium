@@ -538,6 +538,7 @@ export function Podium({ view }: { view: View }) {
             <Builder
               key={data.state.week + data.state.draft.join()}
               data={data}
+              season={2025}
               demo
               action={action}
               busy={busy}

@@ -3697,3 +3697,450 @@ html {
     font-size: 9px;
   }
 }
+
+/* Player selection */
+.player-select-workspace > .compact-lineup-summary {
+  display: none;
+}
+.player-select {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #29445f;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 84% 2%, #0874d821, transparent 28%),
+    linear-gradient(180deg, #081827 0%, #07131f 100%);
+  box-shadow: 0 18px 60px #0005;
+}
+.player-select-hero {
+  position: relative;
+  min-height: 172px;
+  padding: 30px 32px 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  overflow: hidden;
+  border-bottom: 1px solid #1f83d45c;
+  background:
+    linear-gradient(90deg, #061420 0%, #08213bdb 55%, #061622b8 100%),
+    repeating-linear-gradient(104deg, transparent 0 34px, #1c83d314 36px 38px);
+}
+.player-select-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 75% 70%, #159cf33a 0, transparent 36%),
+    radial-gradient(circle at 66% 42%, #bfe6ff59 0 1px, transparent 2px),
+    radial-gradient(circle at 73% 37%, #bfe6ff3d 0 1px, transparent 2px),
+    radial-gradient(circle at 81% 45%, #bfe6ff42 0 1px, transparent 2px);
+}
+.player-select-hero > * {
+  position: relative;
+  z-index: 1;
+}
+.player-select-hero span {
+  display: block;
+  margin-bottom: 7px;
+  color: #a9c9ec;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.player-select-hero h2 {
+  margin: 0;
+  font-size: clamp(34px, 7vw, 54px);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.player-select-hero p {
+  margin: 9px 0 0;
+  color: #a9c9ec;
+  font-size: clamp(17px, 3vw, 22px);
+  font-weight: 650;
+}
+.player-select-back {
+  border-color: #2b76ad;
+  background: #0c2941cf;
+  color: #add8ff;
+}
+.player-select-summary {
+  margin: 20px 24px 22px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #167fd0;
+  border-radius: 17px;
+  background: linear-gradient(120deg, #0b2135e8, #071727e8);
+  box-shadow: inset 0 0 28px #087bd51f, 0 9px 28px #0004;
+}
+.player-select-summary > div {
+  min-width: 0;
+  padding: 20px 26px;
+}
+.player-select-summary > div + div {
+  border-left: 1px solid #34546d;
+}
+.player-select-summary span,
+.player-select-summary strong {
+  display: block;
+}
+.player-select-summary span {
+  color: #a9c4df;
+  font-size: 13px;
+}
+.player-select-summary strong {
+  margin-top: 5px;
+  color: #f7fbff;
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.player-select-summary > div:first-child strong {
+  color: #43aaff;
+}
+.player-select-summary small {
+  color: #a9c4df;
+  font-size: 0.72em;
+  font-weight: 650;
+}
+.player-select .lineup-filters {
+  padding: 0 24px 18px;
+  border: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.player-select .lineup-filters .filter-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  color: #99bde0;
+}
+.player-select .filter-input svg {
+  position: absolute;
+  z-index: 1;
+  left: 18px;
+}
+.player-select .filter-input .input {
+  padding-left: 50px;
+}
+.player-select .lineup-filters .sort-filter {
+  grid-column: auto;
+}
+.player-select .lineup-filters .input {
+  width: 100%;
+  min-height: 52px;
+  border-color: #31516d;
+  border-radius: 13px;
+  background: #091725;
+  color: #f2f7fc;
+}
+.player-position-tabs {
+  margin: 0 24px 18px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.player-position-tabs button {
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid #263f58;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #102235, #0b1927);
+  color: #a9bdd4;
+  font-weight: 800;
+}
+.player-position-tabs button.active {
+  border-color: #12a0ff;
+  background: linear-gradient(180deg, #0c4f84, #0b3153);
+  color: #55b8ff;
+  box-shadow: inset 0 0 20px #0b9fff32, 0 0 12px #008ee850;
+}
+.player-select .pool-count {
+  display: block;
+  padding: 0 24px 17px;
+  color: #9eb8d4;
+  font-size: 14px;
+}
+.player-select .dashboard-empty {
+  margin: 0 24px 24px;
+}
+.player-select .player-select-list {
+  display: grid;
+  gap: 12px;
+  padding: 0 24px 26px;
+}
+.player-select .player-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(170px, 0.65fr) 132px;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid #294861;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #0d1d2c, #0a1723);
+  box-shadow: inset 0 1px 0 #7bbef012;
+}
+.player-select .player-card.is-selected {
+  border-color: #2c92dc;
+  background: linear-gradient(120deg, #102b43, #0a1927);
+}
+.player-card-main {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.player-avatar-placeholder {
+  width: 72px;
+  height: 76px;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  border: 1px solid #315a7c;
+  border-radius: 15px;
+  background:
+    radial-gradient(circle at 50% 28%, #339de558, transparent 42%),
+    linear-gradient(155deg, #17344e, #0b1b2a);
+  color: #e7f4ff;
+  box-shadow: inset 0 1px 0 #9ed8ff30;
+}
+.player-avatar-placeholder span {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: 0.03em;
+}
+.player-avatar-placeholder small {
+  color: #7fb9eb;
+  font-size: 10px;
+  font-weight: 800;
+}
+.player-select .player-detail-button {
+  min-width: 0;
+  padding: 0;
+}
+.player-select .player-detail-button strong {
+  overflow: hidden;
+  color: #f8fbff;
+  font-size: 18px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-select .player-detail-button span {
+  color: #99b7d5;
+  font-size: 12px;
+}
+.player-select .player-detail-button .opponent-rank {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #111f2d;
+}
+.player-card-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-left: 1px solid #29435a;
+}
+.player-card-values > div {
+  min-width: 0;
+  padding: 3px 14px;
+}
+.player-card-values strong,
+.player-card-values span {
+  display: block;
+}
+.player-card-values strong {
+  overflow: hidden;
+  color: #f8fbff;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+.player-card-values span {
+  margin-top: 3px;
+  color: #8faecc;
+  font-size: 11px;
+}
+.player-card-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.player-select .player-toggle {
+  min-height: 48px;
+  border-color: #129df4;
+  border-radius: 12px;
+  background: #0c2942;
+  color: #aad9ff;
+  font-size: 14px;
+}
+.player-select .player-toggle[aria-pressed='true'] {
+  border-color: #73a6cb;
+  background: #203546;
+}
+.player-view-details {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: #9dbbdd;
+  font-size: 11px;
+}
+.player-select .player-card-status {
+  grid-column: 1 / -1;
+  margin: -6px 0 0 88px;
+  padding-top: 8px;
+  border-top: 1px solid #20384d;
+  color: #8fa8c2;
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .player-select {
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .player-select-hero {
+    min-height: 145px;
+    padding: 24px 18px 20px;
+  }
+  .player-select-hero h2 {
+    font-size: 38px;
+  }
+  .player-select-hero p {
+    font-size: 18px;
+  }
+  .player-select-back {
+    align-self: flex-start;
+    min-height: 40px;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .player-select-summary {
+    margin: 16px 14px 18px;
+  }
+  .player-select-summary > div {
+    padding: 15px 12px;
+  }
+  .player-select-summary span {
+    font-size: 10px;
+  }
+  .player-select-summary strong {
+    font-size: 22px;
+  }
+  .player-select .lineup-filters {
+    padding: 0 14px 16px;
+    gap: 12px;
+  }
+  .player-select .lineup-filters .input {
+    font-size: 16px;
+  }
+  .player-position-tabs {
+    margin: 0 14px 16px;
+    gap: 7px;
+  }
+  .player-position-tabs button {
+    min-height: 46px;
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+  .player-select .pool-count {
+    padding: 0 14px 14px;
+  }
+  .player-select .player-select-list {
+    padding: 0 14px 20px;
+  }
+  .player-select .player-card {
+    grid-template-columns: minmax(0, 1fr) 102px;
+    gap: 13px;
+    padding: 13px;
+  }
+  .player-card-main {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 11px;
+  }
+  .player-avatar-placeholder {
+    width: 58px;
+    height: 66px;
+    border-radius: 12px;
+  }
+  .player-avatar-placeholder span {
+    font-size: 18px;
+  }
+  .player-select .player-detail-button strong {
+    font-size: 16px;
+  }
+  .player-select .player-detail-button span {
+    font-size: 11px;
+  }
+  .player-card-values {
+    grid-column: 1;
+    margin-left: 69px;
+    border-left: 0;
+    border-top: 1px solid #29435a;
+  }
+  .player-card-values > div {
+    padding: 9px 9px 0 0;
+  }
+  .player-card-values strong {
+    font-size: 16px;
+  }
+  .player-card-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    align-content: center;
+  }
+  .player-select .player-toggle {
+    padding-inline: 7px;
+  }
+  .player-select .player-card-status {
+    margin: 0;
+  }
+}
+
+@media (max-width: 410px) {
+  .player-select-hero {
+    min-height: 136px;
+  }
+  .player-select-hero h2 {
+    font-size: 34px;
+  }
+  .player-select-hero p {
+    font-size: 16px;
+  }
+  .player-select-summary > div {
+    padding-inline: 9px;
+  }
+  .player-select-summary strong {
+    font-size: 19px;
+  }
+  .player-select .lineup-filters {
+    grid-template-columns: 1fr;
+  }
+  .player-select .lineup-filters .sort-filter {
+    grid-column: auto;
+  }
+  .player-select .player-card {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    gap: 10px;
+  }
+  .player-select .player-toggle {
+    font-size: 12px;
+  }
+  .player-view-details {
+    font-size: 10px;
+  }
+}

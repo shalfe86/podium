@@ -80,12 +80,14 @@ function insertPlayer(
 
 export function Builder({
   data,
+  season,
   action,
   busy,
   demo = false,
   lockAt,
 }: {
   data: { state: DemoState };
+  season: number;
   action: (name: string, payload?: unknown) => Promise<void>;
   busy: boolean;
   demo?: boolean;
@@ -263,7 +265,10 @@ export function Builder({
     demo,
   };
   return (
-    <div className="lineup-workspace" ref={workspace}>
+    <div
+      className={`lineup-workspace ${view === 'players' ? 'player-select-workspace' : ''}`}
+      ref={workspace}
+    >
       <CompactLineupSummary
         remaining={50000 - salary}
         averageSalary={averageSalary}
@@ -310,6 +315,10 @@ export function Builder({
           <PlayerBrowser
             players={state.players}
             games={state.games}
+            season={season}
+            salaryRemaining={salaryRemaining}
+            rosterCount={rosterCount}
+            rosterSize={ROSTER.length}
             ids={ids}
             locked={locked}
             busy={busy}
