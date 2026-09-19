@@ -260,7 +260,7 @@ export function Podium({ view }: { view: View }) {
             </Link>
           </div>
         </header>
-        <main className="page">
+        <main className={`page ${view === 'live' ? 'game-day-view' : ''}`}>
           <div className="page-heading">
             <div>
               <div className="eyebrow" style={{ marginBottom: 10 }}>

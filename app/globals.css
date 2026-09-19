@@ -3751,6 +3751,34 @@ html {
   position: relative;
   z-index: 1;
 }
+.game-day-view {
+  position: relative;
+  isolation: isolate;
+}
+.game-day-view::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: -24px;
+  left: 50%;
+  width: min(100vw, 1500px);
+  height: 500px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, #06132105 0%, #06132138 48%, #061321f2 100%),
+    url('/podium-football-hero.png');
+  background-repeat: no-repeat;
+  background-position: top right;
+  background-size: cover;
+  opacity: 0.78;
+  -webkit-mask-image: linear-gradient(180deg, #000 0 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0 62%, transparent 100%);
+}
+.game-day-view > * {
+  position: relative;
+  z-index: 1;
+}
 .player-select {
   width: min(100%, 1040px);
   margin: 0 auto;
@@ -4040,6 +4068,13 @@ html {
 
 @media (max-width: 760px) {
   .lineup-view-page::before {
+    top: -18px;
+    height: 430px;
+    width: 100vw;
+    background-position: 68% top;
+    background-size: auto 410px;
+  }
+  .game-day-view::before {
     top: -18px;
     height: 430px;
     width: 100vw;
