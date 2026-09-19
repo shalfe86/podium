@@ -80,9 +80,11 @@ export function PlayerBrowser({
         )
         .sort((a, b) => {
           const fppg = (p: LineupPlayer) =>
-            Number.isFinite(p.currentSeasonFppg) ? p.currentSeasonFppg : null;
+            Number.isFinite(p.currentSeasonFppg)
+              ? p.currentSeasonFppg ?? null
+              : null;
           const oprk = (p: LineupPlayer) =>
-            Number.isFinite(p.opponentRank) ? p.opponentRank : null;
+            Number.isFinite(p.opponentRank) ? p.opponentRank ?? null : null;
           const compareOptional = (
             left: number | null,
             right: number | null,
