@@ -187,6 +187,18 @@ export function eligibleGame(kickoff: string) {
     ['13:00', '16:05', '16:25'].includes(`${part('hour')}:${part('minute')}`)
   );
 }
+
+export function gameHasStarted(
+  game: Pick<Game, 'kickoff' | 'status'>,
+  now = Date.now(),
+) {
+  const kickoff = Date.parse(game.kickoff);
+  return (
+    game.status !== 'upcoming' ||
+    !Number.isFinite(kickoff) ||
+    kickoff <= now
+  );
+}
 export function participants(
   entries: Entry[],
   players: Player[],

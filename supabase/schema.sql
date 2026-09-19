@@ -335,11 +335,18 @@ declare
   total int:=0;
   i int;
   managed_pool boolean;
+  kickoff_at timestamptz;
+  submitted_player uuid;
+  now_at timestamptz:=clock_timestamp();
 begin
   select * into s from public.slates where id=slate for update;
-  if s.id is null or s.lock_at<=clock_timestamp() or s.status<>'upcoming' then
+  if s.id is null or s.status not in('upcoming','live') then
     raise exception 'Slate is locked';
   end if;
+  if not exists(
+    select 1 from public.games g
+    where g.slate_id=slate and g.kickoff>now_at
+  ) then raise exception 'Slate is locked'; end if;
   if not exists(
     select 1 from public.league_members m join public.leagues l on l.id=m.league_id
     where m.league_id=league and m.user_id=actor and l.current_season=s.season
@@ -347,16 +354,39 @@ begin
   if cardinality(picks)<>9 or (select count(distinct p) from unnest(picks) p)<>9 then
     raise exception 'Nine unique players required';
   end if;
+
+  select id into lid from public.lineups
+  where league_id=league and slate_id=slate and user_id=actor
+  for update;
+
+  if lid is not null and exists(
+    select 1
+    from public.lineup_players lp
+    join public.weekly_player_salaries w
+      on w.slate_id=slate and w.player_id=lp.player_id
+    join public.games g on g.id=w.game_id and g.slate_id=slate
+    where lp.lineup_id=lid and g.kickoff<=now_at
+      and picks[lp.slot] is distinct from lp.player_id
+  ) then raise exception 'Started players cannot be changed'; end if;
+
   select exists(select 1 from public.slate_players where slate_id=slate)
   into managed_pool;
   for i in 1..9 loop
-    select p.position,w.salary into pos,cost
+    select p.position,w.salary,g.kickoff into pos,cost,kickoff_at
     from public.weekly_player_salaries w
     join public.nfl_players p on p.id=w.player_id
     join public.games g on g.id=w.game_id
     where w.slate_id=slate and w.player_id=picks[i] and g.slate_id=slate
       and p.team_id in(g.home_team,g.away_team);
     if cost is null then raise exception 'Player outside slate'; end if;
+    if kickoff_at<=now_at then
+      select lp.player_id into submitted_player
+      from public.lineup_players lp
+      where lp.lineup_id=lid and lp.slot=i;
+      if submitted_player is distinct from picks[i] then
+        raise exception 'Player game has started';
+      end if;
+    end if;
     if managed_pool and not exists(
       select 1 from public.slate_players sp
       where sp.slate_id=slate and sp.player_id=picks[i]
@@ -370,7 +400,7 @@ begin
   end loop;
   if total>50000 then raise exception 'Salary cap exceeded'; end if;
   insert into public.lineups(league_id,slate_id,user_id,submitted_at)
-  values(league,slate,actor,clock_timestamp())
+  values(league,slate,actor,now_at)
   on conflict(league_id,slate_id,user_id) do update
     set submitted_at=excluded.submitted_at returning id into lid;
   delete from public.lineup_players where lineup_id=lid;

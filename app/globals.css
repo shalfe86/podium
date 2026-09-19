@@ -2839,6 +2839,21 @@ html {
   padding: 12px;
   gap: 10px;
 }
+.lineup-workspace .slot-row.is-player-locked {
+  border-left: 2px solid #6f879f;
+  background: linear-gradient(90deg, #172434b8, transparent);
+}
+.slot-lock-status {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a7b8ca;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .lineup-workspace .position {
   flex-shrink: 0;
 }
@@ -3917,6 +3932,14 @@ html {
 .player-select .player-card.is-selected {
   border-color: #2c92dc;
   background: linear-gradient(120deg, #102b43, #0a1927);
+}
+.player-select .player-card.is-player-locked {
+  border-color: #41576b;
+  background: linear-gradient(120deg, #111d28, #0a141d);
+}
+.player-select .player-card.is-player-locked .player-avatar-placeholder,
+.player-select .player-card.is-player-locked .player-card-values {
+  opacity: 0.72;
 }
 .player-card-main {
   min-width: 0;

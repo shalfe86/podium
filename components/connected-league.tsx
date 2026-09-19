@@ -907,7 +907,7 @@ function ConnectedLeagueView({
             <h1 style={{ marginTop: 12 }}>{data.league.name}</h1>
             <p className="heading-sub">
               {active
-                ? `Week ${active.week} · Locks ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
+                ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
                 : 'No slate has been published for this season yet.'}
             </p>
           </div>
@@ -982,7 +982,7 @@ function ConnectedLeagueView({
           {phase === 'final'
             ? 'This week is final. Any corrections are recorded.'
             : phase === 'live'
-              ? 'Lineups are locked. Points remain provisional until finalization.'
+              ? 'Games are underway. Started players are locked; later games remain editable.'
               : state.saved
                 ? 'Your lineup is submitted. You can edit until kickoff.'
                 : 'Build your starting nine before the slate locks.'}
@@ -1031,7 +1031,6 @@ function ConnectedLeagueView({
             data={adapted}
             season={contest.season ?? data.league.current_season}
             busy={busy}
-            lockAt={active?.lock_at}
             action={async (_, ids) => {
               const saved = await mutation('/api/lineups', {
                 leagueId,

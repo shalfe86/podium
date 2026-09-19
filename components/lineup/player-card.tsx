@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Plus, X } from 'lucide-react';
+import { ChevronRight, Lock, Plus, X } from 'lucide-react';
 import type { Game } from '@/lib/domain/types';
 import {
   currentSeasonFppg,
@@ -19,6 +19,7 @@ export function PlayerCard({
   player,
   game,
   selected,
+  playerLocked,
   reason,
   locked,
   busy,
@@ -29,6 +30,7 @@ export function PlayerCard({
   player: LineupPlayer;
   game?: Game;
   selected: boolean;
+  playerLocked: boolean;
   reason: string;
   locked: boolean;
   busy: boolean;
@@ -52,7 +54,9 @@ export function PlayerCard({
   return (
     <article
       id={id}
-      className={`player-card ${selected ? 'is-selected' : ''}`}
+      className={`player-card ${selected ? 'is-selected' : ''} ${
+        playerLocked ? 'is-player-locked' : ''
+      }`}
     >
       <div className="player-card-main">
         <button
@@ -94,17 +98,19 @@ export function PlayerCard({
         <button
           type="button"
           className={`player-toggle ${selected ? 'selected' : ''}`}
-          disabled={locked || busy || (!selected && !!reason)}
+          disabled={locked || playerLocked || busy || (!selected && !!reason)}
           onClick={onToggle}
           aria-pressed={selected}
-          aria-label={`${selected ? 'Remove' : 'Add'} ${player.name}${!selected && reason ? `: ${reason}` : ''}`}
+          aria-label={`${playerLocked ? 'Locked' : selected ? 'Remove' : 'Add'} ${player.name}${reason ? `: ${reason}` : ''}`}
         >
-          {selected ? (
+          {playerLocked ? (
+            <Lock size={17} aria-hidden="true" />
+          ) : selected ? (
             <X size={18} aria-hidden="true" />
           ) : (
             <Plus size={18} aria-hidden="true" />
           )}
-          {selected ? 'Remove' : 'Add'}
+          {playerLocked ? 'Locked' : selected ? 'Remove' : 'Add'}
         </button>
         <button
           type="button"
@@ -114,16 +120,24 @@ export function PlayerCard({
           View details <ChevronRight size={15} aria-hidden="true" />
         </button>
       </div>
-      {showStatus && (
+      {(showStatus || playerLocked) && (
         <div className="player-card-status">
           <span
             className={player.available === false ? 'unavailable' : undefined}
           >
-            {player.available === false
-              ? 'Unavailable'
-              : player.status.replaceAll('_', ' ')}
+            {playerLocked
+              ? 'Locked'
+              : player.available === false
+                ? 'Unavailable'
+                : player.status.replaceAll('_', ' ')}
           </span>
-          <span>{selected ? 'In your lineup' : reason}</span>
+          <span>
+            {playerLocked
+              ? 'Game started'
+              : selected
+                ? 'In your lineup'
+                : reason}
+          </span>
         </div>
       )}
     </article>

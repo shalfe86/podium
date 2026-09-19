@@ -24,6 +24,7 @@ export function PlayerBrowser({
   rosterSize,
   ids,
   locked,
+  isPlayerLocked,
   busy,
   reasonFor,
   onToggle,
@@ -40,6 +41,7 @@ export function PlayerBrowser({
   rosterSize: number;
   ids: string[];
   locked: boolean;
+  isPlayerLocked: (player: LineupPlayer) => boolean;
   busy: boolean;
   reasonFor: (player: LineupPlayer) => string;
   onToggle: (player: LineupPlayer) => void;
@@ -229,6 +231,7 @@ export function PlayerBrowser({
             player={p}
             game={games.find((g) => g.id === p.gameId)}
             selected={ids.includes(p.id)}
+            playerLocked={isPlayerLocked(p)}
             reason={reasonFor(p)}
             locked={locked}
             busy={busy}

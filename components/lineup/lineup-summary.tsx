@@ -50,6 +50,8 @@ export function LineupSummary({
   salary,
   averageSalary,
   locked,
+  hasLockedPlayers,
+  isPlayerLocked,
   busy,
   errors,
   saved,
@@ -64,6 +66,8 @@ export function LineupSummary({
   salary: number;
   averageSalary: number;
   locked: boolean;
+  hasLockedPlayers: boolean;
+  isPlayerLocked: (player: LineupPlayer) => boolean;
   busy: boolean;
   errors: string[];
   saved: boolean;
@@ -80,7 +84,13 @@ export function LineupSummary({
       <div className="panel-heading">
         <h2>Your starting nine</h2>
         <span className="pill">
-          {locked ? 'LOCKED' : saved && !dirty ? 'SUBMITTED' : 'DRAFT'}
+          {locked
+            ? 'LOCKED'
+            : hasLockedPlayers
+              ? 'LATE SWAP'
+              : saved && !dirty
+                ? 'SUBMITTED'
+                : 'DRAFT'}
         </span>
       </div>
       <div className="salary-head">
@@ -104,8 +114,12 @@ export function LineupSummary({
       </div>
       {ROSTER.map((slot, i) => {
         const p = players.find((player) => player.id === ids[i]);
+        const playerLocked = p ? isPlayerLocked(p) : false;
         return (
-          <div className="slot-row" key={i}>
+          <div
+            className={`slot-row ${playerLocked ? 'is-player-locked' : ''}`}
+            key={i}
+          >
             <span className="position">{slot}</span>
             <div className="slot-player">
               {p ? (
@@ -134,8 +148,13 @@ export function LineupSummary({
                   Select {slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}
                 </button>
               )}
+              {playerLocked && (
+                <span className="slot-lock-status">
+                  <Lock size={13} aria-hidden="true" /> Locked at kickoff
+                </span>
+              )}
             </div>
-            {ids[i] && !locked && (
+            {ids[i] && !locked && !playerLocked && (
               <button
                 type="button"
                 className="player-toggle"
@@ -187,10 +206,12 @@ export function LineupSummary({
         </button>
         <p className="member-sub">
           {locked
-            ? 'Submitted lineups are frozen for this week.'
-            : dirty && saved
-              ? 'You have unsaved changes. Submit to update your entry.'
-              : 'Nine unique players · $50,000 maximum'}
+            ? 'All games have started. The submitted lineup is frozen.'
+            : hasLockedPlayers
+              ? 'Started players are locked. Players in later games remain editable.'
+              : dirty && saved
+                ? 'You have unsaved changes. Submit to update your entry.'
+                : 'Nine unique players · $50,000 maximum'}
         </p>
       </div>
     </>
