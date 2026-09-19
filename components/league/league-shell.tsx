@@ -13,12 +13,14 @@ export function LeagueShell({
   active,
   items,
   connection,
+  pageClassName,
   children,
 }: {
   name: string;
   active: string;
   items: NavigationItem[];
   connection: string;
+  pageClassName?: string;
   children: ReactNode;
 }) {
   return (
@@ -63,7 +65,10 @@ export function LeagueShell({
           </div>
           <output className="connection-status">{connection}</output>
         </header>
-        <main className="page connected-page" id="league-content">
+        <main
+          className={`page connected-page${pageClassName ? ` ${pageClassName}` : ''}`}
+          id="league-content"
+        >
           {children}
         </main>
       </div>

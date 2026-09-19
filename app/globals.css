@@ -3702,6 +3702,34 @@ html {
 .player-select-workspace > .compact-lineup-summary {
   display: none;
 }
+.lineup-view-page {
+  position: relative;
+  isolation: isolate;
+}
+.lineup-view-page::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: -24px;
+  left: 50%;
+  width: min(100vw, 1500px);
+  height: 500px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, #06132105 0%, #06132138 48%, #061321f2 100%),
+    url('/podium-football-hero.png');
+  background-repeat: no-repeat;
+  background-position: top right;
+  background-size: cover;
+  opacity: 0.78;
+  -webkit-mask-image: linear-gradient(180deg, #000 0 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0 62%, transparent 100%);
+}
+.lineup-view-page > * {
+  position: relative;
+  z-index: 1;
+}
 .player-select {
   width: min(100%, 1040px);
   margin: 0 auto;
@@ -3724,7 +3752,8 @@ html {
   overflow: hidden;
   border-bottom: 1px solid #1f83d45c;
   background:
-    linear-gradient(90deg, #061420 0%, #08213bdb 55%, #061622b8 100%),
+    linear-gradient(90deg, #061420d9 0%, #08213bc7 55%, #061622a6 100%),
+    url('/podium-football-hero.png') top right / cover no-repeat,
     repeating-linear-gradient(104deg, transparent 0 34px, #1c83d314 36px 38px);
 }
 .player-select-hero::before {
@@ -4008,6 +4037,13 @@ html {
 }
 
 @media (max-width: 760px) {
+  .lineup-view-page::before {
+    top: -18px;
+    height: 430px;
+    width: 100vw;
+    background-position: 68% top;
+    background-size: auto 410px;
+  }
   .player-select {
     border-inline: 0;
     border-radius: 0;
