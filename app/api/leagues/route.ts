@@ -29,7 +29,6 @@ export async function GET() {
       db
         .from('slates')
         .select('id,season,week,status,lock_at')
-        .neq('status', 'final')
         .order('lock_at', { ascending: true })
         .limit(100),
     ]);
@@ -142,10 +141,9 @@ export async function GET() {
     const currentPeriod = {
       season:
         activeSlate?.season ??
-        games.data?.[0]?.season ??
         memberships.data?.[0]?.leagues?.[0]?.current_season ??
         null,
-      week: activeSlate?.week ?? games.data?.[0]?.week ?? null,
+      week: activeSlate?.week ?? null,
       status: activeSlate?.status ?? null,
       lockAt: activeSlate?.lock_at ?? null,
       lineupsOpen: Boolean(
@@ -165,8 +163,7 @@ export async function GET() {
       leagues: dashboardLeagues,
       upcomingGames: games.data ?? [],
       activeSlate,
-      preparingWeek:
-        activeSlate?.week ?? games.data?.[0]?.week ?? null,
+      preparingWeek: activeSlate?.week ?? null,
       currentPeriod,
       rosterSize: ROSTER.length,
     });
