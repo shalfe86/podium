@@ -879,6 +879,8 @@ function ConnectedLeagueView({
       pageClassName={
         tab === 'live'
           ? 'game-day-view'
+          : tab === 'standings'
+            ? 'standings-view-page'
           : tab === 'lineup'
             ? 'lineup-view-page'
             : undefined
@@ -1017,22 +1019,26 @@ function ConnectedLeagueView({
         )}
       {tab !== 'live' && (
         <section
-          className={`league-summary ${tab === 'lineup' ? 'lineup-overview' : ''}`}
+          className={`league-summary ${tab === 'lineup' ? 'lineup-overview' : ''} ${tab === 'standings' ? 'standings-summary' : ''}`}
           aria-label="League overview"
         >
           <article>
+            {tab === 'standings' && <span className="standings-summary-icon"><Users size={15} /></span>}
             <span>Members</span>
             <strong>{data.members.length}</strong>
           </article>
           <article>
+            {tab === 'standings' && <span className="standings-summary-icon"><Trophy size={15} /></span>}
             <span>Your Podium Points</span>
             <strong>{userSeasonPoints}</strong>
           </article>
           <article>
+            {tab === 'standings' && <span className="standings-summary-icon"><CalendarDays size={15} /></span>}
             <span>Current week</span>
             <strong>{active ? `Week ${active.week}` : 'Not published'}</strong>
           </article>
           <article>
+            {tab === 'standings' && <span className="standings-summary-icon"><Activity size={15} /></span>}
             <span>Contest status</span>
             <strong>{active ? phase : 'Preparing'}</strong>
           </article>
@@ -1460,7 +1466,7 @@ function ConnectedLeagueView({
       {tab === 'standings' && (
         <section className="panel">
           <div className="panel-heading">
-            <h2>Season standings</h2>
+            <h2>Season Standings</h2>
             <span className="muted">Finalized weeks only</span>
           </div>
           <div className="table-wrap">
@@ -1470,6 +1476,7 @@ function ConnectedLeagueView({
             >
               <thead>
                 <tr>
+                  <th scope="col">#</th>
                   <th scope="col">MEMBER</th>
                   <th scope="col">POINTS</th>
                   <th scope="col">WINS</th>
@@ -1500,8 +1507,14 @@ function ConnectedLeagueView({
                   .sort((a, b) => b.points - a.points || b.total - a.total)
                   .map((m, index) => (
                     <tr key={m.id}>
+                      <td data-label="#">#{index + 1}</td>
                       <td data-label="Member" data-primary="true">
-                        #{index + 1} · {m.name}
+                        <span className="standings-member">
+                          <span className="standings-member-avatar" aria-hidden="true">
+                            {m.name.trim().charAt(0).toUpperCase() || '?'}
+                          </span>
+                          <span>{m.name}</span>
+                        </span>
                       </td>
                       <td data-label="Points" className="gold">
                         {m.points}

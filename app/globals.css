@@ -3824,6 +3824,101 @@ html {
   position: relative;
   z-index: 1;
 }
+.standings-view-page {
+  position: relative;
+  isolation: isolate;
+}
+.standings-view-page::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: -24px;
+  left: 50%;
+  width: min(100vw, 1500px);
+  height: 430px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, #06132105 0%, #0613213d 45%, #061321f5 100%),
+    url('/podium-football-hero.png');
+  background-repeat: no-repeat;
+  background-position: top right;
+  background-size: cover;
+  opacity: 0.72;
+  -webkit-mask-image: linear-gradient(180deg, #000 0 65%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0 65%, transparent 100%);
+}
+.standings-view-page > * {
+  position: relative;
+  z-index: 1;
+}
+.standings-view-page .league-summary {
+  margin-bottom: 16px;
+  border-color: #294965;
+  background: #0c1b2ae8;
+  box-shadow: 0 14px 36px #0003;
+}
+.standings-view-page .league-summary article {
+  min-height: 78px;
+  padding: 13px 16px;
+  gap: 4px;
+}
+.standings-summary-icon {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #5ab8ff;
+  background: #123452;
+}
+.standings-view-page .league-summary strong {
+  color: #edf7ff;
+  font-size: 20px;
+}
+.standings-view-page > .panel {
+  overflow: hidden;
+  border-color: #294965;
+  background: #0b1927e8;
+  box-shadow: 0 16px 42px #0004;
+}
+.standings-view-page > .panel .panel-heading {
+  padding: 16px 18px;
+  border-bottom: 1px solid #29445c;
+}
+.standings-view-page .standings-table th {
+  padding: 11px 14px;
+  background: #102235;
+  color: #8eabc8;
+}
+.standings-view-page .standings-table td {
+  padding: 12px 14px;
+  border-top-color: #20394f;
+}
+.standings-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.standings-member-avatar {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #46749a;
+  border-radius: 50%;
+  background: #162f47;
+  color: #d4edff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.standings-view-page .standings-table td[data-label='Points'] {
+  color: #4db2ff;
+  font-weight: 750;
+}
 .player-select {
   width: min(100%, 1040px);
   margin: 0 auto;
@@ -4123,6 +4218,13 @@ html {
     top: -18px;
     height: 430px;
     width: 100vw;
+    background-position: 68% top;
+    background-size: auto 410px;
+  }
+  .standings-view-page::before {
+    top: -18px;
+    width: 100vw;
+    height: 420px;
     background-position: 68% top;
     background-size: auto 410px;
   }
