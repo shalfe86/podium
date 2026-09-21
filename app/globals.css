@@ -3919,6 +3919,120 @@ html {
   color: #4db2ff;
   font-weight: 750;
 }
+.standings-view-page .season-standings-table {
+  display: table;
+  min-width: 350px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.standings-view-page .season-standings-table thead {
+  position: static;
+  display: table-header-group;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: nowrap;
+}
+.standings-view-page .season-standings-table tbody {
+  display: table-row-group;
+  width: auto;
+  white-space: nowrap;
+}
+.standings-view-page .season-standings-table tr {
+  display: table-row;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.standings-view-page .season-standings-table th {
+  height: 25px;
+  padding: 4px 3px;
+  border: 0;
+  background: transparent;
+  font-size: 9px;
+  line-height: 1;
+  text-transform: none;
+}
+.standings-view-page .season-standings-table td {
+  display: table-cell;
+  height: 44px;
+  min-width: 0;
+  padding: 7px 3px;
+  border-top: 1px solid #29445c;
+  border-bottom: 1px solid #20394f;
+  background: #102235cc;
+  font-size: 11px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.standings-view-page .season-standings-table td::before {
+  content: none;
+}
+.standings-view-page .season-standings-table td[data-primary='true'] {
+  font-weight: 650;
+}
+.standings-view-page .season-standings-table th:nth-child(1),
+.standings-view-page .season-standings-table td:nth-child(1) {
+  width: 7%;
+  padding-left: 7px;
+}
+.standings-view-page .season-standings-table th:nth-child(2),
+.standings-view-page .season-standings-table td:nth-child(2) {
+  width: 29%;
+}
+.standings-view-page .season-standings-table th:nth-child(3),
+.standings-view-page .season-standings-table td:nth-child(3) {
+  width: 12%;
+}
+.standings-view-page .season-standings-table th:nth-child(4),
+.standings-view-page .season-standings-table td:nth-child(4) {
+  width: 9%;
+}
+.standings-view-page .season-standings-table th:nth-child(5),
+.standings-view-page .season-standings-table td:nth-child(5) {
+  width: 14%;
+}
+.standings-view-page .season-standings-table th:nth-child(6),
+.standings-view-page .season-standings-table td:nth-child(6) {
+  width: 11%;
+}
+.standings-view-page .season-standings-table th:nth-child(7),
+.standings-view-page .season-standings-table td:nth-child(7) {
+  width: 18%;
+  padding-right: 7px;
+  text-align: right;
+}
+.standings-view-page .season-standings-table tbody td:first-child {
+  border-left: 1px solid #29445c;
+  border-radius: 7px 0 0 7px;
+}
+.standings-view-page .season-standings-table tbody td:last-child {
+  border-right: 1px solid #29445c;
+  border-radius: 0 7px 7px 0;
+}
+.standings-view-page .season-standings-table .standings-member {
+  width: 100%;
+  gap: 5px;
+  overflow: hidden;
+}
+.standings-view-page .season-standings-table .standings-member-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.standings-member-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .player-select {
   width: min(100%, 1040px);
   margin: 0 auto;

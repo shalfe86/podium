@@ -1471,18 +1471,18 @@ function ConnectedLeagueView({
           </div>
           <div className="table-wrap">
             <table
-              className="standings-table responsive-table"
+              className="standings-table responsive-table season-standings-table"
               aria-label="Season standings"
             >
               <thead>
                 <tr>
                   <th scope="col">#</th>
-                  <th scope="col">MEMBER</th>
-                  <th scope="col">POINTS</th>
-                  <th scope="col">WINS</th>
-                  <th scope="col">SCORING FINISHES</th>
-                  <th scope="col">WEEKS</th>
-                  <th scope="col">TOTAL FPTS</th>
+                  <th scope="col">Member</th>
+                  <th scope="col">Points</th>
+                  <th scope="col">Wins</th>
+                  <th scope="col">Finishes</th>
+                  <th scope="col">Weeks</th>
+                  <th scope="col">Total FP</th>
                 </tr>
               </thead>
               <tbody>
@@ -1513,14 +1513,14 @@ function ConnectedLeagueView({
                           <span className="standings-member-avatar" aria-hidden="true">
                             {m.name.trim().charAt(0).toUpperCase() || '?'}
                           </span>
-                          <span>{m.name}</span>
+                          <span className="standings-member-name">{m.name}</span>
                         </span>
                       </td>
                       <td data-label="Points" className="gold">
                         {m.points}
                       </td>
                       <td data-label="Wins">{m.wins}</td>
-                      <td data-label="Scoring finishes">{m.finishes}</td>
+                      <td data-label="Finishes">{m.finishes}</td>
                       <td data-label="Weeks">{m.weeks}</td>
                       <td data-label="Total FP">{m.total.toFixed(2)}</td>
                     </tr>
