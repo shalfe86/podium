@@ -56,6 +56,8 @@ export function PlayerCard({
       id={id}
       className={`player-card ${selected ? 'is-selected' : ''} ${
         playerLocked ? 'is-player-locked' : ''
+      } ${player.availabilityDesignation === 'questionable' ? 'has-questionable' : ''} ${
+        player.availabilityDesignation === 'out' ? 'has-out' : ''
       }`}
     >
       <div className="player-card-main">

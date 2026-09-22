@@ -301,7 +301,7 @@ const availabilityRows = [...playerRows, ...dstRows].map((player) => {
     provider_id: 'espn',
     provider_updated_at: null,
     captured_at: now,
-    metadata: { source: 'roster' },
+    metadata: { source: 'roster', raw_status_type: source?.athlete.status?.type ?? null },
   };
 });
 for (const batch of batches(availabilityRows)) {
