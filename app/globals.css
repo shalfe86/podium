@@ -2899,6 +2899,30 @@ html {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+.availability-badge {
+  display: inline-flex !important;
+  width: fit-content;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 10px !important;
+  font-weight: 800;
+  line-height: 1.1 !important;
+  letter-spacing: 0.04em;
+}
+.availability-badge.questionable {
+  color: #f2c763 !important;
+  background: #5c431a66;
+}
+.availability-badge.doubtful {
+  color: #f5a35f !important;
+  background: #61321766;
+}
+.availability-badge.out {
+  color: #f47e88 !important;
+  background: #58242a66;
+}
 .lineup-workspace .position {
   flex-shrink: 0;
 }

@@ -90,6 +90,8 @@ export interface Player {
   projectionConfidence?: number | null;
   projectionSummary?: string | null;
   status: string;
+  availabilityDesignation?: AvailabilityStatus | null;
+  availabilityRawStatus?: string | null;
   number: number;
   available?: boolean;
   stats: Stats;

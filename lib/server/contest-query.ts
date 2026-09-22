@@ -7,6 +7,7 @@ import {
   type OpponentTeamHistoryRow,
 } from '@/lib/domain/opponent-rank';
 import { canonicalTeamId } from '@/lib/domain/salary';
+import type { AvailabilityStatus } from '@/lib/domain/types';
 
 /** Existing response names are stable; privileged model/provider payloads stay server-side. */
 export const CONTEST_SELECT = {
@@ -128,7 +129,7 @@ async function loadCurrentSeasonFppg(
     .eq('id', slate)
     .maybeSingle();
   if (metaError || !meta)
-    return { season: null, averages: new Map<string, number>() };
+    return { season: null, week: null, averages: new Map<string, number>() };
 
   const playerIds = pool
     .map((row) => row.player_id)
@@ -206,7 +207,46 @@ async function loadCurrentSeasonFppg(
     const total = teamTotals.get(teamId);
     if (total?.games) averages.set(playerId, total.points / total.games);
   }
-  return { season: meta.season, averages };
+  return { season: meta.season, week: meta.week, averages };
+}
+
+async function loadLatestAvailability(
+  db: SupabaseClient,
+  season: number | null,
+  week: number | null,
+) {
+  const latest = new Map<string, {
+    status: AvailabilityStatus;
+    injury_status: string | null;
+    captured_at: string;
+  }>();
+  if (season === null || week === null) return latest;
+  const { data: newest, error: newestError } = await db
+    .from('player_availability_snapshots')
+    .select('captured_at')
+    .eq('season', season)
+    .eq('week', week)
+    .order('captured_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (newestError) throw newestError;
+  if (!newest) return latest;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('player_availability_snapshots')
+      .select('player_id,status,injury_status,captured_at')
+      .eq('season', season)
+      .eq('week', week)
+      .eq('captured_at', newest.captured_at)
+      .range(from, from + 999);
+    if (error) throw error;
+    for (const row of data ?? []) latest.set(row.player_id, {
+      status: row.status as AvailabilityStatus,
+      injury_status: row.injury_status,
+      captured_at: row.captured_at,
+    });
+    if (!data || data.length < 1000) return latest;
+  }
 }
 
 export async function loadContest(
@@ -274,6 +314,9 @@ export async function loadContest(
     loadOpponentRanks(db, slate),
     loadCurrentSeasonFppg(db, slate, pool),
   ]);
+  const latestAvailability = await loadLatestAvailability(
+    db, currentSeasonHistory.season, currentSeasonHistory.week,
+  );
 
   return {
     season: currentSeasonHistory.season,
@@ -294,6 +337,7 @@ export async function loadContest(
         ...publicDetail,
         current_season_fppg:
           currentSeasonHistory.averages.get(String(row.player_id)) ?? null,
+        current_availability: latestAvailability.get(String(row.player_id)) ?? null,
         opponent_rank:
           opponentRanks.get(`${opponent}|${player.position}`) ??
           publicDetail.opponent_rank,

@@ -4,6 +4,7 @@ import { Check, Lock, X } from 'lucide-react';
 import { useId } from 'react';
 import { ROSTER } from '@/lib/domain/scoring';
 import type { LineupPlayer } from './player-detail-drawer';
+import { AvailabilityBadge } from './availability-badge';
 
 export function CompactLineupSummary({
   remaining,
@@ -148,6 +149,7 @@ export function LineupSummary({
                   Select {slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}
                 </button>
               )}
+              {p && <AvailabilityBadge status={p.availabilityDesignation} rawStatus={p.availabilityRawStatus} />}
               {playerLocked && (
                 <span className="slot-lock-status">
                   <Lock size={13} aria-hidden="true" /> Locked at kickoff

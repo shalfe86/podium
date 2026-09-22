@@ -27,7 +27,8 @@ import {
 import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import type { NavigationItem } from '@/components/mobile/mobile-nav';
-import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import type { AvailabilityStatus, DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import { availabilityDesignation } from '@/lib/domain/availability';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
@@ -76,6 +77,11 @@ type Contest = {
     opponent_rank: number | null;
     projection_confidence?: number | null;
     projection_summary?: string | null;
+    current_availability?: {
+      status: AvailabilityStatus;
+      injury_status: string | null;
+      captured_at: string;
+    } | null;
     game_id: string;
     nfl_players: {
       name: string;
@@ -505,9 +511,11 @@ function ConnectedLeagueView({
         projectionConfidence: p.projection_confidence,
         projectionSummary: p.projection_summary,
         status:
-          availability?.availability_status ??
-          p.nfl_players.injury_status ??
-          'active',
+          p.current_availability?.status ?? availability?.availability_status ?? 'active',
+        availabilityDesignation: availabilityDesignation(
+          p.current_availability?.status,
+        ),
+        availabilityRawStatus: p.current_availability?.injury_status ?? null,
         number: p.nfl_players.jersey_number ?? 0,
         available:
           p.nfl_players.active && (availability?.available_for_game ?? true),

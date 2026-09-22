@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { canonicalTeamId } from '../lib/domain/salary';
+import { normalizeEspnAvailability } from '../lib/domain/availability';
 
 type Team = { id: string; abbreviation: string; displayName: string };
 type Event = {
@@ -102,21 +103,6 @@ function playerUuid(id: string) {
   const hex = bytes.toString('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
-function availability(type?: string) {
-  const value = type?.toLowerCase() ?? '';
-  if (value === 'active') return { status: 'active', available: true };
-  if (value.includes('out')) return { status: 'out', available: false };
-  if (value.includes('injured'))
-    return { status: 'injured_reserve', available: false };
-  if (value.includes('suspend'))
-    return { status: 'suspended', available: false };
-  if (value.includes('inactive') || value.includes('practice'))
-    return { status: 'inactive', available: false };
-  if (value.includes('question') || value.includes('day-to-day'))
-    return { status: 'questionable', available: true };
-  if (value.includes('doubt')) return { status: 'doubtful', available: true };
-  return { status: 'unknown', available: true };
-}
 function status(event: Event) {
   const state = event.status?.type?.state;
   const name = event.status?.type?.name?.toLowerCase() ?? '';
@@ -196,7 +182,7 @@ const eligible = [...players.values()].filter(({ athlete }) =>
   ['QB', 'RB', 'WR', 'TE'].includes(athlete.position?.abbreviation ?? ''),
 );
 const playerRows = eligible.map(({ athlete, team }) => {
-  const state = availability(athlete.status?.type);
+  const state = normalizeEspnAvailability(athlete.status?.type ?? athlete.status?.name);
   return {
     id: playerUuid(athlete.id),
     provider: 'espn',
@@ -302,7 +288,7 @@ const availabilityRows = [...playerRows, ...dstRows].map((player) => {
   const source = eligible.find(
     ({ athlete }) => athlete.id === player.provider_id,
   );
-  const state = availability(source?.athlete.status?.type);
+  const state = normalizeEspnAvailability(source?.athlete.status?.type ?? source?.athlete.status?.name);
   return {
     player_id: player.id,
     team_id: player.team_id,

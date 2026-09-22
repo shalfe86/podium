@@ -62,7 +62,7 @@ export function PlayerDetailDrawer({
                 <dd>
                   {player.available === false
                     ? 'Unavailable'
-                    : player.status.replaceAll('_', ' ')}
+                    : player.availabilityDesignation?.replaceAll('_', ' ') ?? 'No designation'}
                 </dd>
               </div>
               <div>

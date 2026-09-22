@@ -10,6 +10,10 @@
     {
       "path": "/api/cron/history?sweep=tuesday",
       "schedule": "0 6 * * 2"
+    },
+    {
+      "path": "/api/cron/availability",
+      "schedule": "0 */3 * * 0,2,3,4,5,6"
     }
   ]
 }

@@ -2,6 +2,7 @@
 
 import { ChevronRight, Lock, Plus, X } from 'lucide-react';
 import type { Game } from '@/lib/domain/types';
+import { AvailabilityBadge } from './availability-badge';
 import {
   currentSeasonFppg,
   kickoffLabel,
@@ -48,8 +49,7 @@ export function PlayerCard({
   const showStatus =
     selected ||
     !!reason ||
-    player.available === false ||
-    player.status !== 'active';
+    player.available === false;
 
   return (
     <article
@@ -79,6 +79,7 @@ export function PlayerCard({
             {player.position} · {player.team} vs {player.opponent}
           </span>
           <span>{kickoffLabel(game)}</span>
+          <AvailabilityBadge status={player.availabilityDesignation} rawStatus={player.availabilityRawStatus} />
           <span className={opponentRankClass(player.opponentRank)}>
             OPRK {player.opponentRank ?? '—'}
           </span>
@@ -129,7 +130,7 @@ export function PlayerCard({
               ? 'Locked'
               : player.available === false
                 ? 'Unavailable'
-                : player.status.replaceAll('_', ' ')}
+                : selected ? 'Selected' : ''}
           </span>
           <span>
             {playerLocked
