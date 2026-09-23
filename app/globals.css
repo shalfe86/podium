@@ -4222,7 +4222,7 @@ html {
   border-color: #41576b;
   background: linear-gradient(120deg, #111d28, #0a141d);
 }
-.player-select .player-card.has-questionable {
+.player-select .player-card.has-amber-warning {
   border: 2px solid #d6a746;
   box-shadow: 0 0 0 2px #d6a74618, 0 0 16px #d6a74616;
 }

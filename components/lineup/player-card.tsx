@@ -2,6 +2,7 @@
 
 import { ChevronRight, Lock, Plus, X } from 'lucide-react';
 import type { Game } from '@/lib/domain/types';
+import { availabilityWarningLabel } from '@/lib/domain/availability';
 import { AvailabilityBadge } from './availability-badge';
 import {
   currentSeasonFppg,
@@ -50,14 +51,15 @@ export function PlayerCard({
     selected ||
     !!reason ||
     player.available === false;
+  const warning = availabilityWarningLabel(player.availabilityStatus, player.availabilityRawStatus);
 
   return (
     <article
       id={id}
       className={`player-card ${selected ? 'is-selected' : ''} ${
         playerLocked ? 'is-player-locked' : ''
-      } ${player.availabilityDesignation === 'questionable' ? 'has-questionable' : ''} ${
-        player.availabilityDesignation === 'out' ? 'has-out' : ''
+      } ${player.availabilityStatus === 'questionable' || warning === 'DAY-TO-DAY' ? 'has-amber-warning' : ''} ${
+        player.availabilityStatus === 'out' ? 'has-out' : ''
       }`}
     >
       <div className="player-card-main">
@@ -81,7 +83,7 @@ export function PlayerCard({
             {player.position} · {player.team} vs {player.opponent}
           </span>
           <span>{kickoffLabel(game)}</span>
-          <AvailabilityBadge status={player.availabilityDesignation} rawStatus={player.availabilityRawStatus} />
+          <AvailabilityBadge status={player.availabilityStatus} rawStatus={player.availabilityRawStatus} />
           <span className={opponentRankClass(player.opponentRank)}>
             OPRK {player.opponentRank ?? '—'}
           </span>

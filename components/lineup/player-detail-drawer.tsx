@@ -1,7 +1,7 @@
 'use client';
 
 import type { Game, Player } from '@/lib/domain/types';
-import { availabilityLabel } from '@/lib/domain/availability';
+import { availabilityDisplayLabel } from '@/lib/domain/availability';
 import {
   Sheet,
   SheetContent,
@@ -61,8 +61,7 @@ export function PlayerDetailDrawer({
               <div>
                 <dt>Availability</dt>
                 <dd>
-                  {availabilityLabel(player.availabilityDesignation, player.availabilityRawStatus) ??
-                    'No designation'}
+                  {availabilityDisplayLabel(player.availabilityStatus, player.availabilityRawStatus)}
                 </dd>
               </div>
               <div>

@@ -149,7 +149,7 @@ export function LineupSummary({
                   Select {slot === 'FLEX' ? 'RB, WR, or TE' : `a ${slot}`}
                 </button>
               )}
-              {p && <AvailabilityBadge status={p.availabilityDesignation} rawStatus={p.availabilityRawStatus} />}
+              {p && <AvailabilityBadge status={p.availabilityStatus} rawStatus={p.availabilityRawStatus} />}
               {playerLocked && (
                 <span className="slot-lock-status">
                   <Lock size={13} aria-hidden="true" /> Locked at kickoff

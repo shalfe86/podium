@@ -28,7 +28,6 @@ import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import type { NavigationItem } from '@/components/mobile/mobile-nav';
 import type { AvailabilityStatus, DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
-import { availabilityDesignation } from '@/lib/domain/availability';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
@@ -512,9 +511,7 @@ function ConnectedLeagueView({
         projectionSummary: p.projection_summary,
         status:
           p.current_availability?.status ?? availability?.availability_status ?? 'active',
-        availabilityDesignation: availabilityDesignation(
-          p.current_availability?.status,
-        ),
+        availabilityStatus: p.current_availability?.status ?? null,
         availabilityRawStatus: p.current_availability?.injury_status ?? null,
         number: p.nfl_players.jersey_number ?? 0,
         available:
