@@ -1,12 +1,30 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { normalizeEspnAvailability } from '@/lib/domain/availability';
+import { normalizeEspnAvailability, resolveAvailability } from '@/lib/domain/availability';
 
 type Athlete = {
   id: string;
   status?: { type?: string; name?: string };
 };
 type Roster = { athletes?: Array<Athlete | { items?: Athlete[] }> };
+type Injury = {
+  status?: string;
+  date?: string;
+  athlete?: { id?: string; links?: { href?: string; rel?: string[] }[] };
+  type?: { description?: string };
+  details?: { type?: string; location?: string; detail?: string; side?: string; returnDate?: string };
+};
+type InjuryReport = {
+  season?: { year?: number; type?: number };
+  injuries?: { id: string; injuries: Injury[] }[];
+};
+
+function athleteId(injury: Injury) {
+  if (injury.athlete?.id) return injury.athlete.id;
+  // This feed omits athlete.id but supplies the provider ID in its structured player link.
+  const link = injury.athlete?.links?.find((item) => item.rel?.includes('playercard'));
+  return link?.href?.match(/\/player\/_\/id\/(\d+)(?:\/|$)/)?.[1];
+}
 type PoolPlayer = {
   player_id: string;
   nfl_players: {
@@ -59,6 +77,25 @@ export async function refreshSlateAvailability(
 
   const base = (process.env.ESPN_API_BASE ??
     'https://site.api.espn.com/apis/site/v2/sports/football/nfl').replace(/\/$/, '');
+  const injuryResponse = await fetch(`${base}/injuries`, {
+    cache: 'no-store', signal: AbortSignal.timeout(20_000),
+  });
+  if (!injuryResponse.ok) throw new Error(`ESPN injuries failed (${injuryResponse.status})`);
+  const report = await injuryResponse.json() as InjuryReport;
+  // Never turn a failed/malformed or different-season report into healthy snapshots.
+  if (report.season?.year !== slate.season || report.season.type !== 2 || !Array.isArray(report.injuries))
+    throw new Error('ESPN injury report does not match the current regular season');
+  const injuries = new Map<string, Injury>();
+  for (const team of report.injuries) {
+    for (const injury of team.injuries) {
+      const id = athleteId(injury);
+      if (!id) throw new Error('ESPN injury report is missing an athlete provider ID');
+      const key = `${team.id}:${id}`;
+      const previous = injuries.get(key);
+      if (!previous || Date.parse(injury.date ?? '') > Date.parse(previous.date ?? ''))
+        injuries.set(key, injury);
+    }
+  }
   const rosters: { teamId: string; result: Roster }[] = [];
   for (let from = 0; from < requiredTeams.length; from += 8) {
     const batch = await Promise.all(requiredTeams.slice(from, from + 8).map(async (teamId) => {
@@ -88,22 +125,38 @@ export async function refreshSlateAvailability(
   const capturedAt = new Date().toISOString();
   const rows = players.map((player) => {
     const source = athletes.get(`${player.nfl_players.team_id}:${player.nfl_players.provider_id}`);
+    const injury = injuries.get(`${teamIds.get(player.nfl_players.team_id)}:${player.nfl_players.provider_id}`);
+    const rosterRaw = source?.status?.name ?? source?.status?.type ?? null;
+    const injuryRaw = injury?.status ?? injury?.type?.description ?? null;
+    const injuryLabel = resolveAvailability(null, injuryRaw).label;
+    const gameDesignation = ['OUT', 'INACTIVE', 'DOUBTFUL', 'QUESTIONABLE', 'DAY-TO-DAY'].includes(injuryLabel);
+    const rosterState = normalizeEspnAvailability(source?.status?.type ?? rosterRaw ?? undefined);
+    const injuryState = normalizeEspnAvailability(injuryRaw ?? undefined);
     const state = player.nfl_players.position === 'DST'
       ? { status: 'active', available: true }
-      : normalizeEspnAvailability(source?.status?.type ?? source?.status?.name);
+      : gameDesignation ? injuryState
+      : !rosterState.available ? rosterState
+      : !injuryState.available ? injuryState
+      : source ? { status: 'active', available: true } : { status: 'unknown', available: true };
     return {
       player_id: player.player_id,
       team_id: player.nfl_players.team_id,
       season: slate.season,
       week: slate.week,
       status: state.status,
-      injury_status: source?.status?.name ?? null,
+      injury_status: injuryLabel === 'ACTIVE' ? null : injuryRaw,
       practice_status: null,
       available_for_game: state.available,
       provider_id: 'espn',
-      provider_updated_at: null,
+      provider_updated_at: injury?.date && Number.isFinite(Date.parse(injury.date))
+        ? new Date(injury.date).toISOString() : null,
       captured_at: capturedAt,
-      metadata: { source: 'roster', raw_status_type: source?.status?.type ?? null },
+      metadata: {
+        source: 'espn', injury_source: `${base}/injuries`,
+        roster_status: rosterRaw, roster_status_type: source?.status?.type ?? null,
+        injury_status_raw: injuryRaw, injury_detail: injury?.details ?? null,
+        practice_squad: resolveAvailability(rosterRaw).practiceSquad,
+      },
     };
   });
   for (let from = 0; from < rows.length; from += 200) {

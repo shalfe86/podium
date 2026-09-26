@@ -80,6 +80,7 @@ type Contest = {
       status: AvailabilityStatus;
       injury_status: string | null;
       captured_at: string;
+      practice_squad?: boolean;
     } | null;
     game_id: string;
     nfl_players: {
@@ -513,6 +514,7 @@ function ConnectedLeagueView({
           p.current_availability?.status ?? availability?.availability_status ?? 'active',
         availabilityStatus: p.current_availability?.status ?? null,
         availabilityRawStatus: p.current_availability?.injury_status ?? null,
+        availabilityPracticeSquad: p.current_availability?.practice_squad ?? false,
         number: p.nfl_players.jersey_number ?? 0,
         available:
           p.nfl_players.active && (availability?.available_for_game ?? true),

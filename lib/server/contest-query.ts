@@ -219,12 +219,13 @@ async function loadLatestAvailability(
     status: AvailabilityStatus;
     injury_status: string | null;
     captured_at: string;
+    practice_squad: boolean;
   }>();
   if (season === null || week === null) return latest;
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from('player_availability_snapshots')
-      .select('player_id,status,injury_status,captured_at')
+      .select('player_id,status,injury_status,captured_at,metadata')
       .eq('season', season)
       .eq('week', week)
       .order('captured_at', { ascending: false })
@@ -235,6 +236,7 @@ async function loadLatestAvailability(
       status: row.status as AvailabilityStatus,
       injury_status: row.injury_status,
       captured_at: row.captured_at,
+      practice_squad: row.metadata?.practice_squad === true,
     });
     if (!data || data.length < 1000) return latest;
   }

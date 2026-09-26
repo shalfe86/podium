@@ -92,6 +92,7 @@ export interface Player {
   status: string;
   availabilityStatus?: AvailabilityStatus | null;
   availabilityRawStatus?: string | null;
+  availabilityPracticeSquad?: boolean;
   number: number;
   available?: boolean;
   stats: Stats;
