@@ -20,30 +20,36 @@ export function normalizeEspnAvailability(type?: string) {
   return { status: 'unknown' as AvailabilityStatus, available: true };
 }
 
-function usefulRawStatus(rawStatus?: string | null) {
-  const raw = rawStatus?.trim();
-  if (!raw || ['news', 'unknown', 'n/a', 'none'].includes(raw.toLowerCase()))
-    return null;
-  return raw.replaceAll(/[-_]/g, ' ').toUpperCase().replace('DAY TO DAY', 'DAY-TO-DAY');
+/** Resolve the two fields from the same current-week snapshot, never catalog status. */
+export function resolveAvailability(status?: string | null, injuryStatus?: string | null) {
+  const values = [status, injuryStatus].map((value) =>
+    value?.trim().toLowerCase().replace(/[-_]+/g, ' ') ?? '',
+  );
+  const has = (pattern: RegExp) => values.some((value) => pattern.test(value));
+  let label: string;
+  if (has(/^(practice squad|ps)$/)) label = 'PRACTICE SQUAD';
+  else if (has(/^(pup|physically unable)/)) label = 'PUP';
+  else if (has(/^(ir|injured reserve)/)) label = 'IR';
+  else if (has(/^suspend/)) label = 'SUSPENDED';
+  else if (has(/^inactive$/)) label = 'INACTIVE';
+  else if (has(/^(out|o)( |$)/)) label = 'OUT';
+  else if (has(/^(doubtful|d)( |$)/)) label = 'DOUBTFUL';
+  else if (has(/^(questionable|q)( |$)/)) label = 'QUESTIONABLE';
+  else if (has(/^(day to day|dtd)$/)) label = 'DAY-TO-DAY';
+  else if (has(/^active$/)) label = 'ACTIVE';
+  else label = status ? 'UNKNOWN' : 'STATUS UNAVAILABLE';
+  const tone = ['QUESTIONABLE', 'DAY-TO-DAY'].includes(label) ? 'questionable'
+    : label === 'DOUBTFUL' ? 'doubtful'
+    : ['OUT', 'IR', 'PUP', 'SUSPENDED', 'INACTIVE', 'PRACTICE SQUAD'].includes(label) ? 'out'
+    : null;
+  return { label, tone, practiceSquad: label === 'PRACTICE SQUAD' };
 }
 
 export function availabilityDisplayLabel(
   status: AvailabilityStatus | null | undefined,
   rawStatus?: string | null,
 ) {
-  if (!status) return 'STATUS UNAVAILABLE';
-  const raw = rawStatus?.trim().toLowerCase();
-  const rawLabel = usefulRawStatus(rawStatus);
-  if (raw === 'day-to-day' && (status === 'unknown' || status === 'active'))
-    return rawLabel!;
-  if ((raw === 'practice-squad' || raw === 'practice squad') &&
-      (status === 'inactive' || status === 'unknown'))
-    return rawLabel!;
-  if (status === 'unknown') return rawLabel ?? 'UNKNOWN';
-  if (status === 'active') return 'ACTIVE';
-  if (status === 'injured_reserve')
-    return raw?.includes('pup') || raw?.includes('physically unable') ? 'PUP' : 'IR';
-  return status.replaceAll('_', ' ').toUpperCase();
+  return resolveAvailability(status, rawStatus).label;
 }
 
 export function availabilityWarningLabel(

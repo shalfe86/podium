@@ -2,7 +2,7 @@
 
 import { ChevronRight, Lock, Plus, X } from 'lucide-react';
 import type { Game } from '@/lib/domain/types';
-import { availabilityWarningLabel } from '@/lib/domain/availability';
+import { resolveAvailability } from '@/lib/domain/availability';
 import { AvailabilityBadge } from './availability-badge';
 import {
   currentSeasonFppg,
@@ -51,15 +51,15 @@ export function PlayerCard({
     selected ||
     !!reason ||
     player.available === false;
-  const warning = availabilityWarningLabel(player.availabilityStatus, player.availabilityRawStatus);
+  const { tone } = resolveAvailability(player.availabilityStatus, player.availabilityRawStatus);
 
   return (
     <article
       id={id}
       className={`player-card ${selected ? 'is-selected' : ''} ${
         playerLocked ? 'is-player-locked' : ''
-      } ${player.availabilityStatus === 'questionable' || warning === 'DAY-TO-DAY' ? 'has-amber-warning' : ''} ${
-        player.availabilityStatus === 'out' ? 'has-out' : ''
+      } ${tone === 'questionable' ? 'has-amber-warning' : ''} ${tone === 'doubtful' ? 'has-doubtful' : ''} ${
+        tone === 'out' ? 'has-out' : ''
       }`}
     >
       <div className="player-card-main">

@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import type { Game, Position, Slot } from '@/lib/domain/types';
 import { PlayerCard } from './player-card';
+import { resolveAvailability } from '@/lib/domain/availability';
 import type { LineupPlayer } from './player-detail-drawer';
 
 const positionSubtitles: Record<Position | 'FLEX', string> = {
@@ -62,11 +63,12 @@ export function PlayerBrowser({
   const positionPlayers = useMemo(
     () =>
       players.filter((player) =>
+        !resolveAvailability(player.availabilityStatus, player.availabilityRawStatus).practiceSquad && (
         position === 'FLEX'
           ? player.position === 'RB' ||
             player.position === 'WR' ||
             player.position === 'TE'
-          : player.position === position,
+          : player.position === position),
       ),
     [players, position],
   );

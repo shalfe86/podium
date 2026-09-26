@@ -4230,6 +4230,10 @@ html {
   border: 2px solid #e36a73;
   box-shadow: 0 0 0 2px #e36a7324, 0 0 18px #e36a7328;
 }
+.player-select .player-card.has-doubtful {
+  border: 2px solid #df8b51;
+  box-shadow: 0 0 0 2px #df8b5118;
+}
 .player-select .player-card.is-player-locked .player-avatar-placeholder,
 .player-select .player-card.is-player-locked .player-card-values {
   opacity: 0.72;

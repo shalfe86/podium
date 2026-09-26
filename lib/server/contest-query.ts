@@ -221,26 +221,17 @@ async function loadLatestAvailability(
     captured_at: string;
   }>();
   if (season === null || week === null) return latest;
-  const { data: newest, error: newestError } = await db
-    .from('player_availability_snapshots')
-    .select('captured_at')
-    .eq('season', season)
-    .eq('week', week)
-    .order('captured_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (newestError) throw newestError;
-  if (!newest) return latest;
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from('player_availability_snapshots')
       .select('player_id,status,injury_status,captured_at')
       .eq('season', season)
       .eq('week', week)
-      .eq('captured_at', newest.captured_at)
+      .order('captured_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, from + 999);
     if (error) throw error;
-    for (const row of data ?? []) latest.set(row.player_id, {
+    for (const row of data ?? []) if (!latest.has(row.player_id)) latest.set(row.player_id, {
       status: row.status as AvailabilityStatus,
       injury_status: row.injury_status,
       captured_at: row.captured_at,
