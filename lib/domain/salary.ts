@@ -419,6 +419,9 @@ export type SalaryV2Game = {
 const salaryV2Baselines: Record<Position, number> = {
   QB: 18, RB: 10, WR: 10, TE: 7, DST: 6,
 };
+const salaryV2SmallPriorSampleCaps: Record<Exclude<Position, 'DST'>, number> = {
+  QB: 6, RB: 6, WR: 6, TE: 5,
+};
 const salaryV2Deviations: Record<Position, number> = {
   QB: 12, RB: 10, WR: 10, TE: 8, DST: 4,
 };
@@ -451,16 +454,23 @@ function salaryV2Clamp(value: number, minimum: number, maximum: number) {
 
 export function salaryV2Production(input: {
   position: Position;
+  targetSeason: number;
   targetWeek: number;
   previousGames: readonly SalaryV2Game[];
   currentGames: readonly SalaryV2Game[];
 }) {
   const { position } = input;
-  const previousScores = input.previousGames.map((game) => game.score);
-  const current = [...input.currentGames].sort((left, right) =>
-    left.week - right.week ||
-    left.kickoff.localeCompare(right.kickoff) ||
-    left.gameId.localeCompare(right.gameId),
+  const previousScores = input.previousGames
+    .filter((game) => game.season === input.targetSeason - 1)
+    .map((game) => game.score);
+  const current = input.currentGames
+    .filter(
+      (game) => game.season === input.targetSeason && game.week < input.targetWeek,
+    )
+    .sort((left, right) =>
+      left.week - right.week ||
+      left.kickoff.localeCompare(right.kickoff) ||
+      left.gameId.localeCompare(right.gameId),
   );
   const recentGames = current.slice(-4);
   const earlierGames = current.slice(0, Math.max(0, current.length - 4));
@@ -469,7 +479,18 @@ export function salaryV2Production(input: {
   const priorConfidence = previousScores.length /
     (previousScores.length + (position === 'DST' ? 8 : 4));
   const baseline = salaryV2Baselines[position];
-  const anchor = priorConfidence * (priorPpg ?? 0) +
+  const smallSampleCap = position === 'DST'
+    ? null
+    : salaryV2SmallPriorSampleCaps[position];
+  const priorPpgForAnchor = priorPpg !== null &&
+    previousScores.length < 4 && smallSampleCap !== null
+    ? salaryV2Clamp(
+        priorPpg,
+        baseline - smallSampleCap,
+        baseline + smallSampleCap,
+      )
+    : priorPpg;
+  const anchor = priorConfidence * (priorPpgForAnchor ?? baseline) +
     (1 - priorConfidence) * baseline;
   const rawRecent = recentGames.map((game) => game.score);
   const recentMedian = median(rawRecent);

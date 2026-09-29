@@ -678,7 +678,7 @@ for (const candidate of candidates) {
     ? salaryHistory.teamGames.get(team) ?? []
     : salaryHistory.playerGames.get(playerIdentity(team, position, candidate.player.name)) ?? [];
   const production = salaryV2Production({
-    position, targetWeek: week,
+    position, targetSeason: season, targetWeek: week,
     previousGames: games.filter((game) => game.season === season - 1),
     currentGames: games.filter((game) => game.season === season && game.week < week),
   });
