@@ -8,7 +8,7 @@ import {
   currentSeasonFppg,
   kickoffLabel,
   type LineupPlayer,
-} from './player-detail-drawer';
+} from '@/components/player-detail/player-profile-format';
 
 export function opponentRankClass(rank: number | null | undefined) {
   if (rank === null || rank === undefined) return 'opponent-rank neutral';

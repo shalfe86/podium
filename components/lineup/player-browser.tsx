@@ -5,7 +5,7 @@ import { Search } from 'lucide-react';
 import type { Game, Position, Slot } from '@/lib/domain/types';
 import { PlayerCard } from './player-card';
 import { resolveAvailability } from '@/lib/domain/availability';
-import type { LineupPlayer } from './player-detail-drawer';
+import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
 
 const positionSubtitles: Record<Position | 'FLEX', string> = {
   QB: 'Choose your quarterback',

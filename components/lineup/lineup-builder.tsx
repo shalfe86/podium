@@ -18,7 +18,8 @@ import {
 } from '@/components/ui/sheet';
 import { PlayerBrowser } from './player-browser';
 import { CompactLineupSummary, LineupSummary } from './lineup-summary';
-import { PlayerDetailDrawer, type LineupPlayer } from './player-detail-drawer';
+import { PlayerDetailSheet } from '@/components/player-detail/player-detail-sheet';
+import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
 
 // Positional slots are filled first; the remaining cheapest eligible player fills FLEX.
 function minimumCompletion(ids: string[], pool: LineupPlayer[]) {
@@ -305,13 +306,25 @@ export function Builder({
     onSelectSlot: selectSlot,
     onSubmit: () => void submit(),
   };
+  const detailPlayer = selected
+    ? (state.players.find((p) => p.id === selected.id) ?? selected)
+    : null;
+  const detailReason = detailPlayer ? reasonFor(detailPlayer) : '';
   const detailProps = {
-    player: selected
-      ? (state.players.find((p) => p.id === selected.id) ?? selected)
-      : null,
+    player: detailPlayer,
     game: state.games.find((g) => g.id === selected?.gameId),
+    season,
     onClose: () => setSelected(null),
     demo,
+    action: view === 'players' && detailPlayer && !review ? {
+      label: ids.includes(detailPlayer.id) ? 'Remove Player' : 'Add Player',
+      disabled: fullyLocked || busy || !!detailReason,
+      reason: detailReason || undefined,
+      onClick: () => {
+        toggle(detailPlayer);
+        setSelected(null);
+      },
+    } : undefined,
   };
   return (
     <div
@@ -412,13 +425,13 @@ export function Builder({
             </output>
           )}
           <LineupSummary {...summaryProps} />
-          <PlayerDetailDrawer
+          <PlayerDetailSheet
             {...detailProps}
             player={review ? detailProps.player : null}
           />
         </SheetContent>
       </Sheet>
-      <PlayerDetailDrawer
+      <PlayerDetailSheet
         {...detailProps}
         player={review ? null : detailProps.player}
       />

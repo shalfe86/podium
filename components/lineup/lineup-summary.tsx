@@ -3,7 +3,7 @@
 import { Check, Lock, X } from 'lucide-react';
 import { useId } from 'react';
 import { ROSTER } from '@/lib/domain/scoring';
-import type { LineupPlayer } from './player-detail-drawer';
+import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
 import { AvailabilityBadge } from './availability-badge';
 
 export function CompactLineupSummary({
