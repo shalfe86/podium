@@ -536,7 +536,7 @@ export function Podium({ view }: { view: View }) {
           )}
           {view === 'lineup' && data && (
             <Builder
-              key={data.state.week + data.state.draft.join()}
+              key={data.state.week}
               data={data}
               season={2025}
               demo

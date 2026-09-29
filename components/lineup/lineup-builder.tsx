@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock } from 'lucide-react';
 import type { DemoState } from '@/lib/domain/types';
 import {
   eligibleGame,
@@ -10,16 +9,18 @@ import {
   ROSTER,
   validateLineup,
 } from '@/lib/domain/scoring';
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-} from '@/components/ui/sheet';
 import { PlayerBrowser } from './player-browser';
-import { CompactLineupSummary, LineupSummary } from './lineup-summary';
+import { LineupSummary } from './lineup-summary';
+import { BudgetSummary } from './budget-summary';
+import {
+  SubmissionStatus,
+  EditabilityStatus,
+  type SubmissionState,
+} from './lineup-status';
+import { InlineFeedback } from './inline-feedback';
 import { PlayerDetailSheet } from '@/components/player-detail/player-detail-sheet';
 import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
+import styles from './lineup.module.css';
 
 // Positional slots are filled first; the remaining cheapest eligible player fills FLEX.
 function minimumCompletion(ids: string[], pool: LineupPlayer[]) {
@@ -92,12 +93,14 @@ export function Builder({
   action,
   busy,
   demo = false,
+  gameDayHref,
 }: {
   data: { state: DemoState };
   season: number;
   action: (name: string, payload?: unknown) => Promise<void>;
   busy: boolean;
   demo?: boolean;
+  gameDayHref?: string;
 }) {
   const { state } = data;
   const [draftIds, setIds] = useState<string[]>(() =>
@@ -105,9 +108,10 @@ export function Builder({
   );
   const [message, setMessage] = useState('');
   const [messageError, setMessageError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionFailed, setSubmissionFailed] = useState(false);
   const [submittedIds, setSubmittedIds] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<LineupPlayer | null>(null);
-  const [review, setReview] = useState(false);
   const [view, setView] = useState<'lineup' | 'players'>('lineup');
   const [selectionSlot, setSelectionSlot] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -143,7 +147,7 @@ export function Builder({
     !state.games.length ||
     state.games.every((game) => gameHasStarted(game, nowMs));
   const ids = fullyLocked ? savedIds : draftIds;
-  const hasLockedPlayers = ids.some((id) => id && lockedPlayerIds.has(id));
+  const lockedCount = ids.filter((id) => id && lockedPlayerIds.has(id)).length;
   useEffect(() => {
     if (fullyLocked) return;
     setIds((current) => {
@@ -219,6 +223,7 @@ export function Builder({
   function toggle(player: LineupPlayer) {
     if (fullyLocked || busy || submitting.current) return;
     setMessageError(false);
+    setSubmissionFailed(false);
     if (lockedPlayerIds.has(player.id)) {
       setMessage(`${player.name} is locked because their game has started.`);
       return;
@@ -253,21 +258,23 @@ export function Builder({
   function selectSlot(index: number) {
     if (fullyLocked || busy || ids[index]) return;
     setSelectionSlot(index);
-    setReview(false);
     setView('players');
     requestAnimationFrame(() => workspace.current?.scrollIntoView());
   }
   async function submit() {
     if (fullyLocked || busy || submitting.current || errors.length) return;
     submitting.current = true;
+    setIsSubmitting(true);
+    setSubmissionFailed(false);
     setMessageError(false);
-    setMessage('Submitting your lineup…');
+    setMessage('');
     try {
       await action('draft', ids);
       setSubmittedIds([...ids]);
       setMessage('Lineup submitted. You’re in.');
     } catch (error) {
       setMessageError(true);
+      setSubmissionFailed(true);
       setMessage(
         error instanceof Error
           ? error.message
@@ -275,20 +282,24 @@ export function Builder({
       );
     } finally {
       submitting.current = false;
+      setIsSubmitting(false);
     }
   }
+  const previouslySubmitted = state.saved || submittedIds !== null;
+  const submissionState: SubmissionState = isSubmitting
+    ? 'submitting'
+    : previouslySubmitted
+      ? dirty
+        ? 'changes-not-submitted'
+        : 'submitted'
+      : 'not-submitted';
   const summaryProps = {
     ids,
     players: state.players,
-    salary,
-    averageSalary,
+    games: state.games,
     locked: fullyLocked,
-    hasLockedPlayers,
     isPlayerLocked: (player: LineupPlayer) => lockedPlayerIds.has(player.id),
-    busy,
-    errors,
-    saved: state.saved || submittedIds !== null,
-    dirty,
+    busy: busy || isSubmitting,
     onRemove: (index: number) => {
       const player = state.players.find((item) => item.id === ids[index]);
       if (
@@ -298,13 +309,13 @@ export function Builder({
         (!player || !lockedPlayerIds.has(player.id))
       ) {
         setMessageError(false);
+        setSubmissionFailed(false);
         setIds(ids.map((id, i) => (i === index ? '' : id)));
         setMessage('Player removed.');
       }
     },
     onDetails: setSelected,
     onSelectSlot: selectSlot,
-    onSubmit: () => void submit(),
   };
   const detailPlayer = selected
     ? (state.players.find((p) => p.id === selected.id) ?? selected)
@@ -316,7 +327,7 @@ export function Builder({
     season,
     onClose: () => setSelected(null),
     demo,
-    action: view === 'players' && detailPlayer && !review ? {
+    action: view === 'players' && detailPlayer ? {
       label: ids.includes(detailPlayer.id) ? 'Remove Player' : 'Add Player',
       disabled: fullyLocked || busy || !!detailReason,
       reason: detailReason || undefined,
@@ -328,39 +339,48 @@ export function Builder({
   };
   return (
     <div
-      className={`lineup-workspace ${view === 'players' ? 'player-select-workspace' : ''}`}
+      className={`lineup-workspace ${styles.workspace} ${view === 'players' ? 'player-select-workspace' : styles.lineupView}`}
       ref={workspace}
     >
-      <CompactLineupSummary
-        remaining={50000 - salary}
-        averageSalary={averageSalary}
-        count={rosterCount}
-        locked={fullyLocked}
-        onReview={() => setReview(true)}
-      />
-      {!fullyLocked && minimum !== null && salary + minimum > 50000 && (
-        <output className="notice error">
-          Your {ids.filter((id) => !id).length} open slots need at least $
-          {minimum.toLocaleString()}. Remove a player to free up salary.
-        </output>
+      {view === 'lineup' && (
+        <>
+          <div className={styles.header}>
+            <div>
+              <h2>Lineup</h2>
+              <p>{state.leagueName} · Week {state.week}</p>
+            </div>
+            <span className={styles.contest}>
+              {state.phase === 'live' ? 'Live' : state.phase === 'final' ? 'Final' : 'Upcoming'}
+            </span>
+          </div>
+          <BudgetSummary
+            remaining={salaryRemaining}
+            averageSalary={averageSalary}
+            count={rosterCount}
+          />
+          <div className={styles.statusLine}>
+            <SubmissionStatus state={submissionState} />
+            <EditabilityStatus
+              lockedCount={lockedCount}
+              rosterSize={ROSTER.length}
+              allLocked={fullyLocked}
+            />
+          </div>
+          <InlineFeedback
+            message={message}
+            error={messageError}
+            errors={
+              fullyLocked
+                ? []
+                : errors.filter((error) => error !== 'Fill all nine roster positions.')
+            }
+            gameDayHref={gameDayHref}
+          />
+          {fullyLocked && demo && <p className={styles.dockHint}>Use Practice lineup to try a fresh demo roster.</p>}
+        </>
       )}
-      {fullyLocked && (
-        <div className="notice">
-          <Lock size={16} className="inline-icon" />
-          {state.phase === 'final'
-            ? 'This week is final. Your submitted lineup is preserved.'
-            : 'All games have started. Your submitted lineup is locked.'}
-          {demo && ' Use Practice lineup below to try a fresh demo roster.'}
-          {!state.saved &&
-            !submittedIds &&
-            ' You did not submit an entry for this week.'}
-        </div>
-      )}
-      {message && (
-        <output
-          className={messageError ? 'notice error' : 'notice'}
-          aria-live={messageError ? 'assertive' : 'polite'}
-        >
+      {view === 'players' && message && (
+        <output className={messageError ? 'notice error' : 'notice'} aria-live={messageError ? 'assertive' : 'polite'}>
           {message}
         </output>
       )}
@@ -370,9 +390,7 @@ export function Builder({
         }`}
       >
         {view === 'lineup' ? (
-          <section className="panel lineup-primary-summary">
-            <LineupSummary {...summaryProps} />
-          </section>
+          <LineupSummary {...summaryProps} />
         ) : (
           <PlayerBrowser
             players={state.players}
@@ -401,40 +419,38 @@ export function Builder({
           />
         )}
       </div>
-      <Sheet
-        open={review}
-        onOpenChange={(open) => {
-          setReview(open);
-          if (!open) setSelected(null);
-        }}
-      >
-        <SheetContent
-          side="bottom"
-          className="podium-sheet lineup-review-sheet"
-        >
-          <SheetTitle>Review your lineup</SheetTitle>
-          <SheetDescription>
-            {ids.filter(Boolean).length} of 9 positions · $50,000 salary cap
-          </SheetDescription>
-          {message && (
-            <output
-              className={messageError ? 'notice error' : 'notice'}
-              aria-live={messageError ? 'assertive' : 'polite'}
-            >
-              {message}
-            </output>
-          )}
-          <LineupSummary {...summaryProps} />
-          <PlayerDetailSheet
-            {...detailProps}
-            player={review ? detailProps.player : null}
-          />
-        </SheetContent>
-      </Sheet>
-      <PlayerDetailSheet
-        {...detailProps}
-        player={review ? null : detailProps.player}
-      />
+      {view === 'lineup' && (
+        <div className={styles.dock}>
+          <span className={styles.dockHint}>
+            {fullyLocked
+              ? 'No players can be changed'
+              : submissionState === 'submitted'
+                ? 'Your entry is confirmed'
+                : errors.length
+                  ? `${rosterCount} of ${ROSTER.length} selected`
+                  : 'Ready to submit'}
+          </span>
+          <button
+            type="button"
+            className={styles.submitButton}
+            disabled={fullyLocked || busy || isSubmitting || errors.length > 0 || submissionState === 'submitted'}
+            onClick={() => void submit()}
+          >
+            {fullyLocked
+              ? 'All locked'
+              : isSubmitting
+                ? 'Submitting…'
+                : submissionState === 'submitted'
+                  ? 'Submitted'
+                  : submissionFailed
+                    ? 'Retry submit'
+                    : previouslySubmitted
+                      ? 'Update lineup'
+                      : 'Submit lineup'}
+          </button>
+        </div>
+      )}
+      <PlayerDetailSheet {...detailProps} />
     </div>
   );
 }

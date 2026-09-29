@@ -967,7 +967,7 @@ function ConnectedLeagueView({
           </Link>
         ))}
       </nav>
-      {message && (
+      {message && tab !== 'lineup' && (
         <output
           className={messageError ? 'notice error' : 'notice'}
           aria-live={messageError ? 'assertive' : 'polite'}
@@ -975,7 +975,7 @@ function ConnectedLeagueView({
           {message}
         </output>
       )}
-      {busy && <output className="notice">Saving your changes…</output>}
+      {busy && tab !== 'lineup' && <output className="notice">Saving your changes…</output>}
       {(leagueError || contestError) && (
         <div className="notice error" role="alert">
           Showing the last available update. {leagueError || contestError}
@@ -997,7 +997,7 @@ function ConnectedLeagueView({
           minute.
         </output>
       )}
-      {active && tab !== 'live' && (
+      {active && tab !== 'live' && tab !== 'lineup' && (
         <p className="contest-state">
           <span className="pill">
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
@@ -1024,9 +1024,9 @@ function ConnectedLeagueView({
             Kickoff has passed. Waiting for the provider’s first game update.
           </output>
         )}
-      {tab !== 'live' && (
+      {tab !== 'live' && tab !== 'lineup' && (
         <section
-          className={`league-summary ${tab === 'lineup' ? 'lineup-overview' : ''} ${tab === 'standings' ? 'standings-summary' : ''}`}
+          className={`league-summary ${tab === 'standings' ? 'standings-summary' : ''}`}
           aria-label="League overview"
         >
           <article>
@@ -1054,10 +1054,11 @@ function ConnectedLeagueView({
       {tab === 'lineup' &&
         (contest && players.length ? (
           <Builder
-            key={slate + state.draft.join()}
+            key={slate}
             data={adapted}
             season={contest.season ?? data.league.current_season}
             busy={busy}
+            gameDayHref={`/leagues/${leagueId}?view=live`}
             action={async (_, ids) => {
               const saved = await mutation('/api/lineups', {
                 leagueId,

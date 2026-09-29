@@ -788,21 +788,6 @@ small {
   border-radius: 6px;
   color: #82c3fa;
 }
-.salary-head {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 20px 23px;
-  gap: 15px;
-  background: #162333;
-}
-.salary-head strong {
-  font-size: 24px;
-  display: block;
-  margin-top: 7px;
-}
-.salary-head small {
-  color: #a9cbea;
-}
 .slot-row {
   padding: 15px 20px;
   border-bottom: 1px solid #293340;
@@ -816,23 +801,6 @@ small {
 }
 .slot-row .slot-player {
   flex: 1;
-}
-.empty-slot {
-  color: #91a0b3;
-  font-size: 13px;
-}
-.empty-slot-button {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  color: #90c8ff;
-  text-align: left;
-  font-weight: 600;
-}
-.empty-slot-button:disabled {
-  color: #91a0b3;
 }
 .notice {
   padding: 13px 17px;
@@ -2147,7 +2115,6 @@ html {
   color: #f0b5bc;
 }
 .mobile-nav,
-.compact-lineup-summary,
 .mobile-player-list {
   display: none;
 }
@@ -2712,10 +2679,6 @@ html {
 .lineup-builder.player-selection-view {
   grid-template-columns: minmax(0, 1fr);
 }
-.desktop-lineup-summary {
-  position: sticky;
-  top: 16px;
-}
 .lineup-filters {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2837,67 +2800,15 @@ html {
   color: var(--muted-foreground);
   line-height: 1.4;
 }
-.lineup-submit {
-  padding: 18px;
-}
-.lineup-submit > .btn {
-  width: 100%;
-}
-.lineup-submit > .member-sub {
-  margin-top: 12px;
-  text-align: center;
-}
-.lineup-validation {
-  margin-bottom: 14px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #b9cde0;
-}
-.lineup-validation p + p {
-  margin-top: 6px;
-}
 .notice,
-.pool-count,
-.lineup-validation,
-.validation-line {
+.pool-count {
   display: block;
-}
-.validation-line + .validation-line {
-  margin-top: 6px;
 }
 .result-certainty {
   display: block;
   color: var(--muted-foreground);
   font-size: 11px;
   margin-top: 4px;
-}
-.lineup-workspace .salary-head {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 16px;
-  gap: 10px;
-}
-.lineup-workspace .salary-head strong,
-.lineup-review-sheet .salary-head strong {
-  font-size: 22px;
-}
-.lineup-workspace .slot-row {
-  padding: 12px;
-  gap: 10px;
-}
-.lineup-workspace .slot-row.is-player-locked {
-  border-left: 2px solid #6f879f;
-  background: linear-gradient(90deg, #172434b8, transparent);
-}
-.slot-lock-status {
-  width: fit-content;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #a7b8ca;
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .availability-badge {
   display: inline-flex !important;
@@ -2922,9 +2833,6 @@ html {
 .availability-badge.out {
   color: #f47e88 !important;
   background: #58242a66;
-}
-.lineup-workspace .position {
-  flex-shrink: 0;
 }
 .podium-sheet {
   max-height: 90dvh;
@@ -3109,47 +3017,9 @@ html {
   .mobile-nav span {
     white-space: nowrap;
   }
-  .compact-lineup-summary {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
-    gap: 8px;
-    align-items: center;
-    background: #142235f5;
-    backdrop-filter: blur(12px);
-    border: 1px solid #365574;
-    border-radius: 12px;
-    padding: 12px;
-    margin-bottom: 16px;
-    box-shadow: 0 6px 20px #0003;
-  }
-  .compact-lineup-summary span {
-    display: block;
-    color: #b2c6de;
-    font-size: 11px;
-    margin-bottom: 4px;
-  }
-  .compact-lineup-summary strong {
-    font-size: 21px;
-    font-variant-numeric: tabular-nums;
-  }
-  .compact-lineup-summary small {
-    font-size: 13px;
-    color: #b2c6de;
-  }
-  .compact-lineup-summary .btn {
-    padding: 8px 10px;
-    font-size: 13px;
-  }
-  .lineup-primary-summary .salary-head {
-    display: none;
-  }
   .lineup-builder {
     display: block;
   }
-  .desktop-lineup-summary,
   .desktop-player-table {
     display: none;
   }
@@ -3211,16 +3081,12 @@ html {
   .lineup-filters .input {
     font-size: 16px;
   }
-  .lineup-overview {
-    display: none;
-  }
   .main-grid,
   .settings-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .more-sheet,
-  .player-detail-sheet,
-  .lineup-review-sheet {
+  .player-detail-sheet {
     max-width: 650px;
     margin-inline: auto;
   }
@@ -3783,9 +3649,6 @@ html {
 }
 
 /* Player selection */
-.player-select-workspace > .compact-lineup-summary {
-  display: none;
-}
 .connected-page:has(.player-select-workspace) > :not(.lineup-workspace) {
   display: none;
 }
