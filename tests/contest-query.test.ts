@@ -25,7 +25,24 @@ const expectedSelects = {
   slate_players:
     'player_id,game_id,availability_status,available_for_game,catalog_snapshot_at,locked_at',
 } as const;
-type Table = keyof typeof expectedSelects;
+const expectedEnrichmentSelects = {
+  slates: ['season,week'],
+  historical_player_game_stats: [
+    'schedule_game_id,player_id,opponent_team_id,season,week,fantasy_points',
+    'player_id,fantasy_points',
+  ],
+  historical_team_game_stats: [
+    'schedule_game_id,team_id,opponent_team_id,season,week,fantasy_points',
+    'team_id,fantasy_points',
+  ],
+  nfl_players: ['id,position'],
+  player_availability_snapshots: [
+    'player_id,status,injury_status,captured_at,metadata',
+  ],
+} as const;
+type BaseTable = keyof typeof expectedSelects;
+type EnrichmentTable = keyof typeof expectedEnrichmentSelects;
+type Table = BaseTable | EnrichmentTable;
 type QueryResponse = { data: unknown; error: { message: string } | null };
 type QueryCall = {
   table: Table;
@@ -34,13 +51,20 @@ type QueryCall = {
   orders: { column: string; options?: { ascending?: boolean } }[];
   limit: number | null;
   single: boolean;
+  range: [number, number] | null;
 };
 interface MockQuery extends PromiseLike<QueryResponse> {
   select(columns: string): MockQuery;
   eq(column: string, value: unknown): MockQuery;
+  gte(column: string, value: unknown): MockQuery;
+  lte(column: string, value: unknown): MockQuery;
+  lt(column: string, value: unknown): MockQuery;
+  in(column: string, values: unknown[]): MockQuery;
   order(column: string, options?: { ascending?: boolean }): MockQuery;
   limit(count: number): MockQuery;
   single(): MockQuery;
+  maybeSingle(): MockQuery;
+  range(from: number, to: number): MockQuery;
 }
 
 function fixture() {
@@ -137,6 +161,11 @@ function fixture() {
         locked_at: '2026-09-13T17:00:00Z',
       },
     ],
+    slates: { season: 2026, week: 2 },
+    historical_player_game_stats: [],
+    historical_team_game_stats: [],
+    nfl_players: [{ id: 'player-1', position: 'WR' }],
+    player_availability_snapshots: [],
   };
   const calls: QueryCall[] = [];
   const executed: Table[] = [];
@@ -150,10 +179,7 @@ function fixture() {
   // methods/tables fail locally; no client, credentials, or network are used.
   const db = {
     from(table: Table): MockQuery {
-      assert.ok(
-        Object.hasOwn(expectedSelects, table),
-        `Unexpected table ${table}`,
-      );
+      assert.ok(Object.hasOwn(data, table), `Unexpected table ${table}`);
       const call: QueryCall = {
         table,
         select: null,
@@ -161,6 +187,7 @@ function fixture() {
         orders: [],
         limit: null,
         single: false,
+        range: null,
       };
       calls.push(call);
       const query: MockQuery = {
@@ -170,6 +197,22 @@ function fixture() {
         },
         eq(column, value) {
           call.filters.push([column, value]);
+          return query;
+        },
+        gte(column, value) {
+          call.filters.push([`gte.${column}`, value]);
+          return query;
+        },
+        lte(column, value) {
+          call.filters.push([`lte.${column}`, value]);
+          return query;
+        },
+        lt(column, value) {
+          call.filters.push([`lt.${column}`, value]);
+          return query;
+        },
+        in(column, values) {
+          call.filters.push([`in.${column}`, values]);
           return query;
         },
         order(column, options) {
@@ -184,14 +227,58 @@ function fixture() {
           call.single = true;
           return query;
         },
+        maybeSingle() {
+          call.single = true;
+          return query;
+        },
+        range(from, to) {
+          call.range = [from, to];
+          return query;
+        },
         // eslint-disable-next-line unicorn/no-thenable -- Match Supabase's intentionally awaitable query interface.
         then(onFulfilled, onRejected) {
           const execute = async () => {
             executed.push(table);
             onExecute.get(table)?.();
-            return (
-              outcomes.get(table)?.() ?? { data: data[table], error: null }
+            const outcome = outcomes.get(table);
+            if (outcome) return outcome();
+            const source = data[table];
+            if (
+              !Object.hasOwn(expectedEnrichmentSelects, table) ||
+              !Array.isArray(source)
+            )
+              return { data: source, error: null };
+            let rows = source.filter((row: Record<string, unknown>) =>
+              call.filters.every(([key, value]) => {
+                const [operator, column] = key.includes('.')
+                  ? key.split('.')
+                  : ['eq', key];
+                if (operator === 'in')
+                  return (value as unknown[]).includes(row[column]);
+                if (operator === 'gte')
+                  return Number(row[column]) >= Number(value);
+                if (operator === 'lte')
+                  return Number(row[column]) <= Number(value);
+                if (operator === 'lt')
+                  return Number(row[column]) < Number(value);
+                return row[column] === value;
+              }),
             );
+            rows = [...rows].sort((left, right) => {
+              for (const { column, options } of call.orders) {
+                const a = left[column];
+                const b = right[column];
+                const compare =
+                  typeof a === 'number' && typeof b === 'number'
+                    ? a - b
+                    : String(a).localeCompare(String(b));
+                if (compare)
+                  return options?.ascending === false ? -compare : compare;
+              }
+              return 0;
+            });
+            if (call.range) rows = rows.slice(call.range[0], call.range[1] + 1);
+            return { data: rows, error: null };
           };
           return execute().then(onFulfilled, onRejected);
         },
@@ -205,12 +292,24 @@ function fixture() {
 void test('contest queries select the explicit public field whitelist, including nested joins', async () => {
   const f = fixture();
   await loadContest(f.db, leagueId, slateId, userId, f.db);
-  assert.equal(f.calls.length, 8);
+  assert.equal(f.calls.length, 14);
   assert.deepEqual(
-    Object.fromEntries(f.calls.map((call) => [call.table, call.select])),
+    Object.fromEntries(
+      f.calls
+        .filter((call) => Object.hasOwn(expectedSelects, call.table))
+        .map((call) => [call.table, call.select]),
+    ),
     expectedSelects,
   );
   for (const call of f.calls) {
+    if (Object.hasOwn(expectedEnrichmentSelects, call.table)) {
+      const allowed: readonly string[] =
+        expectedEnrichmentSelects[call.table as EnrichmentTable];
+      assert.ok(
+        allowed.includes(call.select!),
+        `Unexpected enrichment select for ${call.table}`,
+      );
+    }
     assert.doesNotMatch(
       call.select!,
       /\*|raw_payload|provider_payload|source_row|parameters/,
@@ -245,7 +344,7 @@ void test('membership resolves before any contest query is constructed or execut
   releaseMembership({ data: { role: 'member' }, error: null });
   const response = await loading;
   assert.equal(response.userId, userId);
-  assert.equal(f.executed.length, 8);
+  assert.equal(f.executed.length, 14);
 });
 
 void test('same-league live scores include opponents without revealing future players', async () => {
@@ -256,10 +355,8 @@ void test('same-league live scores include opponents without revealing future pl
     {
       ...(member.data.weekly_player_salaries as Record<string, unknown>[])[0],
       games: {
-        ...(
-          (member.data.weekly_player_salaries as Record<string, unknown>[])[0]
-            .games as Record<string, unknown>
-        ),
+        ...((member.data.weekly_player_salaries as Record<string, unknown>[])[0]
+          .games as Record<string, unknown>),
         kickoff: '2099-09-13T17:00:00Z',
       },
     },
@@ -374,7 +471,10 @@ void test('membership transport rejection cannot start contest reads', async () 
   f.outcomes.set('league_members', async () => {
     throw error;
   });
-  await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), error);
+  await assert.rejects(
+    loadContest(f.db, leagueId, slateId, userId, f.db),
+    error,
+  );
   assert.deepEqual(
     f.calls.map((call) => call.table),
     ['league_members'],
@@ -384,7 +484,7 @@ void test('membership transport rejection cannot start contest reads', async () 
 void test('all contest reads are scoped and live events request only the latest twenty', async () => {
   const f = fixture();
   await loadContest(f.db, leagueId, slateId, userId, f.db);
-  const expectedFilters: Record<Table, [string, string][]> = {
+  const expectedFilters: Record<BaseTable, [string, string][]> = {
     league_members: [
       ['league_id', leagueId],
       ['user_id', userId],
@@ -406,8 +506,51 @@ void test('all contest reads are scoped and live events request only the latest 
     live_events: [['slate_id', slateId]],
     slate_players: [['slate_id', slateId]],
   };
-  for (const call of f.calls)
-    assert.deepEqual(call.filters, expectedFilters[call.table]);
+  for (const call of f.calls.filter((call) =>
+    Object.hasOwn(expectedSelects, call.table),
+  ))
+    assert.deepEqual(call.filters, expectedFilters[call.table as BaseTable]);
+  const meta = f.calls.filter((call) => call.table === 'slates');
+  assert.equal(meta.length, 2);
+  assert.ok(meta.every((call) => call.single));
+  for (const call of meta) assert.deepEqual(call.filters, [['id', slateId]]);
+  for (const table of [
+    'historical_player_game_stats',
+    'historical_team_game_stats',
+  ] as const) {
+    const history = f.calls.find(
+      (call) =>
+        call.table === table && call.select!.startsWith('schedule_game_id'),
+    )!;
+    assert.deepEqual(history.filters, [
+      ['gte.season', 2025],
+      ['lte.season', 2026],
+    ]);
+    assert.deepEqual(history.range, [0, 999]);
+  }
+  const currentHistory = f.calls.find(
+    (call) =>
+      call.table === 'historical_player_game_stats' &&
+      call.select === 'player_id,fantasy_points',
+  )!;
+  assert.deepEqual(currentHistory.filters, [
+    ['season', 2026],
+    ['lt.week', 2],
+    ['in.player_id', ['player-1']],
+  ]);
+  assert.deepEqual(currentHistory.range, [0, 999]);
+  const availability = f.calls.find(
+    (call) => call.table === 'player_availability_snapshots',
+  )!;
+  assert.deepEqual(availability.filters, [
+    ['season', 2026],
+    ['week', 2],
+  ]);
+  assert.deepEqual(availability.orders, [
+    { column: 'captured_at', options: { ascending: false } },
+    { column: 'id', options: { ascending: false } },
+  ]);
+  assert.deepEqual(availability.range, [0, 999]);
   const events = f.calls.find((call) => call.table === 'live_events')!;
   assert.deepEqual(events.orders, [
     { column: 'created_at', options: { ascending: false } },
@@ -429,14 +572,18 @@ void test('contest DTO preserves public response fields and removes raw pricing 
     'lineups',
     'pool',
     'results',
+    'season',
     'stats',
     'userId',
   ]);
   assert.deepEqual(Object.keys(response.pool[0]).sort(), [
+    'current_availability',
+    'current_season_fppg',
     'expected_fantasy_points',
     'game_id',
     'games',
     'nfl_players',
+    'opponent_rank',
     'player_id',
     'projection_confidence',
     'projection_summary',
@@ -445,6 +592,10 @@ void test('contest DTO preserves public response fields and removes raw pricing 
   const publicPlayer: Record<string, unknown> = response.pool[0];
   assert.equal(publicPlayer.salary, 6700);
   assert.equal(publicPlayer.expected_fantasy_points, 19.5);
+  assert.equal(response.season, 2026);
+  assert.equal(publicPlayer.current_season_fppg, null);
+  assert.equal(publicPlayer.current_availability, null);
+  assert.equal(publicPlayer.opponent_rank, null);
   assert.equal(response.pool[0].projection_confidence, 0.82);
   assert.equal(
     response.pool[0].projection_summary,
@@ -475,10 +626,11 @@ void test('contest DTO preserves public response fields and removes raw pricing 
 
 void test('empty contests return an empty pool and no distribution', async () => {
   const f = fixture();
-  for (const table of Object.keys(expectedSelects) as Table[]) {
+  for (const table of Object.keys(expectedSelects) as BaseTable[]) {
     if (table !== 'league_members') f.data[table] = [];
   }
   assert.deepEqual(await loadContest(f.db, leagueId, slateId, userId, f.db), {
+    season: 2026,
     pool: [],
     lineups: [],
     results: [],
@@ -490,7 +642,236 @@ void test('empty contests return an empty pool and no distribution', async () =>
   });
 });
 
-for (const table of Object.keys(expectedSelects) as Table[]) {
+void test('current-season FPPG uses only earlier-week stored results rather than the salary projection', async () => {
+  const f = fixture();
+  f.data.slates = { season: 2026, week: 3 };
+  f.data.historical_player_game_stats = [
+    {
+      schedule_game_id: 'prior-season',
+      player_id: 'player-1',
+      opponent_team_id: 'TB',
+      season: 2025,
+      week: 1,
+      fantasy_points: 1000,
+    },
+    {
+      schedule_game_id: 'earlier-a',
+      player_id: 'player-1',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 1,
+      fantasy_points: 10,
+    },
+    {
+      schedule_game_id: 'earlier-b',
+      player_id: 'player-1',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 2,
+      fantasy_points: 20,
+    },
+    {
+      schedule_game_id: 'this-week',
+      player_id: 'player-1',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 3,
+      fantasy_points: 900,
+    },
+    {
+      schedule_game_id: 'future-week',
+      player_id: 'player-1',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 4,
+      fantasy_points: 800,
+    },
+    {
+      schedule_game_id: 'other-player',
+      player_id: 'player-2',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 1,
+      fantasy_points: 700,
+    },
+  ];
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.equal(response.pool[0].current_season_fppg, 15);
+  assert.equal(
+    (response.pool[0] as Record<string, unknown>).expected_fantasy_points,
+    19.5,
+  );
+  const positions = f.calls.find((call) => call.table === 'nfl_players')!;
+  assert.equal(positions.select, 'id,position');
+  assert.deepEqual(positions.filters, [['in.id', ['player-1', 'player-2']]]);
+});
+
+void test('DST current-season FPPG uses the associated team history instead of athlete history', async () => {
+  const f = fixture();
+  f.data.slates = { season: 2026, week: 3 };
+  const pool = f.data.weekly_player_salaries as Record<string, unknown>[];
+  pool[0].nfl_players = {
+    ...(pool[0].nfl_players as Record<string, unknown>),
+    position: 'DST',
+  };
+  f.data.nfl_players = [{ id: 'player-1', position: 'DST' }];
+  f.data.historical_player_game_stats = [
+    {
+      schedule_game_id: 'athlete-game',
+      player_id: 'player-1',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 1,
+      fantasy_points: 99,
+    },
+  ];
+  f.data.historical_team_game_stats = [
+    {
+      schedule_game_id: 'team-a',
+      team_id: 'ATL',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 1,
+      fantasy_points: 10,
+    },
+    {
+      schedule_game_id: 'team-b',
+      team_id: 'ATL',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 2,
+      fantasy_points: 20,
+    },
+    {
+      schedule_game_id: 'team-current',
+      team_id: 'ATL',
+      opponent_team_id: 'TB',
+      season: 2026,
+      week: 3,
+      fantasy_points: 100,
+    },
+  ];
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.equal(response.pool[0].current_season_fppg, 15);
+  const teamHistory = f.calls.find(
+    (call) =>
+      call.table === 'historical_team_game_stats' &&
+      call.select === 'team_id,fantasy_points',
+  )!;
+  assert.deepEqual(teamHistory.filters, [
+    ['season', 2026],
+    ['lt.week', 3],
+    ['in.team_id', ['ATL']],
+  ]);
+  assert.deepEqual(teamHistory.range, [0, 999]);
+});
+
+void test('availability selects the latest current-week snapshot and exposes only its public fields', async () => {
+  const f = fixture();
+  const capturedAt = '2026-09-13T15:30:00Z';
+  f.data.player_availability_snapshots = [
+    {
+      id: 7,
+      player_id: 'player-1',
+      season: 2026,
+      week: 2,
+      status: 'active',
+      injury_status: null,
+      captured_at: capturedAt,
+      metadata: {},
+    },
+    {
+      id: 8,
+      player_id: 'player-1',
+      season: 2026,
+      week: 2,
+      status: 'inactive',
+      injury_status: 'Practice Squad',
+      captured_at: capturedAt,
+      metadata: { practice_squad: true, provider_payload: privateMarker },
+    },
+    {
+      id: 9,
+      player_id: 'player-1',
+      season: 2026,
+      week: 3,
+      status: 'out',
+      injury_status: 'Out',
+      captured_at: '2026-09-20T15:00:00Z',
+      metadata: {},
+    },
+    {
+      id: 10,
+      player_id: 'player-1',
+      season: 2025,
+      week: 2,
+      status: 'out',
+      injury_status: 'Out',
+      captured_at: '2026-09-21T15:00:00Z',
+      metadata: {},
+    },
+  ];
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.deepEqual(response.pool[0].current_availability, {
+    status: 'inactive',
+    injury_status: 'Practice Squad',
+    captured_at: capturedAt,
+    practice_squad: true,
+  });
+  assert.doesNotMatch(
+    JSON.stringify(response),
+    /provider_payload|PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE/,
+  );
+});
+
+void test('missing slate metadata keeps FPPG unavailable rather than substituting the projection', async () => {
+  const f = fixture();
+  f.data.slates = null;
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.equal(response.season, null);
+  assert.equal(response.pool[0].current_season_fppg, null);
+  assert.equal(response.pool[0].current_availability, null);
+  assert.equal(
+    (response.pool[0] as Record<string, unknown>).expected_fantasy_points,
+    19.5,
+  );
+  assert.equal(
+    f.calls.some((call) => call.table === 'historical_player_game_stats'),
+    false,
+  );
+});
+
+for (const table of [
+  'historical_player_game_stats',
+  'player_availability_snapshots',
+] as const) {
+  void test(`${table} enrichment failure cannot return a successful partial contest`, async () => {
+    const f = fixture();
+    f.outcomes.set(table, () => ({
+      data: null,
+      error: { message: `${table} unavailable` },
+    }));
+    await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), {
+      message: `${table} unavailable`,
+    });
+  });
+}
+
+void test('public OPRK fallback accepts only an integer NFL-team rank from one through thirty-two', () => {
+  for (const rank of [1, 16, 32])
+    assert.equal(
+      publicPricingDetail({ opponent_rank: rank }).opponent_rank,
+      rank,
+    );
+  for (const rank of [0, 33, 1.5, NaN, Infinity, '12', null]) {
+    assert.equal(
+      publicPricingDetail({ opponent_rank: rank }).opponent_rank,
+      null,
+    );
+  }
+});
+
+for (const table of Object.keys(expectedSelects) as BaseTable[]) {
   if (table === 'league_members') continue;
   void test(`${table} query error rejects the entire contest response`, async () => {
     const f = fixture();
@@ -512,14 +893,21 @@ void test('a rejected contest query propagates failure instead of returning part
   f.outcomes.set('weekly_results', async () => {
     throw error;
   });
-  await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), error);
+  await assert.rejects(
+    loadContest(f.db, leagueId, slateId, userId, f.db),
+    error,
+  );
 });
 
 void test('public pricing accepts only finite numeric confidence within the inclusive 0–1 range', () => {
   for (const confidence of [0, 0.5, 1]) {
     assert.deepEqual(
       publicPricingDetail({ projection_confidence: confidence }),
-      { projection_confidence: confidence, projection_summary: null },
+      {
+        projection_confidence: confidence,
+        projection_summary: null,
+        opponent_rank: null,
+      },
     );
   }
   for (const confidence of [
@@ -552,6 +940,7 @@ void test('public pricing bounds string summaries and never exposes arbitrary ne
     {
       projection_confidence: null,
       projection_summary: 'x'.repeat(180),
+      opponent_rank: null,
     },
   );
   assert.equal(
@@ -576,6 +965,7 @@ void test('public pricing bounds string summaries and never exposes arbitrary ne
     assert.deepEqual(publicPricingDetail(value), {
       projection_confidence: null,
       projection_summary: null,
+      opponent_rank: null,
     });
   }
 });

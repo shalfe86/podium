@@ -80,14 +80,18 @@ void test('public projection detail exposes only bounded confidence and concise 
       provider_key: 'secret',
       source_rows: [1],
     }),
-    { projection_confidence: 0.7, projection_summary: 'Favorable matchup' },
+    {
+      projection_confidence: 0.7,
+      projection_summary: 'Favorable matchup',
+      opponent_rank: null,
+    },
   );
   assert.deepEqual(
     publicPricingDetail({
       projection_confidence: Infinity,
       projection_summary: { bad: true },
     }),
-    { projection_confidence: null, projection_summary: null },
+    { projection_confidence: null, projection_summary: null, opponent_rank: null },
   );
   assert.equal(
     publicPricingDetail({ projection_summary: 'x'.repeat(300) })
