@@ -265,7 +265,6 @@ void test('valid mixed-kickoff opponent lineups reveal started players while pre
   const atLateKickoff = redactLineups(raw, pool, viewer, new Date(lateKickoff));
   assert.deepEqual(atLateKickoff?.[1].lineup_players, picks);
   assert.deepEqual(raw, before, 'redaction must not modify the source lineups');
-  // Malformed/missing kickoff exposure is an unresolved privacy issue, not a preserved contract.
 });
 
 void test('OPRK ranks lower fantasy points allowed per game as harder and aggregates teammates within each game', () => {

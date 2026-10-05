@@ -2,7 +2,7 @@
 
 Phase 2A Task 1. Inspected baseline: `0682b6f035543c286b69ce16882deae1975605fe` on `podium-v2`.
 This document describes repository behavior, not the verified state of hosted Supabase.
-No runtime, schema, privacy, scoring, salary, or product-policy change is authorized by this baseline.
+Task 1 authorized characterization only. Separately authorized Phase 2A Task 2B local privacy hardening covers fail-closed API redaction and fresh-schema per-player reveal parity; it does not authorize a hosted policy migration or change scoring, salary, locking, late swap, or membership semantics.
 
 ## How to interpret this document
 
@@ -73,10 +73,10 @@ Enforcement/interpretation layers:
 
 1. `lineup_read` RLS permits member owners immediately and opponent lineup headers after slate first kickoff.
 2. The ordered privacy migration adds an individual-player kickoff condition to `picks_read` using `slate_players`/`games`.
-3. `loadContest` verifies membership, uses privileged reads for lineups/results, and applies `redactLineups` before returning the response. For known valid future kickoffs it replaces the ID with `hidden`, preserving the slot; at that player's kickoff it reveals it.
+3. `loadContest` verifies membership, uses privileged reads for lineups/results, and applies `redactLineups` before returning the response. Phase 2A Task 2B makes opponent reveal fail closed: only a finite, mapped kickoff at or before a valid supplied time permits the ID; future, missing, unparseable, or null kickoff information produces `hidden`, preserving the slot. An invalid supplied time also hides opponents. Owners retain their picks.
 4. `ConnectedLeague.livePlayer` additionally hides opponents while their game status is `upcoming`. That status interpretation can lag timestamp-based server reveal and does not secure other data paths.
 
-Fresh-schema policy drift, sensitive audit reads, and missing/invalid-kickoff redaction are **known unresolved findings**, not expected-safe output. No test blesses their exposure, and no privacy fix is included here. See the dedicated database parity section.
+Phase 2A Task 2B also aligns fresh-schema `picks_read` with the existing ordered privacy migration. These local protections do not establish hosted deployment parity or close the separate sensitive-audit read path below. No test may treat opponent exposure as an accepted contract.
 
 ### Podium Points and contest order
 
@@ -204,17 +204,29 @@ All eleven ordered migrations through `20260919140914` must be considered. An ea
 | Layer | Fresh `schema.sql` | Ordered migration chain | Protected intent / verification gap |
 | --- | --- | --- | --- |
 | `lineup_read` | Owner before first slate kickoff; other league members afterward. | Same header rule. | Header visibility does not imply visibility of all picks. |
-| `picks_read` | Any pick attached to an RLS-visible lineup; no individual kickoff predicate. | Privacy migration replaces it with owner-or-player-kickoff via `slate_players`/`games`. | Fresh schema can reveal future-game picks after first slate kickoff. Drift is confirmed locally; no hosted exposure claim. |
+| `picks_read` | Phase 2A Task 2B aligns the policy with member-and-owner-or-player-kickoff via `slate_players`/`games`. | Existing privacy migration already installs that rule. | Local creation paths must both hide future-game opponent picks after first slate kickoff; hosted parity remains unverified. |
 | Latest submission | Per-player timestamp locking/late swaps; service-role-only invoker RPC. | Individual-locking migration installs the same rule. | Transaction/slot/cap/uniqueness behavior can be compared locally. |
 | Sensitive submission audit | `scoring_audit` authenticated SELECT plus member-scoped `league_read`; save audit detail contains all `player_ids`. | Same grants/policy/detail; privacy migration changes only picks. | Potential alternate pre-reveal path if these grants/policies are deployed and reachable. Exposure is not an approved fixture. |
-| API redaction | Same application code for either DB creation path. | Same. | Known-valid future kickoff is hidden. Missing/invalid kickoff currently falls through to the original ID; this is fail-open and unresolved. |
+| API redaction | Same application code for either DB creation path. | Same. | Phase 2A Task 2B reveals an opponent ID only with a finite, mapped kickoff at/before a valid supplied time; unknown reveal eligibility stays hidden. |
 | Client interpretation | Status-based opponent hiding in live rows. | Same application code. | It cannot repair raw response/table/audit visibility. |
 
 `submit_lineup`, `lock_slate`, and `persist_results` are `SECURITY INVOKER`, revoked from PUBLIC/anon/authenticated and granted to service_role. Member lookup functions live in `private`, use SECURITY DEFINER with fixed search paths, and have explicit grants. Main tables have RLS; `season_standings` uses `security_invoker=true`. The privacy migration leaves these shared controls in place.
 
 **Task 2 deployed-state verification:** inspect the actual migration ledger, `pg_policies`, table/column/sequence privileges, effective role privileges, relevant `pg_get_functiondef` output/search paths/security modes, view options, and publication membership. Verify role-scoped owner/opponent/nonmember reads of headers/picks/audit and API redaction using already-existing safe test actors/data. A service-role read does not prove RLS enforcement. Redact sensitive evidence; never export hidden player IDs into logs/reports.
 
-Repository evidence supports a **potential hosted risk**, not a confirmed production vulnerability. Actual applied migrations, external policy edits, grants/Data API exposure, and usable existing pre-reveal fixtures remain unverified. Task 2 should remain read-only: no fixture creation, writes/RPC submissions, migrations, clock changes, sync/publish/ingestion/rollover, or policy repairs. If safe evidence is unavailable, report that check as unverified and scope a separate controlled test/fix task.
+**Hosted verification blocker — 2026-10-05:** project metadata access was denied during Task 2. The hosted migration ledger, effective policies/grants, Data API reachability, and role-scoped behavior remain unverified. This establishes neither production safety nor a production vulnerability. Hosted verification is required before applying a database policy migration; a local schema/test result does not substitute for it. Hosted review remains read-only: no fixture creation, writes/RPC submissions, clock changes, sync/publish/ingestion/rollover, or policy repairs.
+
+### Sensitive audit read boundary and smallest future migration
+
+Repository evidence is specific: `scoring_audit.detail` is JSONB; the latest `submit_lineup` writes `lineup_id`, the complete `player_ids` array, and `salary` on **every** save. Both fresh SQL and the ordered migration chain grant authenticated SELECT and use member-scoped `league_read` on the audit table. The lineup privacy migration changes only `lineup_players.picks_read`. Thus a readable `lineup_submitted` audit could reveal future opponent choices, including replaced choices retained by older save events, without going through API redaction. This is a repository risk requiring hosted verification, not a confirmed deployed exposure.
+
+No current route/component/server read selects or serializes `scoring_audit.detail`. The commissioner form promises a reason "visible in the audit history", but no audit-history view is implemented in the inspected paths. Commissioner adjustment/recalculation uses service-role RPCs and returns contest results; invitation returns its code. These workflows do not require authenticated audit SELECT.
+
+After hosted verification and an explicit check for required audit-read workflows, the smallest conservative future migration would be confined to **authenticated reads of `scoring_audit`**: if direct member audit reads are not required, revoke direct authenticated SELECT and remove its broad member read policy. Preserve service-role access, transaction audit inserts, all stored rows/revisions, and commissioner mutation authorization. Do not delete history, rewrite audit payloads, alter submission/finalization RPCs, or add commissioner access to hidden opponent picks. Verify effective/inherited grants and apply equivalent definitions to fresh SQL and a separately authorized forward migration. This option is conditional, not authorization to apply it now.
+
+If an audit-history product view is later required, explicitly approve its read contract first. Expose an allowlisted projection through a membership-checked server read; do not return arbitrary `detail` JSON. Submission detail can be owner-only, while selected non-roster events can supply safe history fields. First slate kickoff must never reveal the entire nine-player submission array. Any eventual opponent submission-history access must wait for every referenced player's verified reveal condition and fail closed on missing mappings; commissioners receive no pre-reveal bypass.
+
+Future verification must cover owner/opponent/nonmember effective reads, mixed early/late picks, old saved submission events, and the absence of alternate view/function grants. Independently confirm service-role audit writes and commissioner adjustment/recalculation still succeed without changing stored audit history. No audit grant/policy migration is included in Phase 2A Task 2B local hardening.
 
 ## Executable coverage and validation boundaries
 
@@ -224,7 +236,8 @@ Repository evidence supports a **potential hosted risk**, not a confirmed produc
 | Roster/FLEX/cap/unique | Broad invalid cases in `scoring.test.ts`; basic transaction in `database.test.ts`. | Exact slots, complete FLEX rosters, inclusive cap, and matching canonical/migrated SQL acceptance/rejection. |
 | Points/order | Point-count matrix/conservation/deterministic ties in `scoring.test.ts`. | Explicit timestamp/ID order and tied cutoff awards; SQL distribution/persistence parity. |
 | Lock/swap/submission/capture | Existing DB lock/finalize/correction coverage. | Started-slot protection, future-player swap, transaction rollback, saved salaries, mutable timestamp, one-time participation, version gap. |
-| Reveal | `contest-query.test.ts` owner/future-player hiding and exact kickoff boundary; membership-first query guards. | Mixed early/late picks, input preservation, safe migrated RLS assertions, catalog drift reporting. No expected exposure assertions. |
+| Reveal | `contest-query.test.ts` owner/future-player hiding and exact kickoff boundary; membership-first query guards. | Phase 2A Task 2B adds unknown/malformed kickoff and incomplete-pool API checks, and requires secure per-player reveal on both fresh SQL and ordered migrations. No expected exposure assertions. |
+| Audit privacy | Repository grants/policies and full submission payload inspection. | Two explicitly failing TODO assertions require hidden opponent submission-audit detail on fresh SQL and ordered migrations. They record unresolved protection, not accepted exposure or passing coverage. |
 | Standings | Existing finalization/results checks. | Final-only database aggregate inputs. UI ordering inconsistency remains documented. |
 | Current reads/metrics | Existing explicit query/DTO allowlists; `model-data.test.ts` metadata sanitizer. | Repair stale mock/DTO expectations to today's safe fields and add focused metric characterization where practical. |
 
@@ -245,6 +258,8 @@ node node_modules/typescript/bin/tsc --noEmit --incremental false
 
 PGlite is in-memory and the query/provider fixtures intercept requests. No production credentials, hosted connections, cron routes, operator mutation jobs, or browser/E2E runs are needed. The root TypeScript include also covers pre-existing untracked scratch files; report unrelated errors without modifying them. Runtime files must not be edited just to make characterization green.
 
-Passing characterization proves the exercised local inputs and creation paths; it does not prove hosted deployment parity, races, concurrent PostgREST behavior, every historical dataset, or an unresolved intended privacy rule. TODO security assertions, if present, are explicitly unresolved checks and are not passing coverage.
+Passing local checks proves the exercised inputs and creation paths; it does not prove hosted deployment parity, races, concurrent PostgREST behavior, every historical dataset, or closure of the audit read boundary. Phase 2A Task 2B turns the former fresh-schema picks privacy TODO into an ordinary required assertion. Two audit-privacy TODO assertions still fail against current repository policy; no security TODO counts as passing coverage.
 
-Task 1 validation on Node 24.19.0: the three targeted groups above reported **83 passed**, **30 passed plus one TODO**, and **41 passed**, with zero unexpected failures. The executed TODO asserts secure per-player reveal on the fresh schema and currently fails; the same expectation passes against ordered migrations. No future-player exposure is an accepted expected result. TypeScript checking of tracked files plus the new test files passed with zero diagnostics across 182 root files. The unchanged repository-wide configuration reports 34 diagnostics exclusively in pre-existing untracked `scratch/test_api_flow.ts`, `scratch/verify_publish.ts`, and `scratch/verify_publish2.ts`; these files were not repaired or removed. No build/browser/hosted check was run.
+Historical Task 1 validation on Node 24.19.0: the three targeted groups above reported **83 passed**, **30 passed plus one TODO**, and **41 passed**, with zero unexpected failures. Those counts describe the characterization baseline, not validation of Phase 2A Task 2B changes. The fresh-schema picks TODO exposed a local policy gap now addressed by per-player policy parity; future-player exposure was never an accepted expected result. TypeScript checking of tracked files plus the new test files passed with zero diagnostics across 182 root files. The unchanged repository-wide configuration reported 34 diagnostics exclusively in pre-existing untracked `scratch/test_api_flow.ts`, `scratch/verify_publish.ts`, and `scratch/verify_publish2.ts`; these files were not repaired or removed. No build/browser/hosted check was run.
+
+Phase 2A Task 2B local validation (2026-10-05): **60 domain/contest tests passed** on the final redactor, and **32 database checks passed with two audit-security TODOs**, exercising fresh SQL and ordered migrations. Both TODO assertions execute and fail against the still-unmodified audit read policy; they are not passing privacy coverage. Tracked-file TypeScript checking passed with zero diagnostics across 182 root files, and focused lint passed for the changed TypeScript files. No hosted access, browser checks, production jobs, or remote migrations occurred; pre-existing untracked files were left untouched.

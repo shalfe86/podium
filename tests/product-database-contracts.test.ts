@@ -782,13 +782,38 @@ for (const mode of ['canonical', 'migrations'] as const) {
     );
 
     await t.test(
-      'opponent reads reveal only picks whose individual game has started',
-      {
-        todo:
-          mode === 'canonical'
-            ? 'Known picks_read schema/migration drift; future opponent picks must remain hidden'
-            : undefined,
+      'commissioner has no early opponent-pick exception',
+      async () => {
+        const f = await fixture(db);
+        const lineup = (await f.submit(f.picks, member)).rows[0].id;
+        await db.exec('set role authenticated');
+        try {
+          await db.query(
+            "select set_config('request.jwt.claim.sub',$1,false)",
+            [owner],
+          );
+          assert.deepEqual(
+            (
+              await db.query(
+                'select player_id from lineup_players where lineup_id=$1',
+                [lineup],
+              )
+            ).rows,
+            [],
+          );
+          assert.deepEqual(
+            (await db.query('select id from lineups where id=$1', [lineup]))
+              .rows,
+            [],
+          );
+        } finally {
+          await db.exec('reset role');
+        }
       },
+    );
+
+    await t.test(
+      'opponent reads reveal only picks whose individual game has started',
       async () => {
         const f = await fixture(db);
         await f.submit();
@@ -823,10 +848,91 @@ for (const mode of ['canonical', 'migrations'] as const) {
         }
       },
     );
+
+    await t.test(
+      'individual kickoff equality reveals the started pick without revealing later picks',
+      async () => {
+        const f = await fixture(db);
+        const lineup = (await f.submit()).rows[0].id;
+        await db.exec('begin');
+        try {
+          // This in-memory transaction tests the RLS clock boundary independently of Sunday eligibility.
+          // The kickoff CHECK cannot accept the current clock on other days; rollback restores it below.
+          await db.exec(
+            'alter table games drop constraint games_kickoff_check',
+          );
+          await db.query('update games set kickoff=now() where id=$1', [
+            f.earlyGame,
+          ]);
+          await db.query('update slates set lock_at=now() where id=$1', [
+            f.slate,
+          ]);
+          assert.equal(
+            (
+              await db.query<{ at_boundary: boolean }>(
+                'select kickoff=now() at_boundary from games where id=$1',
+                [f.earlyGame],
+              )
+            ).rows[0].at_boundary,
+            true,
+          );
+          await db.exec('set local role authenticated');
+          const visible = () =>
+            db.query<{ player_id: string }>(
+              'select player_id from lineup_players where lineup_id=$1 order by slot',
+              [lineup],
+            );
+          await db.query("select set_config('request.jwt.claim.sub',$1,true)", [
+            owner,
+          ]);
+          assert.equal((await visible()).rows.length, 9);
+          await db.query("select set_config('request.jwt.claim.sub',$1,true)", [
+            member,
+          ]);
+          assert.deepEqual((await visible()).rows, [{ player_id: f.picks[0] }]);
+          await db.query("select set_config('request.jwt.claim.sub',$1,true)", [
+            outsider,
+          ]);
+          assert.deepEqual((await visible()).rows, []);
+        } finally {
+          await db.exec('rollback');
+        }
+      },
+    );
+
+    await t.test(
+      'opponent cannot read pre-reveal submission identities from audit detail',
+      {
+        todo: 'Unresolved scoring_audit grant/RLS exposes hidden submission detail; requires a separate privacy fix',
+      },
+      async () => {
+        const f = await fixture(db);
+        await f.submit();
+        await db.exec('set role authenticated');
+        try {
+          await db.query(
+            "select set_config('request.jwt.claim.sub',$1,false)",
+            [member],
+          );
+          const audits = await db.query(
+            `select id from scoring_audit where league_id=$1 and slate_id=$2
+              and action='lineup_submitted' and detail ? 'player_ids'`,
+            [f.league, f.slate],
+          );
+          assert.equal(
+            audits.rows.length,
+            0,
+            'Hidden player identities must not be readable through audit detail',
+          );
+        } finally {
+          await db.exec('reset role');
+        }
+      },
+    );
   });
 }
 
-void test('fresh schema and ordered migrations agree on lineup tables and privileged RPC protections', async (t) => {
+void test('fresh schema and ordered migrations agree on lineup tables, reveal policies, and privileged RPC protections', async (t) => {
   const canonical = await testDatabase('canonical');
   t.after(() => canonical.close());
   const migrated = await testDatabase('migrations');
@@ -854,6 +960,14 @@ void test('fresh schema and ordered migrations agree on lineup tables and privil
     (await canonical.query(columns)).rows,
     (await migrated.query(columns)).rows,
   );
+  const policies = `select tablename,policyname,permissive,roles,cmd,qual,with_check
+    from pg_policies where schemaname='public' and
+      ((tablename='lineups' and policyname='lineup_read') or
+       (tablename='lineup_players' and policyname='picks_read'))
+    order by tablename,policyname`;
+  const revealPolicies = (await canonical.query(policies)).rows;
+  assert.equal(revealPolicies.length, 2);
+  assert.deepEqual(revealPolicies, (await migrated.query(policies)).rows);
   const rpc = (
     await canonical.query<{
       proname: string;
@@ -877,6 +991,6 @@ void test('fresh schema and ordered migrations agree on lineup tables and privil
     assert.equal(row.authenticated_execute, false);
     assert.equal(row.service_execute, true);
   }
-  // This deliberately does not bless known picks_read policy drift or audit-detail exposure.
-  // Those security contracts require separate approved fixes; table/RPC parity is not full RLS parity.
+  // Audit-detail exposure remains an explicitly unresolved privacy contract above.
+  // Lineup reveal parity does not claim that every other table or policy is secure.
 });

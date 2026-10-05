@@ -443,6 +443,74 @@ void test('lineup privacy keeps the owner visible and reveals an opponent only a
   assert.equal(after?.[1]?.lineup_players[0]?.player_id, 'player-1');
 });
 
+for (const [name, pool] of [
+  ['missing mapping', []],
+  ['missing game', [{ player_id: 'private-pick' }]],
+  ['null game', [{ player_id: 'private-pick', games: null }]],
+  ['nonobject game', [{ player_id: 'private-pick', games: 'invalid' }]],
+  ['missing kickoff', [{ player_id: 'private-pick', games: {} }]],
+  ['null kickoff', [{ player_id: 'private-pick', games: { kickoff: null } }]],
+  ['empty kickoff', [{ player_id: 'private-pick', games: { kickoff: '' } }]],
+  ['blank kickoff', [{ player_id: 'private-pick', games: { kickoff: ' ' } }]],
+  ['invalid kickoff', [{ player_id: 'private-pick', games: { kickoff: 'invalid' } }]],
+  ['unparsable kickoff', [{ player_id: 'private-pick', games: { kickoff: '2026-13-13T17:00:00Z' } }]],
+  ['nonstring kickoff', [{ player_id: 'private-pick', games: { kickoff: 0 } }]],
+  ['incomplete pool row', [null]],
+  ['nonobject pool row', ['private-pick']],
+] satisfies [string, unknown[]][]) {
+  void test(`lineup privacy hides an opponent with ${name} and preserves the owner`, () => {
+    const raw = [
+      { user_id: userId, lineup_players: [{ slot: 4, player_id: 'private-pick' }] },
+      { user_id: 'opponent', lineup_players: [{ slot: 4, player_id: 'private-pick' }] },
+    ];
+    const original = structuredClone(raw);
+    const result = redactLineups(raw, pool, userId, new Date('2026-09-13T20:00:00Z'));
+
+    assert.strictEqual(result?.[0], raw[0], 'owner data remains unchanged');
+    assert.deepEqual(result?.[1]?.lineup_players, [{ slot: 4, player_id: 'hidden' }]);
+    assert.deepEqual(raw, original, 'redaction must not modify stored input');
+  });
+}
+
+void test('lineup privacy reveals a valid past kickoff and fails closed with an invalid server time', () => {
+  const raw = [{ user_id: 'opponent', lineup_players: [{ slot: 0, player_id: 'player-1' }] }];
+  const pool = [{ player_id: 'player-1', games: { kickoff: '2026-09-13T17:00:00Z' } }];
+
+  assert.equal(
+    redactLineups(raw, pool, userId, new Date('2026-09-13T17:00:01Z'))?.[0]?.lineup_players[0]?.player_id,
+    'player-1',
+  );
+  assert.equal(
+    redactLineups(raw, pool, userId, new Date('invalid'))?.[0]?.lineup_players[0]?.player_id,
+    'hidden',
+  );
+});
+
+void test('contest responses hide opponent picks absent from an incomplete pool without hiding known revealed picks', async () => {
+  const member = fixture();
+  const server = fixture();
+  const pool = member.data.weekly_player_salaries as Record<string, unknown>[];
+  (pool[0].games as Record<string, unknown>).kickoff = '2000-09-10T17:00:00Z';
+  server.data.lineups = [
+    { user_id: userId, lineup_players: [{ slot: 0, player_id: 'unpooled-owner-pick' }] },
+    {
+      user_id: 'opponent',
+      lineup_players: [
+        { slot: 0, player_id: 'unpooled-opponent-pick' },
+        { slot: 1, player_id: 'player-1' },
+      ],
+    },
+  ];
+
+  const response = await loadContest(member.db, leagueId, slateId, userId, server.db);
+  assert.equal(response.lineups?.[0]?.lineup_players[0]?.player_id, 'unpooled-owner-pick');
+  assert.deepEqual(response.lineups?.[1]?.lineup_players, [
+    { slot: 0, player_id: 'hidden' },
+    { slot: 1, player_id: 'player-1' },
+  ]);
+  assert.equal(JSON.stringify(response).includes('unpooled-opponent-pick'), false);
+});
+
 for (const [name, membership] of [
   ['missing membership', { data: null, error: null }],
   ['membership query error', { data: null, error: { message: privateMarker } }],
