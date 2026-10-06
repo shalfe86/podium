@@ -14,6 +14,7 @@ import {
 import { PlayerBrowser } from './player-browser';
 import { LineupSummary } from './lineup-summary';
 import { BudgetSummary } from './budget-summary';
+import { LineupSubmitBar } from './lineup-submit-bar';
 import {
   SubmissionStatus,
   EditabilityStatus,
@@ -280,16 +281,14 @@ export function Builder({
     >
       {view === 'lineup' && (
         <>
-          <div className={styles.header}>
-            <div>
-              <h2>Lineup</h2>
-              <p>{context.leagueName} · Week {context.week}</p>
-            </div>
+          <div className={styles.entryHeading}>
+            <h2>Your entry</h2>
             <span className={styles.contest}>
-              {context.phase === 'live' ? 'Live' : context.phase === 'final' ? 'Final' : 'Upcoming'}
+              {context.phase === 'live' ? 'Live' : context.phase === 'final' ? 'Final' : 'Upcoming'} contest
             </span>
           </div>
           <BudgetSummary
+            used={salary}
             remaining={salaryRemaining}
             averageSalary={averageSalary}
             count={rosterCount}
@@ -303,6 +302,7 @@ export function Builder({
             />
           </div>
           <InlineFeedback
+            id="lineup-feedback"
             message={message}
             error={messageError}
             errors={
@@ -321,9 +321,7 @@ export function Builder({
         </output>
       )}
       <div
-        className={`builder lineup-builder ${
-          view === 'lineup' ? 'lineup-primary-view' : 'player-selection-view'
-        }`}
+        className={view === 'lineup' ? styles.rosterLayout : 'builder lineup-builder player-selection-view'}
       >
         {view === 'lineup' ? (
           <LineupSummary {...summaryProps} />
@@ -356,35 +354,20 @@ export function Builder({
         )}
       </div>
       {view === 'lineup' && (
-        <div className={styles.dock}>
-          <span className={styles.dockHint}>
-            {fullyLocked
-              ? 'No players can be changed'
-              : submissionState === 'submitted'
-                ? 'Your entry is confirmed'
-                : errors.length
-                  ? `${rosterCount} of ${ROSTER.length} selected`
-                  : 'Ready to submit'}
-          </span>
-          <button
-            type="button"
-            className={styles.submitButton}
-            disabled={fullyLocked || busy || isSubmitting || errors.length > 0 || submissionState === 'submitted'}
-            onClick={() => void submit()}
-          >
-            {fullyLocked
-              ? 'All locked'
-              : isSubmitting
-                ? 'Submitting…'
-                : submissionState === 'submitted'
-                  ? 'Submitted'
-                  : submissionFailed
-                    ? 'Retry submit'
-                    : previouslySubmitted
-                      ? 'Update lineup'
-                      : 'Submit lineup'}
-          </button>
-        </div>
+        <LineupSubmitBar
+          fullyLocked={fullyLocked}
+          busy={busy}
+          isSubmitting={isSubmitting}
+          errors={errors}
+          submissionState={submissionState}
+          submissionFailed={submissionFailed}
+          previouslySubmitted={previouslySubmitted}
+          rosterCount={rosterCount}
+          rosterSize={ROSTER.length}
+          salaryRemaining={salaryRemaining}
+          feedbackId={message || (!fullyLocked && errors.some(error => error !== 'Fill all nine roster positions.')) ? 'lineup-feedback' : undefined}
+          onSubmit={() => void submit()}
+        />
       )}
       <PlayerDetailSheet {...detailProps} />
     </div>

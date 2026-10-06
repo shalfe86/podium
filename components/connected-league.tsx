@@ -608,7 +608,7 @@ function ConnectedLeagueView({
       onSignOut={onSignOut}
       header={{
         title: pageTitle,
-        eyebrow: tab === 'overview'
+        eyebrow: tab === 'overview' || tab === 'lineup'
           ? `${data.league.current_season} SEASON`
           : `${data.league.name} · ${data.league.current_season} SEASON`,
         status: tab === 'overview' && active ? (
