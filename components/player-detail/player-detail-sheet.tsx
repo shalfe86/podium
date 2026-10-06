@@ -102,12 +102,14 @@ export function PlayerDetailSheet({ player, game, season, onClose, demo, action 
                   type="button"
                   disabled={action.disabled}
                   title={action.reason}
+                  aria-label={`${action.label}: ${player.name}`}
+                  aria-describedby={action.disabled && action.reason ? 'profile-action-reason' : undefined}
                   onClick={action.onClick}
                 >
                   {action.label}
                 </button>
                 {action.disabled && action.reason &&
-                  <span className={styles.actionReason}>{action.reason}</span>}
+                  <span id="profile-action-reason" className={styles.actionReason}>{action.reason}</span>}
               </div>
             )}
           </>

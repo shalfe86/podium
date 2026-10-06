@@ -1,8 +1,19 @@
 import type { Position } from '@/lib/domain/types';
-import { formatStoredFantasyPoints, playerGameLogColumns, type PlayerGameLogData } from '@/lib/domain/player-game-log';
+import {
+  formatStoredFantasyPoints,
+  playerGameLogColumns,
+  type PlayerGameLogData,
+} from '@/lib/domain/player-game-log';
 import styles from './player-profile.module.css';
 
-export function PlayerGameLog({ position, data, loading, error, onRetry, demo }: {
+export function PlayerGameLog({
+  position,
+  data,
+  loading,
+  error,
+  onRetry,
+  demo,
+}: {
   position: Position;
   data: PlayerGameLogData | null;
   loading: boolean;
@@ -11,54 +22,95 @@ export function PlayerGameLog({ position, data, loading, error, onRetry, demo }:
   demo: boolean;
 }) {
   if (demo)
-    return <p className={styles.empty}>Game logs are unavailable in practice mode.</p>;
+    return (
+      <p className={styles.empty}>
+        Game logs are unavailable in practice mode.
+      </p>
+    );
   if (loading)
     return (
-      <div className={styles.loading} aria-label="Loading game log" role="status">
+      <output className={styles.loading} aria-label="Loading game log">
         <span>Loading game log…</span>
-        {[0, 1, 2].map((row) => <div key={row} className={styles.skeletonRow} />)}
-      </div>
+        {[0, 1, 2].map((row) => (
+          <span key={row} className={styles.skeletonRow} />
+        ))}
+      </output>
     );
   if (error)
     return (
       <div className={styles.localError} role="alert">
         <span>Game Log could not be loaded. {error}</span>
-        <button type="button" onClick={onRetry}>Retry</button>
+        <button type="button" onClick={onRetry}>
+          Retry
+        </button>
       </div>
     );
   if (!data?.rows.length)
     return <p className={styles.empty}>No completed games yet this season.</p>;
   const columns = playerGameLogColumns(position, data.rows);
   return (
-    <div className={styles.tableScroll} role="region" aria-label="Completed game log" tabIndex={0}>
-      <table className={styles.table}>
+    <section
+      className={styles.tableScroll}
+      aria-label="Completed game log"
+      tabIndex={0}
+    >
+      {/* Retain table semantics when the mobile CSS changes its display. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles */}
+      <table className={styles.table} role="table">
+        <caption className={styles.logCaption}>Completed games</caption>
         <thead>
           <tr>
-            <th scope="col">WK</th>
-            <th scope="col">FPTS</th>
+            <th scope="col">
+              <abbr title="Week">WK</abbr>
+            </th>
+            <th scope="col">
+              <abbr title="Fantasy points">FPTS</abbr>
+            </th>
             <th scope="col">SALARY</th>
             <th scope="col">MATCHUP</th>
             <th scope="col">RESULT</th>
-            {columns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}
+            {columns.map((column) => (
+              <th key={column.key} scope="col">
+                {column.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {data.rows.map((row) => (
             <tr key={row.gameId}>
-              <td>{row.week}</td>
-              <td className={styles.fpts}>{formatStoredFantasyPoints(row.fantasyPoints)}</td>
-              <td>{row.salary === null ? '—' : `$${row.salary.toLocaleString()}`}</td>
-              <td>{row.matchup}</td>
-              <td className={row.resultTone ? styles[row.resultTone] : undefined}>
+              <th scope="row">
+                <span className={styles.mobileLabel}>Week</span>
+                {row.week}
+              </th>
+              <td className={styles.fpts}>
+                <span className={styles.mobileLabel}>FPTS</span>
+                {formatStoredFantasyPoints(row.fantasyPoints)}
+              </td>
+              <td>
+                <span className={styles.mobileLabel}>Salary</span>
+                {row.salary === null ? '—' : `$${row.salary.toLocaleString()}`}
+              </td>
+              <td>
+                <span className={styles.mobileLabel}>Matchup</span>
+                {row.matchup}
+              </td>
+              <td
+                className={row.resultTone ? styles[row.resultTone] : undefined}
+              >
+                <span className={styles.mobileLabel}>Result</span>
                 {row.result ?? '—'}
               </td>
               {columns.map((column) => (
-                <td key={column.key}>{row.stats[column.key] ?? '—'}</td>
+                <td key={column.key}>
+                  <span className={styles.mobileLabel}>{column.label}</span>
+                  {row.stats[column.key] ?? '—'}
+                </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
