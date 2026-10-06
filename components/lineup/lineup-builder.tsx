@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Player as LineupPlayer } from '@/lib/domain/types';
 import { lineupPlayersForEditing, type LineupViewModel } from '@/lib/features/lineup/lineup-view-model';
+import { insertPlayer, minimumCompletion } from '@/lib/features/lineup/lineup-editing';
 import {
   eligibleGame,
   fits,
@@ -21,71 +22,6 @@ import {
 import { InlineFeedback } from './inline-feedback';
 import { PlayerDetailSheet } from '@/components/player-detail/player-detail-sheet';
 import styles from './lineup.module.css';
-
-// Positional slots are filled first; the remaining cheapest eligible player fills FLEX.
-function minimumCompletion(ids: string[], pool: LineupPlayer[]) {
-  const assigned = [...ids];
-  const flexIndex = ROSTER.indexOf('FLEX');
-  const flex = pool.find((p) => p.id === assigned[flexIndex]);
-  const baseIndex = flex
-    ? ROSTER.findIndex((slot, i) => !assigned[i] && slot === flex.position)
-    : -1;
-  if (flex && baseIndex !== -1) {
-    assigned[baseIndex] = flex.id;
-    assigned[flexIndex] = '';
-  }
-  const remaining = pool
-    .filter((p) => !ids.includes(p.id))
-    .sort((a, b) => a.salary - b.salary);
-  const used = new Set<string>();
-  let cost = 0;
-  const missing = ROSTER.filter((_, i) => !assigned[i]);
-  for (const slot of [
-    ...missing.filter((s) => s !== 'FLEX'),
-    ...missing.filter((s) => s === 'FLEX'),
-  ]) {
-    const next = remaining.find(
-      (p) => !used.has(p.id) && fits(slot, p.position),
-    );
-    if (!next) return null;
-    used.add(next.id);
-    cost += next.salary;
-  }
-  return cost;
-}
-
-function insertPlayer(
-  ids: string[],
-  player: LineupPlayer,
-  players: LineupPlayer[],
-  lockedPlayerIds: ReadonlySet<string>,
-) {
-  const next = [...ids];
-  const index = ROSTER.findIndex(
-    (slot, i) => !next[i] && fits(slot, player.position),
-  );
-  if (index !== -1) {
-    next[index] = player.id;
-    return next;
-  }
-  // Moving an existing FLEX starter into an empty positional slot keeps swaps intuitive.
-  const flexIndex = ROSTER.indexOf('FLEX');
-  const flex = players.find((p) => p.id === next[flexIndex]);
-  const baseIndex = flex
-    ? ROSTER.findIndex((slot, i) => !next[i] && slot === flex.position)
-    : -1;
-  if (
-    flex &&
-    baseIndex !== -1 &&
-    !lockedPlayerIds.has(flex.id) &&
-    fits('FLEX', player.position)
-  ) {
-    next[baseIndex] = flex.id;
-    next[flexIndex] = player.id;
-    return next;
-  }
-  return null;
-}
 
 export function Builder({
   model,
