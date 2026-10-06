@@ -152,6 +152,42 @@ Game Day should own one league/slate-scoped live controller with Realtime invali
 
 Local validation on 2026-10-06: 84 focused period, contest-query, product-contract and LineupViewModel tests passed, including 13 new period cases. TypeScript passed across 194 tracked/task roots (pre-existing untracked scratch excluded). Extracted outputs matched exact starting-commit expressions across 2,000 dashboard, 500 league landing, 8,000 selected, 2,242 phase and 500 history cases. API query-call and ConnectedLeague JSX comparisons matched baseline. Focused lint passed apart from ConnectedLeague's existing unlabeled-control finding, reproduced on the starting commit. No hosted access, operational jobs, schema changes, browser tests or builds were required.
 
+## Stable/live read boundary (Phase 2B-5)
+
+Starting commit: `ff003a1be8e50c5d71e95c8ded2b96cef60d7be1`. The preparation above is now implemented with three plain contracts in `lib/contracts/contest-read-models.ts` and explicit mappers in `lib/server/contest-mapper.ts`.
+
+| Read contract / loader | Data ownership | Refresh ownership |
+| --- | --- | --- |
+| `ContestStableData` / `loadContestStable` | Loaded ContestContext; player catalog, salary/projection summaries, FPPG/OPRK; game ID/matchup/kickoff; frozen `eligibility` | Initial load, league/slate selection, explicit mutation/retry reconciliation, known kickoff/matchup corrections |
+| `ContestLiveState` / `loadContestLive` | League/slate/viewer identity; game ID/status/clock/scores; server-redacted lineups, results, distribution, player scores/stats, events | Existing score Realtime, polling, visibility/online and reconnect reconciliation |
+| `ContestAvailabilityState` / `loadContestAvailability` | Loaded context and latest display observations (player ID, status, injury status, capture time, practice-squad flag) | Initial/selection load and explicit mutation/retry refresh; separately requestable, not score invalidation |
+
+`/api/contest?league=...&slate=...&part=stable|live|availability` exposes each read. Omitting part retains the combined `ContestResponse` for compatibility callers. Auth, UUID validation, membership checks, no-store responses and failure status handling remain in the same boundary. There is no global cache, new route hierarchy or production migration.
+
+### Query ownership and privacy
+
+Each public read awaits the same membership check before constructing any data or privileged query. Stable retains the existing full pool and frozen-eligibility reads plus unchanged OPRK/FPPG qualification, paging, sanitization and error behavior. Its internal pool projection still retrieves existing joined game fields, but its mapper explicitly excludes sports updates and current observations. Live uses only a narrow pool projection `player_id,game_id,games(id,kickoff,status,clock,home_score,away_score)` and the existing five mutable groups: privileged lineups/results, member-readable distribution, player stats and latest twenty events. The narrow pool retains the same selected-slate filter and returned-pool mapping semantics; it does not recover missing identities from another source or broaden to all games.
+
+Privileged lineup read → unchanged fail-closed `redactLineups` → explicit live mapper → serialized safe slots remains mandatory. Missing/invalid reveal facts stay hidden, owners remain visible and normal per-player kickoff reveal remains unchanged. Kickoff used for this server privacy check is read fresh with live game mapping; it is not serialized in live game state. No audit detail, pricing diagnostics or provider payload is introduced. Hosted RLS/grants/RPC and scoring_audit access remain unverified.
+
+Availability reuses the existing selected-period snapshot query and timestamp/ID ordering/reduction. Missing/error slate metadata returns a nullable period and no observations. Missing observations compose as null. Frozen eligibility stays in stable data and is never derived from display observations. The UI keeps its existing availability fallback and filtering. Availability is no longer automatically re-read by sports ticks; no scheduled source or availability formula changes.
+
+### Client compatibility and transport
+
+ConnectedLeague starts all three URL-keyed resources in parallel and renders its existing compatibility view only after they can compose. `composeContestResponse` restores the unchanged canonical values consumed by `toLegacyContest` and `toLineupViewModel`; it performs no scoring, metric, reveal or eligibility decision. League/member settings remain in the existing league resource. Owner saved lineups remain in live temporarily because the current consumers need them; submission still forces league plus all-part reconciliation.
+
+The same channel name, weekly_results league filter, games UPDATE slate filter, 250ms debounce, 60-second visible/online polling fallback and subscribed/reconnect handling remain. Contest invalidation now calls only the live refresh. Existing league reconciliation still runs where it previously did. Known supplied kickoff/home/away facts differing from a matching loaded stable game also invalidate stable data through that debounce; ordinary scores/status do not. Current observations do not join that score loop. Explicit mutations and Retry refresh all three parts, retaining forced-request reconciliation.
+
+Responses are checked against the URL's requested league/slate before resource acceptance; existing abort, in-flight sharing, URL isolation and generation protection remain. Composition also requires matching league/slate/viewer identities, including the current league viewer, and complete live coverage of stable games. Historical selection never follows another playing slate automatically. No previous-scope payload is used as fallback. Independent same-scope reads can reflect successive database snapshots; this task introduces no cross-request database transaction/version contract. Incomplete game coverage waits for a complete read set instead of inventing game state.
+
+### Code-path evidence and retained debt
+
+The existing minimal mock fixture executes 14 queries for a combined refresh; live now executes 7 (membership plus six live/reveal groups). Live performs no FPPG history, OPRK history/position batches, full catalog metadata, salary enrichment or availability history reduction. It still reads the salary table's lean player/game association for privacy and game state. These are code-path counts, not measured latency or bandwidth improvements. Initial split loading costs 18 queries in that fixture due to separate authorization/metadata and game-mapping reads; no initial-load speedup is claimed. Production counts depend on existing pool/history batches and pages.
+
+Retained debt: broad default endpoint, full internal stable projection, owner saved-lineup state in live, ConnectedLeague transport/composition ownership, legacy UI adapter, unpaginated pool semantics, explicit-only observation refresh, and independent snapshot consistency. A later Game Day controller should own these scoped live requests and transport without changing existing historical selection or refresh policy. Shell/design-system and Lineup-controller work remain separate.
+
+Local validation on 2026-10-06: 118 focused contest/query/composition/transport, LineupViewModel, period and product-contract tests passed (34 new tests); the focused PGlite fresh-schema/migration privacy parity test also passed. Twelve comparisons against exact starting-commit loader/mapper code matched across six fixtures. TypeScript passed across 198 tracked/task roots with zero diagnostics. Focused lint passed apart from the unchanged ConnectedLeague accessibility finding. No hosted project access, operational jobs, schema changes, browser tests or build were used.
+
 ## Focused validation
 
 Existing contest query/value/privacy assertions run through the compatibility bridge to keep independent expectations for the old UI input. Small additional tests exercise canonical JSON serialization, hidden-slot identity exclusion, numeric/null preservation and nullable collections. Query whitelist, membership-first, ordering, metric, availability and failure tests remain required; serialization does not prove hosted database policy safety.

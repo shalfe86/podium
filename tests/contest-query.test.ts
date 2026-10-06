@@ -1,9 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { loadContest, publicPricingDetail } from '../lib/server/contest-query';
+import {
+  loadContest,
+  loadContestStable,
+  loadContestLive,
+  loadContestAvailability,
+  publicPricingDetail,
+} from '../lib/server/contest-query';
 import { toLegacyContest } from '../lib/adapters/legacy-contest';
 import { redactLineups } from '../lib/server/lineup-privacy';
+import { composeContestResponse } from '../lib/features/contest/compose-contest';
 
 // Existing wire/value expectations remain independent checks through the temporary bridge.
 async function loadLegacyContest(...args: Parameters<typeof loadContest>) {
@@ -1138,3 +1145,270 @@ void test('public pricing bounds string summaries and never exposes arbitrary ne
     });
   }
 });
+
+// Split reads use the same in-memory read-only fixture. No credentials, network,
+// hosted tables or mutation interface are involved in these checks.
+const splitReaders = [
+  {
+    name: 'stable',
+    read: (f: ReturnType<typeof fixture>) =>
+      loadContestStable(f.db, leagueId, slateId, userId),
+  },
+  {
+    name: 'live',
+    read: (f: ReturnType<typeof fixture>) =>
+      loadContestLive(f.db, leagueId, slateId, userId, f.db),
+  },
+  {
+    name: 'availability',
+    read: (f: ReturnType<typeof fixture>) =>
+      loadContestAvailability(f.db, leagueId, slateId, userId),
+  },
+];
+
+for (const reader of splitReaders) {
+  void test(`${reader.name} membership resolves before any split contest query is constructed`, async () => {
+    const f = fixture();
+    let releaseMembership!: (response: QueryResponse) => void;
+    let markStarted!: () => void;
+    const membership = new Promise<QueryResponse>((resolve) => {
+      releaseMembership = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    f.outcomes.set('league_members', () => membership);
+    f.onExecute.set('league_members', markStarted);
+    const loading = reader.read(f);
+    await started;
+    assert.deepEqual(f.calls.map((call) => call.table), ['league_members']);
+    assert.deepEqual(f.executed, ['league_members']);
+    releaseMembership({ data: { role: 'member' }, error: null });
+    await loading;
+  });
+
+  void test(`${reader.name} rejects missing or failed membership before all split reads`, async () => {
+    for (const membership of [
+      { data: null, error: null },
+      { data: null, error: { message: privateMarker } },
+      { data: { role: 'member' }, error: { message: privateMarker } },
+    ]) {
+      const f = fixture();
+      f.outcomes.set('league_members', () => membership);
+      await assert.rejects(reader.read(f), {
+        message: 'Membership permission required',
+      });
+      assert.deepEqual(f.calls.map((call) => call.table), ['league_members']);
+      assert.deepEqual(f.executed, ['league_members']);
+    }
+  });
+}
+
+void test('stable contest projects only player-pool, metric, matchup and frozen eligibility facts', async () => {
+  const f = fixture();
+  const stable = await loadContestStable(f.db, leagueId, slateId, userId);
+
+  assert.deepEqual(Object.keys(stable).sort(), [
+    'context', 'eligibility', 'games', 'players',
+  ]);
+  assert.deepEqual(stable.context, { leagueId, slateId, userId, season: 2026, week: 2 });
+  assert.deepEqual(Object.keys(stable.games[0]).sort(), [
+    'awayTeam', 'gameId', 'homeTeam', 'kickoff',
+  ]);
+  assert.deepEqual(Object.keys(stable.players[0]).sort(), [
+    'active', 'currentSeasonFppg', 'expectedFantasyPoints', 'gameId',
+    'injuryStatus', 'jerseyNumber', 'name', 'opponentRank', 'playerId',
+    'position', 'projectionConfidence', 'projectionSummary', 'salary', 'team',
+  ]);
+  assert.deepEqual(stable.eligibility?.[0], {
+    playerId: 'player-1', gameId: 'game-1', status: 'active',
+    availableForGame: true, catalogSnapshotAt: '2026-09-13T15:00:00Z',
+    lockedAt: '2026-09-13T17:00:00Z',
+  });
+  assert.ok(f.calls.some((call) => call.table === 'historical_player_game_stats'));
+  assert.ok(f.calls.some((call) => call.table === 'historical_team_game_stats'));
+  assert.ok(f.calls.some((call) => call.table === 'slate_players'));
+  for (const table of [
+    'lineups', 'weekly_results', 'weekly_point_distributions',
+    'player_game_stats', 'live_events', 'player_availability_snapshots',
+  ]) assert.equal(f.calls.some((call) => call.table === table), false, table);
+  assert.doesNotMatch(JSON.stringify(stable), /currentAvailability|statsBefore|fantasyScore|scoring_audit|provider_payload|PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE/);
+});
+
+void test('live contest reads only its narrow game/reveal mapping and mutable state', async () => {
+  const member = fixture();
+  const privileged = fixture();
+  const live = await loadContestLive(member.db, leagueId, slateId, userId, privileged.db);
+
+  assert.deepEqual(Object.keys(live).sort(), [
+    'context', 'distribution', 'events', 'games', 'lineups', 'results', 'scores',
+  ]);
+  assert.deepEqual(live.context, { leagueId, slateId, userId });
+  assert.deepEqual(live.games, [{
+    gameId: 'game-1', status: 'live', clock: 'Q2 04:12', homeScore: 7, awayScore: 10,
+  }]);
+  assert.deepEqual(member.calls.map((call) => call.table).sort(), [
+    'league_members', 'live_events', 'player_game_stats',
+    'weekly_player_salaries', 'weekly_point_distributions',
+  ].sort());
+  assert.deepEqual(privileged.calls.map((call) => call.table).sort(), [
+    'lineups', 'weekly_results',
+  ]);
+  const gameMapping = member.calls.find((call) => call.table === 'weekly_player_salaries')!;
+  assert.equal(gameMapping.select, 'player_id,game_id,games(id,kickoff,status,clock,home_score,away_score)');
+  assert.deepEqual(gameMapping.filters, [['slate_id', slateId]]);
+  assert.doesNotMatch(gameMapping.select!, /salary|pricing_detail|nfl_players|expected_fantasy_points/);
+  for (const call of [...member.calls, ...privileged.calls]) {
+    if (call.table !== 'weekly_player_salaries')
+      assert.equal(call.select, expectedSelects[call.table as BaseTable]);
+  }
+  assert.deepEqual(privileged.calls.find((call) => call.table === 'lineups')!.filters, [
+    ['league_id', leagueId], ['slate_id', slateId],
+  ]);
+  assert.deepEqual(privileged.calls.find((call) => call.table === 'weekly_results')!.orders, [
+    { column: 'finish', options: undefined },
+  ]);
+  const events = member.calls.find((call) => call.table === 'live_events')!;
+  assert.equal(events.limit, 20);
+  assert.deepEqual(events.orders, [{ column: 'created_at', options: { ascending: false } }]);
+  assert.equal(member.calls.length + privileged.calls.length, 7);
+  assert.doesNotMatch(JSON.stringify(live), /currentSeasonFppg|opponentRank|projectionConfidence|currentAvailability|pricing_detail|scoring_audit|PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE/);
+});
+
+void test('live narrow mapping reveals started picks but hides future and absent-pool opponent picks', async () => {
+  const member = fixture();
+  const privileged = fixture();
+  const originalPool = (member.data.weekly_player_salaries as Record<string, unknown>[])[0];
+  member.data.weekly_player_salaries = [
+    { ...originalPool, games: { ...(originalPool.games as Record<string, unknown>), kickoff: '2000-09-10T17:00:00Z' } },
+    { ...originalPool, player_id: 'future-player', game_id: 'future-game', games: { ...(originalPool.games as Record<string, unknown>), id: 'future-game', kickoff: '2099-09-10T17:00:00Z' } },
+  ];
+  privileged.data.lineups = [
+    { id: 'owner', user_id: userId, submitted_at: '2026-09-13T16:00:00Z', locked_at: null, lineup_players: [{ slot: 0, player_id: 'unpooled-owner' }] },
+    {
+      id: 'opponent', user_id: 'opponent', submitted_at: '2026-09-13T16:00:00Z', locked_at: null,
+      lineup_players: [
+        { slot: 0, player_id: 'player-1' },
+        { slot: 1, player_id: 'future-player' },
+        { slot: 2, player_id: 'private-unpooled-pick' },
+      ],
+      scoring_audit: { player_ids: ['private-unpooled-pick'] },
+    },
+  ];
+  const live = await loadContestLive(member.db, leagueId, slateId, userId, privileged.db);
+  assert.deepEqual(live.lineups?.[0].slots, [{ slot: 0, visibility: 'visible', playerId: 'unpooled-owner' }]);
+  assert.deepEqual(live.lineups?.[1].slots, [
+    { slot: 0, visibility: 'visible', playerId: 'player-1' },
+    { slot: 1, visibility: 'hidden' },
+    { slot: 2, visibility: 'hidden' },
+  ]);
+  assert.doesNotMatch(JSON.stringify(live), /private-unpooled-pick|scoring_audit|player_ids/);
+});
+
+void test('live narrow mapping remains fail closed for empty, null and invalid kickoff values', async () => {
+  for (const kickoff of ['', null, 'invalid']) {
+    const f = fixture();
+    const pool = f.data.weekly_player_salaries as Record<string, unknown>[];
+    (pool[0].games as Record<string, unknown>).kickoff = kickoff;
+    f.data.lineups = [{
+      id: 'opponent', user_id: 'opponent', submitted_at: '2026-09-13T16:00:00Z',
+      locked_at: null, lineup_players: [{ slot: 0, player_id: 'player-1' }],
+    }];
+    const live = await loadContestLive(f.db, leagueId, slateId, userId, f.db);
+    assert.deepEqual(live.lineups?.[0].slots, [{ slot: 0, visibility: 'hidden' }]);
+  }
+});
+
+void test('availability refresh reads selected-period snapshots without pool, metrics or frozen eligibility', async () => {
+  const f = fixture();
+  f.data.player_availability_snapshots = [{
+    id: 1, player_id: 'player-1', season: 2026, week: 2, status: 'out',
+    injury_status: 'Out', captured_at: '2026-09-13T15:30:00Z',
+    metadata: { provider_payload: privateMarker },
+  }];
+  const availability = await loadContestAvailability(f.db, leagueId, slateId, userId);
+  assert.deepEqual(Object.keys(availability).sort(), ['context', 'players']);
+  assert.deepEqual(availability.context, { leagueId, slateId, userId, season: 2026, week: 2 });
+  assert.deepEqual(availability.players, [{
+    playerId: 'player-1', currentAvailability: {
+      status: 'out', injuryStatus: 'Out', capturedAt: '2026-09-13T15:30:00Z', practiceSquad: false,
+    },
+  }]);
+  assert.deepEqual(f.calls.map((call) => call.table), [
+    'league_members', 'slates', 'player_availability_snapshots',
+  ]);
+  const snapshotRead = f.calls[2];
+  assert.deepEqual(snapshotRead.filters, [['season', 2026], ['week', 2]]);
+  assert.deepEqual(snapshotRead.orders, [
+    { column: 'captured_at', options: { ascending: false } },
+    { column: 'id', options: { ascending: false } },
+  ]);
+  assert.deepEqual(snapshotRead.range, [0, 999]);
+  assert.doesNotMatch(JSON.stringify(availability), /availableForGame|catalogSnapshotAt|provider_payload|PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE/);
+});
+
+void test('availability missing metadata remains unavailable without history queries or guessed periods', async () => {
+  const f = fixture();
+  f.data.slates = null;
+  const availability = await loadContestAvailability(f.db, leagueId, slateId, userId);
+  assert.deepEqual(availability.context, { leagueId, slateId, userId, season: null, week: null });
+  assert.deepEqual(availability.players, []);
+  assert.deepEqual(f.calls.map((call) => call.table), ['league_members', 'slates']);
+});
+
+for (const scenario of ['baseline', 'null collections', 'missing metadata', 'DST metrics', 'numeric strings', 'mixed reveal'] as const) {
+  void test(`separate stable/live/availability reads compose the broad contest values for ${scenario}`, async () => {
+    const configure = (f: ReturnType<typeof fixture>) => {
+      const pool = f.data.weekly_player_salaries as Record<string, unknown>[];
+      if (scenario === 'null collections') {
+        for (const table of ['lineups', 'weekly_results', 'player_game_stats', 'live_events', 'slate_players'] as const)
+          f.data[table] = null;
+      }
+      if (scenario === 'missing metadata') f.data.slates = null;
+      if (scenario === 'DST metrics') {
+        f.data.slates = { season: 2026, week: 3 };
+        pool[0].nfl_players = { ...(pool[0].nfl_players as Record<string, unknown>), position: 'DST' };
+        f.data.historical_team_game_stats = [{
+          schedule_game_id: 'earlier', team_id: 'ATL', opponent_team_id: 'TB',
+          season: 2026, week: 1, fantasy_points: 13,
+        }];
+        f.data.player_availability_snapshots = [{
+          id: 1, player_id: 'player-1', season: 2026, week: 3, status: 'questionable',
+          injury_status: 'Questionable', captured_at: '2026-09-20T15:00:00Z', metadata: {},
+        }];
+      }
+      if (scenario === 'numeric strings') {
+        pool[0].expected_fantasy_points = '19.50';
+        (f.data.weekly_results as Record<string, unknown>[])[0].fantasy_score = '14.20';
+        (f.data.weekly_point_distributions as Record<string, unknown>[])[0].scoring_percentage = '0.60';
+        (f.data.player_game_stats as Record<string, unknown>[])[0].fantasy_points = '14.20';
+        (f.data.live_events as Record<string, unknown>[])[0].delta = '2.20';
+      }
+      if (scenario === 'mixed reveal') {
+        const first = pool[0];
+        (first.games as Record<string, unknown>).kickoff = '2000-09-10T17:00:00Z';
+        pool.push({
+          ...first, player_id: 'future-player', game_id: 'future-game',
+          games: { ...(first.games as Record<string, unknown>), id: 'future-game', kickoff: '2099-09-10T17:00:00Z' },
+        });
+        f.data.lineups = [{
+          id: 'opponent', user_id: 'opponent', submitted_at: '2026-09-13T16:00:00Z', locked_at: null,
+          lineup_players: [{ slot: 0, player_id: 'player-1' }, { slot: 1, player_id: 'future-player' }, { slot: 2, player_id: 'private-unmapped' }],
+        }];
+      }
+      return f;
+    };
+    const broadFixture = configure(fixture());
+    const stableFixture = configure(fixture());
+    const liveFixture = configure(fixture());
+    const availabilityFixture = configure(fixture());
+    const broad = await loadContest(broadFixture.db, leagueId, slateId, userId, broadFixture.db);
+    const stable = await loadContestStable(stableFixture.db, leagueId, slateId, userId);
+    const live = await loadContestLive(liveFixture.db, leagueId, slateId, userId, liveFixture.db);
+    const availability = await loadContestAvailability(availabilityFixture.db, leagueId, slateId, userId);
+    const composed = composeContestResponse(stable, live, availability);
+    assert.deepEqual(composed, broad);
+    assert.deepEqual(toLegacyContest(composed), toLegacyContest(broad));
+    assert.deepEqual(JSON.parse(JSON.stringify(composed)), broad);
+  });
+}

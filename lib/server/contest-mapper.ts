@@ -1,9 +1,14 @@
 import 'server-only';
 import type {
-  ContestContext, ContestResponse, CurrentPlayerAvailability, GameSummary,
+  ContestContext, ContestResponse, CurrentPlayerAvailability,
   NumericValue, VisibleLineupSlot,
 } from '../contracts/contest';
+import type {
+  ContestAvailabilityState, ContestLiveState, ContestStableData,
+  LiveContestGame, StableContestGame,
+} from '../contracts/contest-read-models';
 import type { AvailabilityStatus, GameStatus, Position, Stats } from '../domain/types';
+import { composeContestResponse } from '../features/contest/compose-contest';
 
 // Internal shapes for the explicit CONTEST_SELECT whitelist. Never import these in UI.
 export interface ContestPoolRecord {
@@ -62,8 +67,8 @@ export interface EnrichedContestPlayer extends Omit<ContestPoolRecord, 'pricing_
   current_availability: CurrentAvailabilityRecord | null;
 }
 
-function mapAvailability(value: CurrentAvailabilityRecord | null): CurrentPlayerAvailability | null {
-  return value === null ? null : {
+function mapAvailability(value: CurrentAvailabilityRecord): CurrentPlayerAvailability {
+  return {
     status: value.status,
     injuryStatus: value.injury_status,
     capturedAt: value.captured_at,
@@ -71,24 +76,18 @@ function mapAvailability(value: CurrentAvailabilityRecord | null): CurrentPlayer
   };
 }
 
-/** Accept only already-redacted lineup records. Never recover an ID from the player pool. */
-export function mapContestResponse(input: {
+/** Stable pool facts are explicitly whitelisted; game status and display observations stay out. */
+export function mapContestStable(input: {
   context: ContestContext;
-  players: EnrichedContestPlayer[];
-  visibleLineups: ContestLineupRecord[] | null;
-  results: ContestResultRecord[] | null;
-  distribution: ContestDistributionRecord | null;
-  scores: ContestScoreRecord[] | null;
-  events: ContestEventRecord[] | null;
+  players: Omit<EnrichedContestPlayer, 'current_availability'>[];
   availability: ContestEligibilityRecord[] | null;
-}): ContestResponse {
-  const games = new Map<string, GameSummary>();
+}): ContestStableData {
+  const games = new Map<string, StableContestGame>();
   const players = input.players.map(row => {
     const game = row.games;
     games.set(game.id, {
       gameId: game.id, homeTeam: game.home_team, awayTeam: game.away_team,
-      kickoff: game.kickoff, status: game.status, clock: game.clock,
-      homeScore: game.home_score, awayScore: game.away_score,
+      kickoff: game.kickoff,
     });
     return {
       playerId: row.player_id, gameId: row.game_id, salary: row.salary,
@@ -99,7 +98,6 @@ export function mapContestResponse(input: {
       currentSeasonFppg: row.current_season_fppg, opponentRank: row.opponent_rank,
       projectionConfidence: row.projection_confidence,
       projectionSummary: row.projection_summary,
-      currentAvailability: mapAvailability(row.current_availability),
     };
   });
   return {
@@ -108,6 +106,47 @@ export function mapContestResponse(input: {
       userId: input.context.userId, season: input.context.season, week: input.context.week,
     },
     players,
+    games: [...games.values()],
+    eligibility: input.availability === null ? null : input.availability.map(row => ({
+      playerId: row.player_id, gameId: row.game_id, status: row.availability_status,
+      availableForGame: row.available_for_game, catalogSnapshotAt: row.catalog_snapshot_at,
+      lockedAt: row.locked_at,
+    })),
+  };
+}
+
+export interface ContestLiveGameRecord {
+  player_id: string;
+  game_id: string;
+  games: {
+    id: string; kickoff: string; status: GameStatus; clock: string | null;
+    home_score: number; away_score: number;
+  };
+}
+
+/** Accept only already-redacted lineups. Never recover identity from game or pool facts. */
+export function mapContestLive(input: {
+  context: ContestLiveState['context'];
+  games: readonly ContestLiveGameRecord[];
+  visibleLineups: ContestLineupRecord[] | null;
+  results: ContestResultRecord[] | null;
+  distribution: ContestDistributionRecord | null;
+  scores: ContestScoreRecord[] | null;
+  events: ContestEventRecord[] | null;
+}): ContestLiveState {
+  const games = new Map<string, LiveContestGame>();
+  for (const row of input.games) {
+    const game = row.games;
+    games.set(game.id, {
+      gameId: game.id, status: game.status, clock: game.clock,
+      homeScore: game.home_score, awayScore: game.away_score,
+    });
+  }
+  return {
+    context: {
+      leagueId: input.context.leagueId, slateId: input.context.slateId,
+      userId: input.context.userId,
+    },
     games: [...games.values()],
     lineups: input.visibleLineups === null ? null : input.visibleLineups.map(row => ({
       lineupId: row.id, userId: row.user_id, submittedAt: row.submitted_at,
@@ -134,10 +173,42 @@ export function mapContestResponse(input: {
       id: row.id, playerId: row.player_id, delta: row.delta,
       statsBefore: row.stats_before, statsAfter: row.stats_after, createdAt: row.created_at,
     })),
-    availability: input.availability === null ? null : input.availability.map(row => ({
-      playerId: row.player_id, gameId: row.game_id, status: row.availability_status,
-      availableForGame: row.available_for_game, catalogSnapshotAt: row.catalog_snapshot_at,
-      lockedAt: row.locked_at,
+  };
+}
+
+export function mapContestAvailability(
+  context: ContestContext,
+  latest: ReadonlyMap<string, CurrentAvailabilityRecord>,
+): ContestAvailabilityState {
+  return {
+    context: {
+      leagueId: context.leagueId, slateId: context.slateId,
+      userId: context.userId, season: context.season, week: context.week,
+    },
+    players: [...latest].map(([playerId, value]) => ({
+      playerId, currentAvailability: mapAvailability(value),
     })),
   };
+}
+
+/** Broad compatibility boundary; all production reads use the same explicit mappers. */
+export function mapContestResponse(input: {
+  context: ContestContext;
+  players: EnrichedContestPlayer[];
+  visibleLineups: ContestLineupRecord[] | null;
+  results: ContestResultRecord[] | null;
+  distribution: ContestDistributionRecord | null;
+  scores: ContestScoreRecord[] | null;
+  events: ContestEventRecord[] | null;
+  availability: ContestEligibilityRecord[] | null;
+}): ContestResponse {
+  const latest = new Map<string, CurrentAvailabilityRecord>();
+  for (const row of input.players) {
+    if (row.current_availability !== null) latest.set(row.player_id, row.current_availability);
+  }
+  return composeContestResponse(
+    mapContestStable(input),
+    mapContestLive({ ...input, games: input.players }),
+    mapContestAvailability(input.context, latest),
+  );
 }

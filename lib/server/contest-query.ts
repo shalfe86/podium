@@ -9,8 +9,13 @@ import {
 import { canonicalTeamId } from '@/lib/domain/salary';
 import type { AvailabilityStatus } from '@/lib/domain/types';
 import type { ContestResponse } from '@/lib/contracts/contest';
+import type { ContestStableData, ContestLiveState, ContestAvailabilityState } from '@/lib/contracts/contest-read-models';
 import {
   mapContestResponse,
+  mapContestStable,
+  mapContestLive,
+  mapContestAvailability,
+  type ContestLiveGameRecord,
   type ContestPoolRecord,
   type ContestLineupRecord,
   type ContestResultRecord,
@@ -20,9 +25,10 @@ import {
   type ContestEligibilityRecord,
 } from './contest-mapper';
 
-/** Existing query whitelist is unchanged; privileged model/provider payloads stay server-side. */
+/** Broad whitelist is retained; live uses a narrower mapping. Private payloads stay server-side. */
 export const CONTEST_SELECT = {
   pool: 'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
+  livePool: 'player_id,game_id,games(id,kickoff,status,clock,home_score,away_score)',
   lineups: 'id,user_id,submitted_at,locked_at,lineup_players(slot,player_id)',
   results:
     'user_id,slate_id,fantasy_score,finish,league_points,provisional,tied',
@@ -253,13 +259,8 @@ async function loadLatestAvailability(
   }
 }
 
-export async function loadContest(
-  db: SupabaseClient,
-  league: string,
-  slate: string,
-  userId: string,
-  adminDb: SupabaseClient = adminClient()
-): Promise<ContestResponse> {
+/** Every public read validates membership before constructing data/privileged queries. */
+async function authorizeContest(db: SupabaseClient, league: string, slate: string, userId: string) {
   const membership = await db
     .from('league_members')
     .select('role')
@@ -268,93 +269,128 @@ export async function loadContest(
     .single();
   if (membership.error || !membership.data)
     throw new Error('Membership permission required');
+  return { leagueId: league, slateId: slate, userId };
+}
+
+async function readPool(db: SupabaseClient, slate: string) {
+  const response = await db.from('weekly_player_salaries')
+    .select(CONTEST_SELECT.pool).eq('slate_id', slate);
+  if (response.error) throw new Error(response.error.message);
+  // PostgREST derives types only for literal select strings, not shared constants.
+  return (response.data ?? []) as unknown as ContestPoolRecord[];
+}
+
+async function readEligibility(db: SupabaseClient, slate: string) {
+  const response = await db.from('slate_players')
+    .select(CONTEST_SELECT.availability).eq('slate_id', slate);
+  if (response.error) throw new Error(response.error.message);
+  return response.data as unknown as ContestEligibilityRecord[] | null;
+}
+
+async function readLiveRecords(db: SupabaseClient, adminDb: SupabaseClient, league: string, slate: string) {
   const responses = await Promise.all([
-    db
-      .from('weekly_player_salaries')
-      .select(CONTEST_SELECT.pool)
-      .eq('slate_id', slate),
-    adminDb
-      .from('lineups')
-      .select(CONTEST_SELECT.lineups)
-      .eq('league_id', league)
-      .eq('slate_id', slate),
-    adminDb
-      .from('weekly_results')
-      .select(CONTEST_SELECT.results)
-      .eq('league_id', league)
-      .eq('slate_id', slate)
-      .order('finish'),
-    db
-      .from('weekly_point_distributions')
-      .select(CONTEST_SELECT.distribution)
-      .eq('league_id', league)
-      .eq('slate_id', slate),
-    db
-      .from('player_game_stats')
-      .select(CONTEST_SELECT.stats)
-      .eq('games.slate_id', slate),
-    db
-      .from('live_events')
-      .select(CONTEST_SELECT.events)
-      .eq('slate_id', slate)
-      .order('created_at', { ascending: false })
-      .limit(20),
-    db
-      .from('slate_players')
-      .select(CONTEST_SELECT.availability)
-      .eq('slate_id', slate),
+    adminDb.from('lineups').select(CONTEST_SELECT.lineups)
+      .eq('league_id', league).eq('slate_id', slate),
+    adminDb.from('weekly_results').select(CONTEST_SELECT.results)
+      .eq('league_id', league).eq('slate_id', slate).order('finish'),
+    db.from('weekly_point_distributions').select(CONTEST_SELECT.distribution)
+      .eq('league_id', league).eq('slate_id', slate),
+    db.from('player_game_stats').select(CONTEST_SELECT.stats).eq('games.slate_id', slate),
+    db.from('live_events').select(CONTEST_SELECT.events).eq('slate_id', slate)
+      .order('created_at', { ascending: false }).limit(20),
   ]);
   for (const response of responses)
     if (response.error) throw new Error(response.error.message);
-  // PostgREST derives types only for literal select strings, not shared constants.
-  const pool = (responses[0].data ?? []) as unknown as ContestPoolRecord[];
+  return {
+    rawLineups: responses[0].data as unknown as ContestLineupRecord[] | null,
+    results: responses[1].data as unknown as ContestResultRecord[] | null,
+    distribution: (responses[2].data?.[0] ?? null) as ContestDistributionRecord | null,
+    scores: responses[3].data as unknown as ContestScoreRecord[] | null,
+    events: responses[4].data as unknown as ContestEventRecord[] | null,
+  };
+}
 
-  const rawLineups = responses[1].data as unknown as ContestLineupRecord[] | null;
-  const lineups = redactLineups(rawLineups, pool, userId);
+async function enrichStablePool(db: SupabaseClient, slate: string, pool: readonly ContestPoolRecord[]) {
   const [opponentRanks, currentSeasonHistory] = await Promise.all([
     loadOpponentRanks(db, slate),
     loadCurrentSeasonFppg(db, slate, pool),
   ]);
-  const latestAvailability = await loadLatestAvailability(
-    db, currentSeasonHistory.season, currentSeasonHistory.week,
-  );
+  const players = pool.map((row) => {
+    const { pricing_detail, ...fields } = row;
+    const player = row.nfl_players;
+    const game = row.games;
+    const opponent = canonicalTeamId(
+      game.home_team === player.team_id ? game.away_team : game.home_team,
+    );
+    const publicDetail = publicPricingDetail(pricing_detail);
+    return {
+      ...fields,
+      ...publicDetail,
+      current_season_fppg: currentSeasonHistory.averages.get(String(row.player_id)) ?? null,
+      opponent_rank: opponentRanks.get(`${opponent}|${player.position}`) ?? publicDetail.opponent_rank,
+    };
+  });
+  return { players, season: currentSeasonHistory.season, week: currentSeasonHistory.week };
+}
 
+/** Stable relative to score ticks, not immutable or globally cacheable. */
+export async function loadContestStable(
+  db: SupabaseClient, league: string, slate: string, userId: string,
+): Promise<ContestStableData> {
+  const scope = await authorizeContest(db, league, slate, userId);
+  const [pool, availability] = await Promise.all([readPool(db, slate), readEligibility(db, slate)]);
+  const { players, season, week } = await enrichStablePool(db, slate, pool);
+  return mapContestStable({ context: { ...scope, season, week }, players, availability });
+}
+
+/** Score invalidation uses no player metadata, salary enrichment, metrics or availability history. */
+export async function loadContestLive(
+  db: SupabaseClient, league: string, slate: string, userId: string,
+  adminDb: SupabaseClient = adminClient(),
+): Promise<ContestLiveState> {
+  const context = await authorizeContest(db, league, slate, userId);
+  const [mapping, records] = await Promise.all([
+    db.from('weekly_player_salaries').select(CONTEST_SELECT.livePool).eq('slate_id', slate),
+    readLiveRecords(db, adminDb, league, slate),
+  ]);
+  if (mapping.error) throw new Error(mapping.error.message);
+  const pool = (mapping.data ?? []) as unknown as ContestLiveGameRecord[];
+  return mapContestLive({
+    context, games: pool, ...records,
+    visibleLineups: redactLineups(records.rawLineups, pool, userId),
+  });
+}
+
+/** Current display observations stay separate from frozen slate eligibility. */
+export async function loadContestAvailability(
+  db: SupabaseClient, league: string, slate: string, userId: string,
+): Promise<ContestAvailabilityState> {
+  const scope = await authorizeContest(db, league, slate, userId);
+  const { data: meta, error } = await db.from('slates').select('season,week')
+    .eq('id', slate).maybeSingle();
+  const season = error || !meta ? null : meta.season;
+  const week = error || !meta ? null : meta.week;
+  const latest = await loadLatestAvailability(db, season, week);
+  return mapContestAvailability({ ...scope, season, week }, latest);
+}
+
+/** Compatibility read for existing callers; one authorization and the original query groups. */
+export async function loadContest(
+  db: SupabaseClient, league: string, slate: string, userId: string,
+  adminDb: SupabaseClient = adminClient(),
+): Promise<ContestResponse> {
+  const scope = await authorizeContest(db, league, slate, userId);
+  const [pool, records, availability] = await Promise.all([
+    readPool(db, slate), readLiveRecords(db, adminDb, league, slate), readEligibility(db, slate),
+  ]);
+  const lineups = redactLineups(records.rawLineups, pool, userId);
+  const { players, season, week } = await enrichStablePool(db, slate, pool);
+  const latestAvailability = await loadLatestAvailability(db, season, week);
   return mapContestResponse({
-    context: {
-      leagueId: league,
-      slateId: slate,
-      userId,
-      season: currentSeasonHistory.season,
-      week: currentSeasonHistory.week,
-    },
-    players: pool.map((row) => {
-      const { pricing_detail, ...fields } = row;
-      const player = row.nfl_players as {
-        position: string;
-        team_id: string;
-      };
-      const game = row.games as { home_team: string; away_team: string };
-      const opponent =
-        canonicalTeamId(
-          game.home_team === player.team_id ? game.away_team : game.home_team,
-        );
-      const publicDetail = publicPricingDetail(pricing_detail);
-      return {
-        ...fields,
-        ...publicDetail,
-        current_season_fppg:
-          currentSeasonHistory.averages.get(String(row.player_id)) ?? null,
-        current_availability: latestAvailability.get(String(row.player_id)) ?? null,
-        opponent_rank:
-          opponentRanks.get(`${opponent}|${player.position}`) ??
-          publicDetail.opponent_rank,
-      };
-    }),
-    visibleLineups: lineups,
-    results: responses[2].data as unknown as ContestResultRecord[] | null,
-    distribution: (responses[3].data?.[0] ?? null) as ContestDistributionRecord | null,
-    scores: responses[4].data as unknown as ContestScoreRecord[] | null,
-    events: responses[5].data as unknown as ContestEventRecord[] | null,
-    availability: responses[6].data as unknown as ContestEligibilityRecord[] | null,
+    context: { ...scope, season, week },
+    players: players.map(row => ({
+      ...row, current_availability: latestAvailability.get(String(row.player_id)) ?? null,
+    })),
+    visibleLineups: lineups, ...records, availability,
   });
 }
