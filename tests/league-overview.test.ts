@@ -10,7 +10,7 @@ import { toLineupViewModel } from '../lib/features/lineup/contest-lineup-mapper'
 import { summarizeOverviewEntry } from '../lib/features/leagues/overview-entry';
 import {
   resolveLeagueView,
-  usesLegacyGameDay,
+  isGameDayDestination,
 } from '../lib/features/leagues/league-navigation';
 
 const kickoff = '2026-09-13T17:00:00Z';
@@ -489,19 +489,19 @@ void test('Overview and Game Day have independent composition; historical Game D
   );
   const overviewBranch = connected
     .split("{tab === 'overview' && (")[1]
-    .split('{gameDay && (')[0];
+    .split('{gameDay && gameDayModel && (')[0];
   assert.ok(overviewBranch.includes('<LeagueOverview'));
   assert.equal(overviewBranch.includes('scoring_audit'), false);
   assert.equal(overviewBranch.includes('lineups='), false);
   assert.ok(overviewBranch.includes('result.userId === data.userId'));
   const gameDayBranch = connected
-    .split('{gameDay && (')[1]
+    .split('{gameDay && gameDayModel && (')[1]
     .split("{tab === 'standings' && (")[0];
-  assert.ok(gameDayBranch.includes('Weekly leaderboard'));
-  assert.ok(gameDayBranch.includes('Stat changes'));
+  assert.ok(gameDayBranch.includes('<GameDay'));
+  assert.ok(gameDayBranch.includes('live={liveResource.data}'));
   assert.equal(gameDayBranch.includes('<LeagueOverview'), false);
-  assert.equal(usesLegacyGameDay(resolveLeagueView('overview')), false);
-  assert.equal(usesLegacyGameDay(resolveLeagueView('live')), true);
+  assert.equal(isGameDayDestination(resolveLeagueView('overview')), false);
+  assert.equal(isGameDayDestination(resolveLeagueView('live')), true);
   assert.ok(
     connected.includes("setTab('live');"),
     'historical selection still goes to Game Day',

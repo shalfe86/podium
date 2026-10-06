@@ -40,8 +40,8 @@ export function resolveLeagueView(view?: string): LeagueView {
   return views.find((candidate) => candidate === view) ?? 'overview';
 }
 
-/** Game Day retains the legacy live body while Overview owns its V2 composition. */
-export function usesLegacyGameDay(view: LeagueView) {
+/** Game Day keeps the existing live query destination, independent of its presentation. */
+export function isGameDayDestination(view: LeagueView) {
   return view === 'live';
 }
 

@@ -8,7 +8,7 @@ import {
   groupLeagueNavigation,
   isLeagueDestinationActive,
   resolveLeagueView,
-  usesLegacyGameDay,
+  isGameDayDestination,
   type LeagueView,
 } from '../lib/features/leagues/league-navigation';
 
@@ -65,13 +65,13 @@ void test('existing destination and account links retain their query meanings', 
   assert.equal(items.find((item) => item.id === 'signout')?.action, 'signout');
 });
 
-void test('Overview is the default independent destination; Game Day retains its legacy body', () => {
+void test('Overview is the default independent destination; Game Day keeps the live view mapping', () => {
   assert.equal(resolveLeagueView('overview'), 'overview');
   assert.equal(resolveLeagueView(), 'overview');
   assert.equal(resolveLeagueView('unknown'), 'overview');
-  assert.equal(usesLegacyGameDay('overview'), false);
-  assert.equal(usesLegacyGameDay('live'), true);
-  assert.equal(usesLegacyGameDay('history'), false);
+  assert.equal(isGameDayDestination('overview'), false);
+  assert.equal(isGameDayDestination('live'), true);
+  assert.equal(isGameDayDestination('history'), false);
   assert.equal(
     items.find((item) => item.id === 'overview')?.href,
     '/leagues/league?view=overview',
