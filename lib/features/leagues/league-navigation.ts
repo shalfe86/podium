@@ -40,9 +40,9 @@ export function resolveLeagueView(view?: string): LeagueView {
   return views.find((candidate) => candidate === view) ?? 'overview';
 }
 
-/** Temporary shared body: dedicated Overview/Game Day composition comes later. */
-export function usesCombinedLeagueHome(view: LeagueView) {
-  return view === 'overview' || view === 'live';
+/** Game Day retains the legacy live body while Overview owns its V2 composition. */
+export function usesLegacyGameDay(view: LeagueView) {
+  return view === 'live';
 }
 
 export function createLeagueNavigation(

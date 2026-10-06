@@ -21,10 +21,12 @@ import {
 } from '@/components/ui/dialog';
 import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
+import { LeagueOverview } from '@/components/league/league-overview';
+import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
 import { FeedbackState } from '@/components/ui/feedback-state';
 import {
   createLeagueNavigation,
-  usesCombinedLeagueHome,
+  usesLegacyGameDay,
   type LeagueView,
 } from '@/lib/features/leagues/league-navigation';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
@@ -158,7 +160,7 @@ function ConnectedLeagueView({
 }) {
   const router = useRouter();
   const tab = initialTab;
-  const combinedHome = usesCombinedLeagueHome(tab);
+  const gameDay = usesLegacyGameDay(tab);
   const setTab = (next: LeagueTab) =>
     router.push(`/leagues/${encodeURIComponent(leagueId)}?view=${next}`, {
       scroll: false,
@@ -241,9 +243,10 @@ function ConnectedLeagueView({
     }
   }
   const active = data?.slates.find((s) => s.id === slate);
+  const selectedDisplayTime = new Date();
   const phase = resolveSelectedSlatePhase(
     active ? { status: active.status, firstKickoff: active.lock_at } : undefined,
-    new Date(),
+    selectedDisplayTime,
   );
   const lineupModel = contestResponse && data ? toLineupViewModel(contestResponse, {
     leagueName: data.league.name,
@@ -605,13 +608,18 @@ function ConnectedLeagueView({
       onSignOut={onSignOut}
       header={{
         title: pageTitle,
-        eyebrow: `${data.league.name} · ${data.league.current_season} SEASON`,
-        subtitle: combinedHome
+        eyebrow: tab === 'overview'
+          ? `${data.league.current_season} SEASON`
+          : `${data.league.name} · ${data.league.current_season} SEASON`,
+        status: tab === 'overview' && active ? (
+          phase === 'final' ? 'Final' : phase === 'live' ? 'Live' : 'Upcoming'
+        ) : undefined,
+        subtitle: gameDay
           ? `${data.members.length} ${data.members.length === 1 ? 'member' : 'members'}${commissioner ? ' · Commissioner' : ''}`
           : active
             ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
             : 'No slate has been published for this season yet.',
-        actions: !combinedHome && data.slates.length ? (
+        actions: !gameDay && data.slates.length ? (
           <div className="week-controls">
             <label className="muted" style={{ fontSize: 13 }}>
               Week{' '}
@@ -674,7 +682,7 @@ function ConnectedLeagueView({
         </>
       }
       pageClassName={
-        combinedHome
+        gameDay
           ? 'game-day-view'
           : tab === 'standings'
             ? 'standings-view-page'
@@ -683,7 +691,7 @@ function ConnectedLeagueView({
             : undefined
       }
     >
-      {active && !combinedHome && tab !== 'lineup' && (
+      {active && !gameDay && tab !== 'overview' && tab !== 'lineup' && (
         <p className="contest-state">
           <span className="pill">
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
@@ -705,7 +713,7 @@ function ConnectedLeagueView({
             Kickoff has passed. Waiting for the provider’s first game update.
           </output>
         )}
-      {!combinedHome && tab !== 'lineup' && (
+      {!gameDay && tab !== 'overview' && tab !== 'lineup' && (
         <section
           className={`league-summary ${tab === 'standings' ? 'standings-summary' : ''}`}
           aria-label="League overview"
@@ -760,7 +768,26 @@ function ConnectedLeagueView({
             </p>
           </div>
         ))}
-      {combinedHome && (
+      {tab === 'overview' && (
+        <LeagueOverview
+          season={data.league.current_season}
+          week={active?.week ?? null}
+          phase={phase}
+          memberCount={data.members.length}
+          participantCount={contestResponse?.distribution?.participantCount ?? null}
+          viewerId={data.userId}
+          entry={summarizeOverviewEntry(
+            lineupModel,
+            currentLineupSalary,
+            contestResponse?.results?.find(result => result.userId === data.userId),
+            selectedDisplayTime.getTime(),
+          )}
+          standings={seasonStandings}
+          games={contestResponse?.games ?? []}
+          onNavigate={setTab}
+        />
+      )}
+      {gameDay && (
         <>
           <div className="league-overview-layout">
             <section
