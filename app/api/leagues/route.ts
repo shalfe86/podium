@@ -2,6 +2,8 @@ import { requireUser, adminClient } from '@/lib/supabase/server';
 import { json, failure, sameOrigin } from '@/lib/server/http';
 import { ROSTER } from '@/lib/domain/scoring';
 import { z } from 'zod';
+import { resolveDashboardLandingSlate } from '@/lib/features/leagues/period-selection';
+import type { DashboardDisplayPeriod } from '@/lib/contracts/league-context';
 export async function GET() {
   try {
     const { db, user } = await requireUser();
@@ -43,25 +45,16 @@ export async function GET() {
       (slate) => memberSeason === null || slate.season === memberSeason,
     );
     const nowMs = Date.now();
-    const activeSlate =
-      seasonSlates.find((slate) => slate.status === 'live') ??
-      seasonSlates
-        .filter(
-          (slate) =>
-            slate.status === 'upcoming' &&
-            new Date(slate.lock_at).getTime() >= nowMs,
-        )
-        .sort(
-          (a, b) =>
-            new Date(a.lock_at).getTime() - new Date(b.lock_at).getTime(),
-        )[0] ??
-      seasonSlates
-        .filter((slate) => new Date(slate.lock_at).getTime() < nowMs)
-        .sort(
-          (a, b) =>
-            new Date(b.lock_at).getTime() - new Date(a.lock_at).getTime(),
-        )[0] ??
-      null;
+    const dashboardLanding = resolveDashboardLandingSlate(
+      seasonSlates.map((slate, sourceIndex) => ({
+        slateId: slate.id, season: slate.season, week: slate.week,
+        status: slate.status, firstKickoff: slate.lock_at, sourceIndex,
+      })),
+      memberSeason,
+      nowMs,
+    );
+    // Preserve the existing API row/field shape; indices retain tie/input order.
+    const activeSlate = dashboardLanding === null ? null : seasonSlates[dashboardLanding.sourceIndex];
     const [leagueMembers, results, lineups] = leagueIds.length
       ? await Promise.all([
           db
@@ -138,7 +131,7 @@ export async function GET() {
         },
       };
     });
-    const currentPeriod = {
+    const dashboardDisplayPeriod: DashboardDisplayPeriod = {
       season:
         activeSlate?.season ??
         memberships.data?.[0]?.leagues?.[0]?.current_season ??
@@ -164,7 +157,7 @@ export async function GET() {
       upcomingGames: games.data ?? [],
       activeSlate,
       preparingWeek: activeSlate?.week ?? null,
-      currentPeriod,
+      currentPeriod: dashboardDisplayPeriod,
       rosterSize: ROSTER.length,
     });
   } catch (e) {

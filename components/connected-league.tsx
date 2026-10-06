@@ -31,6 +31,7 @@ import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
 import type { ContestResponse } from '@/lib/contracts/contest';
 import { toLegacyContest } from '@/lib/adapters/legacy-contest';
 import { toLineupViewModel } from '@/lib/features/lineup/contest-lineup-mapper';
+import { resolveLeagueViewContexts, resolveSelectedSlatePhase, resolveFinalizedHistorySlates } from '@/lib/features/leagues/period-selection';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
@@ -254,12 +255,15 @@ function ConnectedLeagueView({
     `/api/league?id=${encodeURIComponent(leagueId)}`,
   );
   const [chosenSlate, setSlate] = useState('');
-  const slate = data?.slates.some((s) => s.id === chosenSlate)
-    ? chosenSlate
-    : data?.activeSlateId ||
-      data?.slates.find((s) => s.status !== 'final')?.id ||
-      data?.slates[0]?.id ||
-      '';
+  const viewContexts = resolveLeagueViewContexts(
+    data ? { leagueId, season: data.league.current_season } : null,
+    data?.slates.map(item => ({
+      slateId: item.id, week: item.week, status: item.status, firstKickoff: item.lock_at,
+    })) ?? [],
+    chosenSlate,
+    data?.activeSlateId ?? null,
+  );
+  const slate = viewContexts.selected?.slateId ?? '';
   const {
     data: contestResponse,
     refresh: loadContest,
@@ -412,13 +416,13 @@ function ConnectedLeagueView({
     }
   }
   const active = data?.slates.find((s) => s.id === slate);
-  const phase =
-    active?.status === 'upcoming' && new Date(active.lock_at) <= new Date()
-      ? 'live'
-      : (active?.status ?? 'upcoming');
+  const phase = resolveSelectedSlatePhase(
+    active ? { status: active.status, firstKickoff: active.lock_at } : undefined,
+    new Date(),
+  );
   const lineupModel = contestResponse && data ? toLineupViewModel(contestResponse, {
     leagueName: data.league.name,
-    week: active?.week ?? 1,
+    week: viewContexts.selected?.week ?? 1,
     season: contestResponse.context.season ?? data.league.current_season,
     phase,
   }) : null;
@@ -652,9 +656,7 @@ function ConnectedLeagueView({
       </div>
     );
   };
-  const completedWeeks = data?.slates
-    .filter((item) => item.status === 'final')
-    .sort((a, b) => b.week - a.week);
+  const completedWeeks = data ? resolveFinalizedHistorySlates(data.slates) : undefined;
   const userSeasonPoints =
     data?.results
       .filter((result) => !result.provisional && result.user_id === data.userId)

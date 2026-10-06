@@ -1,7 +1,7 @@
 import type { AvailabilityStatus, GameStatus, Position, Stats } from '../domain/types';
+import type { SelectedContestContext, SlateId } from './league-context';
 
-export type LeagueId = string;
-export type SlateId = string;
+export type { LeagueId, SlateId } from './league-context';
 export type PlayerId = string;
 export type GameId = string;
 export type UserId = string;
@@ -11,12 +11,8 @@ export type LineupId = string;
 export type NumericValue = number | string;
 
 /** Selected contest only. Names, phase and member profiles still come from /api/league. */
-export interface ContestContext {
-  leagueId: LeagueId;
-  slateId: SlateId;
+export interface ContestContext extends SelectedContestContext {
   userId: UserId;
-  season: number | null;
-  week: number | null;
 }
 
 export interface GameSummary {

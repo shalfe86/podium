@@ -89,6 +89,69 @@ The Builder function, including all state, effects, timers, handlers, submission
 
 Next foundation: extract explicit selected league/slate/period context while preserving the existing differing meanings of current. That boundary should precede stable-player-pool/live transport separation. Lineup controller extraction is now easier, but timer, reconciliation and submission ownership should be scoped separately rather than bundled into the context task.
 
+## Explicit period contexts (Phase 2B-4)
+
+`lib/contracts/league-context.ts` owns plain identity/period facts; `lib/features/leagues/period-selection.ts` owns query-independent selection. `ContestContext` composes `SelectedContestContext` and retains its exact fields and compatibility identity exports. No API response keys change. LineupViewModel remains unchanged. ConnectedLeague now resolves local selected and status-live contexts separately, but continues requesting/rendering the selected slate for every existing destination.
+
+### Glossary
+
+| Term / contract | Exact meaning |
+| --- | --- |
+| `LeagueIdentityContext`, `LeagueSeasonContext` | League ID and, where known, its stored `current_season`; not calendar year or an operational target |
+| `SeasonWeek` | A supplied, non-null season/week pair; no resolver or default |
+| `ContestIdentity` | League/slate pair, suitable for future scoped transport keys |
+| `SelectedContestContext` / existing `ContestContext` | Requested/loaded contest identity plus nullable season/week metadata; ContestContext adds viewer identity |
+| `SlateSelectionFacts` | Plain slate ID/week/status/stored lock-time inputs; `firstKickoff` copies `lock_at`, never derives it from games |
+| `SelectedLeagueSlateContext` | Local view selection in the stored league season, with nullable metadata when the selected ID is absent from the list |
+| `PlayingSlateContext` | First **stored status-live** candidate in the supplied league list; no clock/game-state inference or claim that all live slates are loaded |
+| `LeagueViewContexts` | Keeps selected and playing identities separate; selecting history never makes it playing |
+| Landing slate | Existing live → earliest future upcoming → latest past kickoff algorithm, with input-order ties and caller-specific query scope |
+| `DashboardDisplayPeriod` | Existing `currentPeriod` response projection; its lineupsOpen indicator requires upcoming status and strictly future lock time |
+| Selected display phase | Upcoming becomes live at or after stored lock time; absent/invalid upcoming metadata retains the old upcoming fallback |
+| Historical selection | A selected status-final slate. The history list contains final candidates ordered by descending week; no new historical route/type/resolver is invented |
+| Enterability | No universal period contract exists yet. Dashboard's pre-kickoff indicator and Lineup's per-player editing policy remain distinct |
+| Operational target | Job-specific supplied or queried period, documented below; never implicitly substituted for local selection |
+
+### Resolver map: inputs, outputs, callers and fallbacks
+
+| Feature / current owner | Inputs and meaning | Output / existing fallback |
+| --- | --- | --- |
+| Dashboard `/api/leagues` | Earliest-joined memberships; first membership's `leagues[0].current_season` exactly as previously accessed; up to 100 global slates ordered lock ascending | `resolveDashboardLandingSlate`: filter that season unless null, then landing algorithm. Same slate applies to all cards. Display season falls back to the same membership season; week/status/lock null with no candidate |
+| League landing `/api/league` | Requested league's stored season; up to 20 season slates ordered lock descending | `resolveLeagueLandingSlate`: same selection sequence, distinct bounded/ordered inputs. Existing activeSlateId and lineup-status query use the same selected source row; null if none |
+| Overview / Game Day | Local chosen ID, server landing ID, supplied league candidates | `resolveLeagueViewContexts`: valid explicit choice → landing ID → first non-final → first candidate → empty. Game Day still renders this selection, including history. Playing context is separate and does not replace it |
+| Lineup | Local selected week/phase; loaded ContestResponse season | Same selected week-or-1, loaded season-or-stored league season, and display phase. Frozen eligibility and individual kickoff editability remain separate; no enterable-week resolver added |
+| Standings | League results returned by `/api/league`; provisional=false | Aggregates all returned finalized results; there is no season filter on that result query. Selected week does not redefine totals |
+| Results/history | League-season slate list plus returned results | `resolveFinalizedHistorySlates`: final status only, descending week. Clicking a row changes local chosen ID and existing live tab; no durable URL. Empty list/undefined loading behavior preserved |
+| Contest enrichment `contest-query.ts` | Explicit requested slate ID; separate metadata reads for OPRK and FPPG | Season/week come from that slate, not a wall-clock current week. Missing/error FPPG metadata yields nullable context. Latest display availability uses that period; OPRK retains its separate metadata/error behavior |
+| Availability cron | Highest stored league season; non-final slates ordered week ascending | First live else first candidate, without a kickoff/time filter; no candidate returns no_current_open_slate. `refreshSlateAvailability` uses the supplied ID/season/week. Frozen slate eligibility is not refreshed by this display operation |
+| Production salary publisher | Explicit caller/CLI season/week (or rollover's next schedule week) | `publishCurrentSalarySlate` validates and uses supplied period; “Current” in its name is not a current-week resolver. `podium_fantasy_salary_v2` unchanged. Provisional salary-service uses reviewed projection-run/catalog season/week and remains separate |
+| History ingestion | now minus 8 days through now plus 1 day; regular-season schedule, latest kickoff first, limit 1 | Sweeps all regular-season games in that selected season/week; no candidate returns null period. Can select a future kickoff inside the window; does not use landing, league season or highest numeric week |
+| Rollover | Successful, fully final historical sweep; Tuesday request flag | Next greater regular week in the same swept season, ordered week then kickoff, limit 1. Missing/current-incomplete/no-next cases unchanged; no automatic jump into a new season |
+| Live sync | Non-final slates with lock between now minus 14 hours and now | Processes all matching IDs, not one playing/selected slate. Existing sync-service validation/reconciliation policies remain unchanged |
+| Schedule page/API | Explicit season, otherwise calendar year; optional week | Loads supplied season/all weeks or supplied week. Page invalid inputs fall back; API validates/rejects. Not league-current resolution |
+| Profile / commissioner / contest calculation | Explicit profile season or supplied slate ID | No current-period selector; uses the requested input. `primaryLeaguePath` chooses earliest joined league only and supplies no period |
+| ESPN catalog sync | Supplied season (CLI default calendar year); supplied availability week or minimum returned event week | Provider/catalog snapshots use this period; it is not an application selected/playing context |
+
+### Differences intentionally retained
+
+Dashboard versus league landing shares a decision sequence but not scope/order: first-membership season versus individual league season; global oldest-lock-first bounded list versus season newest-lock-first bounded list. Multiple-live and tied-lock outcomes can therefore differ. The first membership's array-shaped relation access is preserved, not normalized; if actual relation data is object-shaped, its season fallback can remain null. Hosted shape/state is not established here.
+
+Selected history versus Game Day is an existing navigation choice; selected and status-live context now make it explicit without changing that choice. Stored upcoming status can differ from the selected display phase after lock time. Dashboard selection accepts upcoming at kickoff (`>=`), its entry indicator uses `>`, and Lineup can permit per-player late swap after first kickoff. These are different policies, not a single enterable deadline.
+
+Stored league season, calendar-year schedule defaults, highest-league-season availability targeting and rolling-window history ingestion can disagree around season boundaries/future test data. Rollover remains within the swept season. Standings can include returned results from other seasons. These differences are unresolved product/data-ownership decisions; no operational selection was changed.
+
+Local selected context and loaded ContestContext may temporarily differ while the existing refresh resource retains a previous response. Existing display/profile fallbacks and refresh behavior remain unchanged; future transports must key responses by their loaded league/slate identity and characterize stale-response isolation explicitly. Do not disguise loaded payloads as the newly selected slate.
+
+### Stable/live split preparation (not implemented)
+
+Candidate stable data: contest/player/game identity, catalog metadata, game matchup/kickoff facts, published salary/projection summaries, selected-period FPPG/OPRK and frozen slate eligibility. They still need explicit invalidation for publication, schedule/stat corrections and period changes; stable does not mean an immutable kickoff. Current display availability is refreshable data and must not be frozen with eligibility.
+
+Candidate live data: game status/clock/scores; player stats/fantasy scores; result rankings/points/provisional flags; safe lineup visibility/submission state; current distribution when participants change; persisted stat-change events. Member/league settings and the viewer's mutation-driven saved roster are separate context/feature data, not sport-tick data.
+
+Game Day should own one league/slate-scoped live controller with Realtime invalidation and polling/visibility/online fallback. It must use the requested contest identity and preserve historical selection behavior until explicitly changed. Stable data should be loaded/invalidation-refreshed independently of live score ticks; no cadence, subscription, endpoint or cache changes are made here. Hosted RLS/grant verification remains a production gate.
+
+Local validation on 2026-10-06: 84 focused period, contest-query, product-contract and LineupViewModel tests passed, including 13 new period cases. TypeScript passed across 194 tracked/task roots (pre-existing untracked scratch excluded). Extracted outputs matched exact starting-commit expressions across 2,000 dashboard, 500 league landing, 8,000 selected, 2,242 phase and 500 history cases. API query-call and ConnectedLeague JSX comparisons matched baseline. Focused lint passed apart from ConnectedLeague's existing unlabeled-control finding, reproduced on the starting commit. No hosted access, operational jobs, schema changes, browser tests or builds were required.
+
 ## Focused validation
 
 Existing contest query/value/privacy assertions run through the compatibility bridge to keep independent expectations for the old UI input. Small additional tests exercise canonical JSON serialization, hidden-slot identity exclusion, numeric/null preservation and nullable collections. Query whitelist, membership-first, ordering, metric, availability and failure tests remain required; serialization does not prove hosted database policy safety.
