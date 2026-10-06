@@ -188,6 +188,24 @@ Retained debt: broad default endpoint, full internal stable projection, owner sa
 
 Local validation on 2026-10-06: 118 focused contest/query/composition/transport, LineupViewModel, period and product-contract tests passed (34 new tests); the focused PGlite fresh-schema/migration privacy parity test also passed. Twelve comparisons against exact starting-commit loader/mapper code matched across six fixtures. TypeScript passed across 198 tracked/task roots with zero diagnostics. Focused lint passed apart from the unchanged ConnectedLeague accessibility finding. No hosted project access, operational jobs, schema changes, browser tests or build were used.
 
+## Scoped contest resource ownership (Phase 2B-6)
+
+`lib/features/contest/use-contest-resource.ts` now owns the selected-contest React lifecycle. Its scope is league/slate identity plus viewer identity when available; it never substitutes the playing slate for a historical selection. It returns composed `contest`, aggregate `error`/`refreshing`, existing `connection` feedback, scoped `stable`/`live`/`availability` resource states, and explicit `refreshLive`, `refreshStable`, `refreshAvailability`, `refreshAll` operations. Each part exposes accepted data/scope and its existing error/refreshing state. No global store or new transport is introduced.
+
+The unchanged URL-keyed request implementation lives in `lib/client/use-refresh-resource.ts`. It retains abort/generation protection, in-flight sharing, forced same-scope replacement, no-store requests and last-known same-resource data after errors. Acceptance checks requested league/slate and known viewer identity before replacing data; composition also checks all three accepted scopes. Resolving/changing viewer identity reconciles the private resources through the acceptance callback dependency. The existing league resource remains in ConnectedLeague, with a narrow refresh callback injected into the contest hook because current transport also reconciles league standings.
+
+| Trigger | Contest resources refreshed |
+| --- | --- |
+| Initial load or selected scope change | Stable, live, availability in parallel |
+| Ordinary relevant score/game invalidation | Live only |
+| Known matching-game kickoff/home/away correction | Live and stable |
+| Visible/online polling, visibility/online reconciliation, Realtime subscribed reconciliation | Live only, plus the existing caller-owned league refresh |
+| Explicit Retry or mutation reconciliation | All three; forced replacement remains available |
+
+The transport effect is moved unchanged: one `league:leagueId:slateId` channel, `weekly_results` league filter, `games` UPDATE slate filter, 250ms trailing debounce, 60-second visible/online polling, existing offline/reconnect messages and complete channel/listener/timer cleanup. Availability does not join ordinary scoring invalidation. Submission still awaits forced league plus all-part refresh. ConnectedLeague keeps destination/navigation/history state, callbacks, commissioner operations, compatibility adaptation and unchanged JSX.
+
+Focused local verification on 2026-10-06 covers actual controller/request bodies with fake requests, timers and channels, including historical scope, league/slate/viewer rejection, supersession, cleanup, error retention and composition after live updates. The six selected test files pass 127 tests; TypeScript passes across 200 tracked/task roots. Hosted RLS/grants remain unverified. Destination extraction, the legacy presentation bridge, owner-lineup/live coupling and independent-read snapshot consistency remain deferred.
+
 ## Focused validation
 
 Existing contest query/value/privacy assertions run through the compatibility bridge to keep independent expectations for the old UI input. Small additional tests exercise canonical JSON serialization, hidden-slot identity exclusion, numeric/null preservation and nullable collections. Query whitelist, membership-first, ordering, metric, availability and failure tests remain required; serialization does not prove hosted database policy safety.

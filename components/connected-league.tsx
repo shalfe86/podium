@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -28,9 +28,8 @@ import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import type { NavigationItem } from '@/components/mobile/mobile-nav';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
-import type { ContestResponse } from '@/lib/contracts/contest';
-import type { ContestStableData, ContestLiveState, ContestAvailabilityState } from '@/lib/contracts/contest-read-models';
-import { canComposeContestResponse, composeContestResponse, matchesContestScope } from '@/lib/features/contest/compose-contest';
+import { useRefreshResource } from '@/lib/client/use-refresh-resource';
+import { useContestResource } from '@/lib/features/contest/use-contest-resource';
 import { toLegacyContest } from '@/lib/adapters/legacy-contest';
 import { toLineupViewModel } from '@/lib/features/lineup/contest-lineup-mapper';
 import { resolveLeagueViewContexts, resolveSelectedSlatePhase, resolveFinalizedHistorySlates } from '@/lib/features/leagues/period-selection';
@@ -142,107 +141,6 @@ const playerStatLabels: Partial<Record<keyof Player['stats'], string>> = {
   blockedKicks: 'Blocked kicks',
   pointsAllowed: 'Points allowed',
 };
-function acceptsContestScope(
-  value: { context: { leagueId: string; slateId: string; userId: string } },
-  url: string,
-) {
-  const params = new URLSearchParams(url.split('?')[1] ?? '');
-  return matchesContestScope(value.context, {
-    leagueId: params.get('league') ?? '',
-    slateId: params.get('slate') ?? '',
-  });
-}
-
-// Each resource shares its in-flight request. Its key and generation prevent a
-// late response from showing the previous week or overwriting a post-save refresh.
-function useRefreshResource<T>(
-  url: string | null,
-  accept?: (value: T, url: string) => boolean,
-) {
-  const [snapshot, setSnapshot] = useState<{ url: string; data: T } | null>(
-    null,
-  );
-  const [failure, setFailure] = useState<{
-    url: string;
-    message: string;
-  } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const request = useRef<{
-    url: string;
-    controller: AbortController;
-    promise: Promise<T | undefined>;
-  } | null>(null);
-  const generation = useRef(0);
-  const scope = useRef(url);
-  const refresh = useCallback(
-    (force = false): Promise<T | undefined> => {
-      if (!url || scope.current !== url) return Promise.resolve(undefined);
-      if (!force && request.current?.url === url)
-        return request.current.promise;
-      request.current?.controller.abort();
-      const version = ++generation.current;
-      const controller = new AbortController();
-      setRefreshing(true);
-      const promise = (async () => {
-        try {
-          const response = await fetch(url, {
-            signal: controller.signal,
-            cache: 'no-store',
-          });
-          const result = await response.json();
-          if (!response.ok)
-            throw new Error(result.error || 'Unable to refresh your league.');
-          if (accept && !accept(result as T, url))
-            throw new Error('Contest response does not match the requested league and slate.');
-          if (!controller.signal.aborted && version === generation.current && scope.current === url) {
-            setSnapshot({ url, data: result as T });
-            setFailure(null);
-            return result as T;
-          }
-        } catch (error) {
-          if (!controller.signal.aborted && version === generation.current)
-            setFailure({
-              url,
-              message:
-                error instanceof Error ? error.message : 'Unable to refresh.',
-            });
-        } finally {
-          if (version === generation.current) {
-            request.current = null;
-            setRefreshing(false);
-          }
-        }
-        return undefined;
-      })();
-      request.current = { url, controller, promise };
-      return promise;
-    },
-    [url, accept],
-  );
-  useEffect(() => {
-    scope.current = url;
-    const cancel = () => {
-      scope.current = null;
-      ++generation.current;
-      request.current?.controller.abort();
-      request.current = null;
-    };
-    let alive = true;
-    void Promise.resolve().then(() => {
-      if (alive) return refresh();
-    });
-    return () => {
-      alive = false;
-      cancel();
-    };
-  }, [refresh, url]);
-  return {
-    data: snapshot?.url === url ? snapshot.data : null,
-    error: failure?.url === url ? failure.message : '',
-    refreshing,
-    refresh,
-  };
-}
 
 export function ConnectedLeague(props: {
   leagueId: string;
@@ -282,49 +180,13 @@ function ConnectedLeagueView({
     data?.activeSlateId ?? null,
   );
   const slate = viewContexts.selected?.slateId ?? '';
-  const contestUrl = slate
-    ? `/api/contest?league=${encodeURIComponent(leagueId)}&slate=${encodeURIComponent(slate)}`
-    : null;
   const {
-    data: stableContest,
-    refresh: loadStableContest,
-    error: stableContestError,
-    refreshing: stableContestRefreshing,
-  } = useRefreshResource<ContestStableData>(
-    contestUrl ? `${contestUrl}&part=stable` : null,
-    acceptsContestScope,
-  );
-  const {
-    data: liveContest,
-    refresh: loadLiveContest,
-    error: liveContestError,
-    refreshing: liveContestRefreshing,
-  } = useRefreshResource<ContestLiveState>(
-    contestUrl ? `${contestUrl}&part=live` : null,
-    acceptsContestScope,
-  );
-  const {
-    data: contestAvailability,
-    refresh: loadContestAvailability,
-    error: contestAvailabilityError,
-    refreshing: contestAvailabilityRefreshing,
-  } = useRefreshResource<ContestAvailabilityState>(
-    contestUrl ? `${contestUrl}&part=availability` : null,
-    acceptsContestScope,
-  );
-  const requestedContest = { leagueId, slateId: slate, userId: data?.userId };
-  const contestResponse: ContestResponse | null =
-    stableContest && liveContest && contestAvailability &&
-    [stableContest, liveContest, contestAvailability].every(part => matchesContestScope(part.context, requestedContest)) &&
-    canComposeContestResponse(stableContest, liveContest, contestAvailability)
-      ? composeContestResponse(stableContest, liveContest, contestAvailability)
-      : null;
-  const contestError = stableContestError || liveContestError || contestAvailabilityError;
-  const contestRefreshing = stableContestRefreshing || liveContestRefreshing || contestAvailabilityRefreshing;
-  // Explicit reconciliation still refreshes every part after mutations or retry.
-  const loadContest = useCallback((force = false) => Promise.all([
-    loadStableContest(force), loadLiveContest(force), loadContestAvailability(force),
-  ]), [loadStableContest, loadLiveContest, loadContestAvailability]);
+    contest: contestResponse,
+    error: contestError,
+    refreshing: contestRefreshing,
+    connection,
+    refreshAll: loadContest,
+  } = useContestResource({ leagueId, slateId: slate, userId: data?.userId }, load);
   // Temporary bridge retains the legacy UI assumption of arrays on successful reads.
   const contest = contestResponse ? toLegacyContest(contestResponse) : null;
   const [message, setMessage] = useState('');
@@ -339,125 +201,10 @@ function ConnectedLeagueView({
   const [member, setMember] = useState<string | null>(null);
   const [statPlayerId, setStatPlayerId] = useState<string | null>(null);
   const [bestOpen, setBestOpen] = useState(false);
-  const [connection, setConnection] = useState('Connecting');
   const [settingsName, setSettingsName] = useState<string | null>(null);
   const [pct, setPct] = useState<number | null>(null);
   const [cap, setCap] = useState<number | null>(null);
-  const stableContestRef = useRef(stableContest);
-  useEffect(() => {
-    stableContestRef.current = stableContest;
-  }, [stableContest]);
-  useEffect(() => {
-    let alive = true;
-    let cleanupChannel = () => {};
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let refreshLeague = false;
-    let refreshWeek = false;
-    let refreshStable = false;
-    const scheduleRefresh = (league: boolean, week: boolean, stable = false) => {
-      refreshLeague ||= league;
-      refreshWeek ||= week;
-      refreshStable ||= stable;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        if (!alive) return;
-        if (refreshLeague) void load();
-        if (refreshWeek) void loadLiveContest();
-        if (refreshStable) void loadStableContest();
-        refreshLeague = false;
-        refreshWeek = false;
-        refreshStable = false;
-      }, 250);
-    };
-    const refreshVisible = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine)
-        scheduleRefresh(true, true);
-    };
-    const offline = () => setConnection('Offline · showing last update');
-    const online = () => {
-      setConnection('Reconnecting…');
-      refreshVisible();
-    };
-    // Polling remains available even if realtime cannot initialize.
-    const timer = setInterval(refreshVisible, 60000);
-    document.addEventListener('visibilitychange', refreshVisible);
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    try {
-      const db = browserClient();
-      let channel = db.channel(`league:${leagueId}:${slate}`).on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'weekly_results',
-          filter: `league_id=eq.${leagueId}`,
-        },
-        (payload) => {
-          const row = payload.new as { slate_id?: string };
-          scheduleRefresh(true, row.slate_id === slate || !row.slate_id);
-        },
-      );
-      if (slate) {
-        channel = channel.on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'games',
-            filter: `slate_id=eq.${slate}`,
-          },
-          (payload) => {
-            const row = payload.new as {
-              id?: string;
-              kickoff?: string | null;
-              home_team?: string | null;
-              away_team?: string | null;
-            };
-            const stable = stableContestRef.current;
-            const game = stable && matchesContestScope(stable.context, { leagueId, slateId: slate })
-              ? stable.games.find(item => item.gameId === row.id)
-              : undefined;
-            // Known kickoff/matchup corrections invalidate stable facts; score ticks do not.
-            const corrected = !!game && (
-              (row.kickoff !== undefined && row.kickoff !== game.kickoff) ||
-              (row.home_team !== undefined && row.home_team !== game.homeTeam) ||
-              (row.away_team !== undefined && row.away_team !== game.awayTeam)
-            );
-            scheduleRefresh(false, true, corrected);
-          },
-        );
-      }
-      channel.subscribe((status) => {
-        if (!alive) return;
-        setConnection(
-          !navigator.onLine
-            ? 'Offline · showing last update'
-            : status === 'SUBSCRIBED'
-              ? 'Connected'
-              : 'Reconnecting…',
-        );
-        if (status === 'SUBSCRIBED') scheduleRefresh(true, true);
-      });
-      cleanupChannel = () => {
-        void db.removeChannel(channel);
-      };
-    } catch {
-      queueMicrotask(() => {
-        if (alive)
-          setConnection('Live updates unavailable · checking every minute');
-      });
-    }
-    return () => {
-      alive = false;
-      clearInterval(timer);
-      clearTimeout(refreshTimer);
-      document.removeEventListener('visibilitychange', refreshVisible);
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-      cleanupChannel();
-    };
-  }, [leagueId, slate, load, loadLiveContest, loadStableContest]);
+
   async function mutation(
     url: string,
     body: unknown,

@@ -3,19 +3,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { matchesContestScope } from '../lib/features/contest/compose-contest';
+import { canComposeContestResponse, composeContestResponse, matchesContestScope } from '../lib/features/contest/compose-contest';
+import type { ContestResponse } from '../lib/contracts/contest';
+import type { ContestAvailabilityState, ContestLiveState, ContestStableData } from '../lib/contracts/contest-read-models';
 
 // Exercise the actual existing transport/hook bodies with local fake timers and
 // requests. No rendered browser, Supabase client, credentials or network is used.
-const source = readFileSync(new URL('../components/connected-league.tsx', import.meta.url), 'utf8');
-const ast = ts.createSourceFile('connected-league.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-function findNode(predicate: (node: ts.Node) => boolean): ts.Node {
+const source = readFileSync(new URL('../lib/features/contest/use-contest-resource.ts', import.meta.url), 'utf8');
+const ast = ts.createSourceFile('use-contest-resource.ts', source, ts.ScriptTarget.Latest, true);
+const resourceSource = readFileSync(new URL('../lib/client/use-refresh-resource.ts', import.meta.url), 'utf8');
+const resourceAst = ts.createSourceFile('use-refresh-resource.ts', resourceSource, ts.ScriptTarget.Latest, true);
+function findNode(predicate: (node: ts.Node) => boolean, tree = ast): ts.Node {
   let found: ts.Node | undefined;
   function visit(node: ts.Node) {
     if (predicate(node)) found = node;
     if (!found) ts.forEachChild(node, visit);
   }
-  visit(ast);
+  visit(tree);
   assert.ok(found, 'Expected production boundary is present');
   return found;
 }
@@ -104,7 +108,7 @@ void test('known kickoff/matchup corrections invalidate stable facts without cou
 
 type Deferred = { promise: Promise<{ ok: boolean; json: () => Promise<unknown> }>; resolve: (payload: unknown) => void };
 function resourceHarness() {
-  const hook = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'useRefreshResource');
+  const hook = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'useRefreshResource', resourceAst);
   const acceptance = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'acceptsContestScope');
   const slots: unknown[] = [];
   let cursor = 0;
@@ -115,7 +119,7 @@ function resourceHarness() {
   const useRef = (initial: unknown) => { const index = cursor++; if (!(index in slots)) slots[index] = { current: initial }; return slots[index]; };
   const useCallback = (fn: unknown) => { cursor++; return fn; };
   const useEffect = (effect: () => () => void) => { cursor++; effects.push(effect); };
-  const boundary = evaluate(`${acceptance.getText(ast)}\n${hook.getText(ast)}\nconst boundary = (url: string) => useRefreshResource(url, acceptsContestScope);`, {
+  const boundary = evaluate(`${acceptance.getText(ast)}\n${hook.getText(resourceAst).replace(/^export /, '')}\nconst boundary = (url: string) => useRefreshResource(url, acceptsContestScope);`, {
     useState, useRef, useCallback, useEffect, matchesContestScope, URLSearchParams, AbortController,
     fetch: (url: string, options: { signal: AbortSignal }) => {
       let resolve!: Deferred['resolve'];
@@ -165,4 +169,242 @@ void test('forced reconciliation keeps abort/generation protection against older
   assert.equal(f.requests[0].signal.aborted, true);
   assert.deepEqual(f.render(url).data, { context: { leagueId: 'A', slateId: 'one', userId: 'viewer' }, version: 2 });
   f.cleanup();
+});
+
+// A small dependency-aware hook runner exercises the composed controller itself.
+// It reuses the production request hook and keeps all I/O in local deferred reads.
+type ControllerScope = { leagueId: string; slateId: string; userId?: string };
+type ControllerPart<T> = { data: T | null; acceptedScope: unknown; error: string; refreshing: boolean };
+type Controller = {
+  contest: ContestResponse | null; error: string; refreshing: boolean; connection: string;
+  stable: ControllerPart<ContestStableData>; live: ControllerPart<ContestLiveState>;
+  availability: ControllerPart<ContestAvailabilityState>;
+  refreshLive: (force?: boolean) => Promise<unknown>;
+  refreshAvailability: (force?: boolean) => Promise<unknown>;
+  refreshStable: (force?: boolean) => Promise<unknown>;
+  refreshAll: (force?: boolean) => Promise<unknown>;
+};
+function controllerHarness(initial: ControllerScope = { leagueId: 'league', slateId: 'historical', userId: 'viewer' }) {
+  const slots: unknown[] = [];
+  let cursor = 0;
+  let scope = initial;
+  const effectQueue: (() => void)[] = [];
+  const effectCleanups = new Map<number, () => void>();
+  const requests: { url: string; signal: AbortSignal; resolve: (payload: unknown, ok?: boolean) => void }[] = [];
+  const timers = new Map<number, () => void>();
+  const intervals = new Map<number, () => void>();
+  const listeners = new Map<string, () => void>();
+  let timerId = 0;
+  let leagueRefreshes = 0;
+  const removed: string[] = [];
+  const channels: { name: string; callbacks: ((payload: { new: Record<string, unknown> }) => void)[]; subscriber?: (status: string) => void }[] = [];
+  const changed = (before: unknown[] | undefined, after: unknown[]) => !before || before.length !== after.length || before.some((value, i) => !Object.is(value, after[i]));
+  const useState = (initialValue: unknown) => {
+    const index = cursor++;
+    if (!(index in slots)) slots[index] = initialValue;
+    return [slots[index], (value: unknown) => { slots[index] = value; }];
+  };
+  const useRef = (value: unknown) => {
+    const index = cursor++;
+    if (!(index in slots)) slots[index] = { current: value };
+    return slots[index];
+  };
+  const useCallback = (fn: unknown, deps: unknown[]) => {
+    const index = cursor++;
+    const prior = slots[index] as { fn: unknown; deps: unknown[] } | undefined;
+    if (changed(prior?.deps, deps)) slots[index] = { fn, deps };
+    return (slots[index] as { fn: unknown }).fn;
+  };
+  const useEffect = (effect: () => void | (() => void), deps: unknown[]) => {
+    const index = cursor++;
+    const prior = slots[index] as unknown[] | undefined;
+    if (changed(prior, deps)) {
+      slots[index] = deps;
+      effectQueue.push(() => {
+        effectCleanups.get(index)?.();
+        effectCleanups.delete(index);
+        const cleanup = effect();
+        if (cleanup) effectCleanups.set(index, cleanup);
+      });
+    }
+  };
+  const low = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'useRefreshResource', resourceAst);
+  const acceptance = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'acceptsContestScope');
+  const high = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'useContestResource');
+  const boundary = evaluate(`${low.getText(resourceAst).replace(/^export /, '')}\n${acceptance.getText(ast)}\n${high.getText(ast).replace(/^export /, '')}\nconst boundary = useContestResource;`, {
+    useState, useRef, useCallback, useEffect, matchesContestScope, composeContestResponse, canComposeContestResponse,
+    URLSearchParams, AbortController,
+    fetch: (url: string, options: { signal: AbortSignal; cache: string }) => {
+      assert.equal(options.cache, 'no-store');
+      return new Promise(resolve => requests.push({ url, signal: options.signal, resolve: (payload, ok = true) => resolve({ ok, json: async () => payload }) }));
+    },
+    browserClient: () => ({
+      channel: (name: string) => {
+        const record = { name, callbacks: [] as ((payload: { new: Record<string, unknown> }) => void)[], subscriber: undefined as ((status: string) => void) | undefined };
+        channels.push(record);
+        const channel = {
+          on(_event: string, _filter: unknown, callback: (payload: { new: Record<string, unknown> }) => void) { record.callbacks.push(callback); return channel; },
+          subscribe(fn: (status: string) => void) { record.subscriber = fn; },
+          name,
+        };
+        return channel;
+      },
+      removeChannel: (channel: { name: string }) => { removed.push(channel.name); },
+    }),
+    document: { visibilityState: 'visible', addEventListener: (name: string, fn: () => void) => listeners.set(name, fn), removeEventListener: (name: string) => listeners.delete(name) },
+    window: { addEventListener: (name: string, fn: () => void) => listeners.set(name, fn), removeEventListener: (name: string) => listeners.delete(name) },
+    navigator: { onLine: true },
+    setInterval: (fn: () => void, ms: number) => { assert.equal(ms, 60000); intervals.set(++timerId, fn); return timerId; },
+    clearInterval: (id: number) => intervals.delete(id),
+    setTimeout: (fn: () => void, ms: number) => { assert.equal(ms, 250); timers.set(++timerId, fn); return timerId; },
+    clearTimeout: (id: number) => timers.delete(id), queueMicrotask,
+  }) as (scope: ControllerScope, load: () => Promise<void>) => Controller;
+  const load = async () => { leagueRefreshes++; };
+  const render = (next = scope) => {
+    scope = next; cursor = 0;
+    const result = boundary(scope, load);
+    effectQueue.splice(0).forEach(effect => effect());
+    return result;
+  };
+  const settle = async () => { await new Promise<void>(resolve => setImmediate(resolve)); return render(); };
+  const flush = () => { timers.forEach(fn => fn()); timers.clear(); };
+  const part = (request: { url: string }) => new URLSearchParams(request.url.split('?')[1]).get('part');
+  const payload = (request: { url: string }): ContestStableData | ContestLiveState | ContestAvailabilityState => {
+    const q = new URLSearchParams(request.url.split('?')[1]);
+    const context = { leagueId: q.get('league')!, slateId: q.get('slate')!, userId: scope.userId ?? 'viewer', season: 2026, week: 2 };
+    if (part(request) === 'stable') return {
+      context, players: [], eligibility: [], games: [{ gameId: 'game', homeTeam: 'ATL', awayTeam: 'TB', kickoff: '2026-09-13T17:00:00Z' }],
+    };
+    if (part(request) === 'live') return {
+      context, lineups: [], results: [], distribution: null, scores: [], events: [],
+      games: [{ gameId: 'game', status: 'final', clock: null, homeScore: 7, awayScore: 10 }],
+    };
+    return { context, players: [] };
+  };
+  const complete = async () => { requests.filter(request => !request.signal.aborted).forEach(request => request.resolve(payload(request))); return settle(); };
+  const cleanup = () => { effectCleanups.forEach(fn => fn()); effectCleanups.clear(); };
+  return { render, settle, requests, part, payload, complete, cleanup, channels, removed, intervals, timers, listeners, flush, leagueRefreshes: () => leagueRefreshes };
+}
+
+void test('controller initially loads all three parts in parallel and keeps a historical selected identity', async () => {
+  const f = controllerHarness();
+  assert.equal(f.render().contest, null);
+  await f.settle();
+  assert.deepEqual(f.requests.map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'live', 'stable']);
+  assert.ok(f.requests.every(request => request.url.includes('slate=historical')));
+  assert.equal(f.channels[0].name, 'league:league:historical');
+  const loaded = await f.complete();
+  assert.equal(loaded.contest?.context.slateId, 'historical');
+  assert.equal(loaded.contest?.games[0].homeScore, 7);
+  assert.equal(loaded.refreshing, false);
+  assert.equal(f.channels.length, 1, 'accepted data does not duplicate the subscription');
+  assert.equal((loaded.live.acceptedScope as ControllerScope).slateId, 'historical');
+  f.cleanup();
+});
+
+void test('controller refresh operations keep live, stable, availability and full reconciliation distinct', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); let current = await f.complete();
+  const liveRefresh = current.refreshLive();
+  assert.equal(f.part(f.requests[3]), 'live');
+  const live = f.payload(f.requests[3]) as ContestLiveState;
+  f.requests[3].resolve({ ...live, games: [{ ...live.games[0], homeScore: 21 }] }); await liveRefresh; current = await f.settle();
+  assert.equal(current.contest?.games[0].homeScore, 21);
+  assert.equal(f.requests.length, 4);
+  const stableRefresh = current.refreshStable(); assert.equal(f.part(f.requests[4]), 'stable');
+  f.requests[4].resolve(f.payload(f.requests[4])); await stableRefresh; current = await f.settle();
+  const observationRefresh = current.refreshAvailability(); assert.equal(f.part(f.requests[5]), 'availability');
+  f.requests[5].resolve(f.payload(f.requests[5])); await observationRefresh; current = await f.settle();
+  const all = current.refreshAll(true);
+  assert.deepEqual(f.requests.slice(6).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'live', 'stable']);
+  for (const request of f.requests.slice(6)) request.resolve(f.payload(request)); await all;
+  assert.equal((await f.settle()).contest?.context.slateId, 'historical');
+  f.cleanup();
+});
+
+void test('controller retains last-known live and availability data on same-scope refresh errors', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); let current = await f.complete();
+  const priorLive = current.live.data; const priorAvailability = current.availability.data;
+  const failed = current.refreshLive(); f.requests[3].resolve({ error: 'Live temporarily unavailable' }, false); await failed; current = await f.settle();
+  assert.strictEqual(current.live.data, priorLive); assert.equal(current.error, 'Live temporarily unavailable');
+  assert.equal(current.contest?.games[0].homeScore, 7);
+  const observationFailure = current.refreshAvailability(); f.requests[4].resolve({ error: 'Availability temporarily unavailable' }, false); await observationFailure; current = await f.settle();
+  assert.strictEqual(current.availability.data, priorAvailability);
+  assert.equal(current.availability.error, 'Availability temporarily unavailable');
+  assert.equal(current.contest?.context.slateId, 'historical');
+  f.cleanup();
+});
+
+for (const [name, next] of [
+  ['league', { leagueId: 'other-league', slateId: 'historical', userId: 'viewer' }],
+  ['slate', { leagueId: 'league', slateId: 'other-slate', userId: 'viewer' }],
+  ['viewer', { leagueId: 'league', slateId: 'historical', userId: 'other-viewer' }],
+] as const) {
+  void test(`controller aborts and rejects previous ${name} responses while cleaning transport on scope change`, async () => {
+    const f = controllerHarness(); f.render(); await f.settle();
+    const old = [...f.requests];
+    const oldPayloads = old.map(f.payload);
+    assert.equal(f.render(next).contest, null); await f.settle();
+    assert.ok(old.every(request => request.signal.aborted));
+    assert.deepEqual(f.removed, ['league:league:historical']);
+    assert.equal(f.intervals.size, 1); assert.equal(f.channels.length, 2);
+    old.forEach((request, index) => request.resolve(oldPayloads[index]));
+    const loaded = await f.complete();
+    assert.equal(loaded.contest?.context.leagueId, next.leagueId);
+    assert.equal(loaded.contest?.context.slateId, next.slateId);
+    assert.equal(loaded.contest?.context.userId, next.userId);
+    f.cleanup();
+    assert.equal(f.intervals.size, 0); assert.equal(f.listeners.size, 0); assert.equal(f.timers.size, 0);
+  });
+}
+
+void test('controller rejects mismatched viewer reads before they can replace accepted private live state', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); let current = await f.complete();
+  const saved = current.live.data;
+  const wrongViewer = current.refreshLive(true);
+  const payload = f.payload(f.requests[3]) as ContestLiveState;
+  f.requests[3].resolve({ ...payload, context: { ...payload.context, userId: 'other-viewer' } });
+  assert.equal(await wrongViewer, undefined); current = await f.settle();
+  assert.strictEqual(current.live.data, saved);
+  assert.equal(current.contest?.context.userId, 'viewer');
+  assert.match(current.live.error, /does not match/);
+  f.cleanup();
+});
+
+void test('controller keeps same-scope generations safe and cleans pending requests, timers and subscription', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); let current = await f.complete();
+  const older = current.refreshLive(); const newer = current.refreshLive(true);
+  assert.equal(f.requests[3].signal.aborted, true);
+  const live = f.payload(f.requests[4]) as ContestLiveState;
+  f.requests[4].resolve({ ...live, games: [{ ...live.games[0], homeScore: 28 }] }); await newer;
+  f.requests[3].resolve(f.payload(f.requests[3])); await older; current = await f.settle();
+  assert.equal(current.contest?.games[0].homeScore, 28);
+  const pending = current.refreshLive();
+  f.channels[0].subscriber!('SUBSCRIBED'); f.flush();
+  assert.equal(f.leagueRefreshes(), 1);
+  assert.equal((await f.settle()).connection, 'Connected');
+  f.channels[0].callbacks[1]({ new: { id: 'game', home_score: 35 } });
+  f.cleanup();
+  assert.equal(f.requests[5].signal.aborted, true);
+  assert.equal(f.intervals.size, 0); assert.equal(f.listeners.size, 0); assert.equal(f.timers.size, 0);
+  assert.deepEqual(f.removed, ['league:league:historical']);
+  f.requests[5].resolve(f.payload(f.requests[5])); await pending;
+});
+
+void test('controller transport requests live only for sport ticks/reconciliation and stable only for known corrections', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); let current = await f.complete();
+  const savedStable = current.stable.data; const observations = current.availability.data;
+  f.channels[0].callbacks[1]({ new: { id: 'game', home_score: 14 } }); f.flush(); await f.settle();
+  assert.deepEqual(f.requests.slice(3).map(f.part), ['live']); current = await f.complete();
+  assert.strictEqual(current.stable.data, savedStable); assert.strictEqual(current.availability.data, observations);
+  f.intervals.forEach(fn => fn()); f.flush(); await f.settle();
+  assert.equal(f.part(f.requests[4]), 'live'); await f.complete();
+  f.listeners.get('visibilitychange')!(); f.flush(); await f.settle();
+  assert.equal(f.part(f.requests[5]), 'live'); await f.complete();
+  f.channels[0].subscriber!('SUBSCRIBED'); f.flush(); await f.settle();
+  assert.equal(f.part(f.requests[6]), 'live'); current = await f.complete();
+  assert.equal(current.connection, 'Connected'); assert.equal(f.leagueRefreshes(), 3);
+  f.channels[0].callbacks[1]({ new: { id: 'game', kickoff: '2026-09-13T18:00:00Z' } }); f.flush(); await f.settle();
+  assert.deepEqual(f.requests.slice(7).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['live', 'stable']);
+  assert.equal(f.requests.filter(request => f.part(request) === 'availability').length, 1);
+  await f.complete(); f.cleanup();
 });
