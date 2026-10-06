@@ -52,10 +52,35 @@ The explicit projection excludes audit payloads, provider/model details, unselec
 
 The former inline `Contest` type is removed. The formatting module keeps a compatibility `LineupPlayer` re-export of the existing domain Player type instead of owning another public data definition. Local draft state remains in Builder; no draft or animation state enters the API contract.
 
-Remove the legacy adapter as individual production features begin accepting product contracts/view models. Do not copy its temporary database-style names into new feature APIs. The broad endpoint, ConnectedLeague monolith, separate league-response types, duplicated metadata reads, and stable/live transport ownership deliberately remain. Phase 2B-3 will address stable/live separation independently.
+Phase 2B-2 moves production Lineup off this bridge; see the feature boundary below. Overview/Game Day, standings, history, members and the existing shared league projections still use the legacy contest/assembly path. Remove the adapter as those consumers migrate. Do not copy its temporary database-style names into new feature APIs. The broad endpoint, ConnectedLeague monolith, separate league-response types, duplicated metadata reads, and stable/live transport ownership deliberately remain. Phase 2B-3 will address stable/live separation independently.
+
+## Lineup feature boundary (Phase 2B-2)
+
+`lib/features/lineup/lineup-view-model.ts` owns `LineupViewModel`, a plain feature contract. `toLineupViewModel` in the adjacent `contest-lineup-mapper.ts` consumes `ContestResponse` directly plus the existing selected league name, week, phase and season fallback from ConnectedLeague. It does not fetch, resolve periods, recompute metrics, or make privacy decisions.
+
+| Group | Purpose / preserved interpretation |
+| --- | --- |
+| `context` | League name, selected week, existing phase and profile season; no new current-period policy |
+| `roster` | Only the viewer's saved player-ID sequence and submission-present flag; preserves the existing sort by slot, then map, rather than changing sparse-slot interpretation |
+| `players` | Current Lineup/Player Select/Profile inputs: identity, position, team/opponent, game ID, salary, existing metrics/projection values, sport stats, display availability and eligibility input |
+| `games` | Existing pure domain Game facts required by locking/display/profile widgets; no provider responses or new game-state inference |
+
+Player `available` keeps the existing catalog-active AND frozen-contest-eligibility interpretation, including the existing missing-snapshot fallback. Latest display status/raw status/practice-squad metadata remain separate fields. An OUT display status does not independently change submission legality. These interpretations were moved from the old assembly unchanged, not normalized. Saved salary snapshots are not part of the contest endpoint, and Builder continues to use the same player-pool salary facts.
+
+`expectedFantasyPoints` preserves nullable numeric transport values in the serializable model. `lineupPlayersForEditing` is a narrow compatibility projection into existing pure domain Player values for the rules and widgets: it performs the same Number conversion and restores the former NaN for absent projections locally. It does not substitute FPPG or compute a projection. This compatibility helper can disappear when those widgets accept the feature player type directly.
+
+Builder accepts `model` plus `onSubmit(playerIds)`, busy/demo flags and the existing Game Day feedback link. Draft IDs, submitted-in-this-session IDs, selected slot/player, picker view, search/filter/sort/scroll, feedback, submitting state and the one-second/focus clock remain client-owned. Minimum-completion, insertion/FLEX relocation, lock checks, late-swap reconciliation, dirty-state handling and failure-retaining-draft logic remain in their existing locations. No endpoint, query, timer, navigation or markup changes accompany this boundary.
+
+Demo alone imports `DemoState` into `lib/demo/lineup-adapter.ts`, converting its persisted practice roster into the same model. Demo's mutation wrapper retains the `draft` action; production retains `/api/lineups` through ConnectedLeague. The production feature and Builder do not import DemoState or the legacy contest adapter.
+
+No opponent lineups, lineup header IDs/timestamps, audit data or private diagnostic payloads enter this model. An unexpected hidden owner slot stays the opaque `hidden` sentinel; the mapper never reconstructs it from the pool. Server redaction and its fail-closed unknown-kickoff behavior remain untouched. Public player catalog IDs are not opponent selections. Hosted RLS/grants/RPC verification remains an outstanding production gate.
+
+Readiness: pure editing-rule extraction can now follow using unchanged domain Player/Game inputs and focused placement/completion cases. Explicit league/slate/period context extraction can also be scoped next without resolving the known current-period contradictions. Stable-player-pool/live transport separation still needs shared context and transport-ownership work; the broad fetch, polling and Realtime code are deliberately unchanged.
 
 ## Focused validation
 
 Existing contest query/value/privacy assertions run through the compatibility bridge to keep independent expectations for the old UI input. Small additional tests exercise canonical JSON serialization, hidden-slot identity exclusion, numeric/null preservation and nullable collections. Query whitelist, membership-first, ordering, metric, availability and failure tests remain required; serialization does not prove hosted database policy safety.
 
 Local validation on 2026-10-06: 64 focused contest/domain tests passed; TypeScript checking passed with zero diagnostics across 185 tracked/task roots. Transpiled ConnectedLeague runtime code matches the starting commit after removing the explicit transport bridge. Focused lint passed on the changed non-TSX modules; the existing `jsx-a11y/control-has-associated-label` finding in ConnectedLeague was reproduced on the starting commit and left untouched. No browser/build, hosted access, production jobs or database mutations were needed.
+
+Phase 2B-2 validation on 2026-10-06: 118 focused contest, product-contract, scoring, lineup-optimizer and view-model tests passed (seven new mapping tests). TypeScript passed across 189 tracked/task roots; pre-existing untracked scratch files were excluded. The Builder helpers are text-identical to the starting commit, and its entire state/effect/edit/submission/JSX body matches after only input-reference and callback renames. New modules, tests and demo integration pass lint. The existing Builder `react/react-compiler` EffectSetState finding and ConnectedLeague accessibility finding were reproduced on the baseline and left untouched. No browser, build, hosted access, schema changes or production jobs were needed.

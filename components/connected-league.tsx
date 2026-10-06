@@ -30,6 +30,7 @@ import type { NavigationItem } from '@/components/mobile/mobile-nav';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
 import type { ContestResponse } from '@/lib/contracts/contest';
 import { toLegacyContest } from '@/lib/adapters/legacy-contest';
+import { toLineupViewModel } from '@/lib/features/lineup/contest-lineup-mapper';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
@@ -415,6 +416,12 @@ function ConnectedLeagueView({
     active?.status === 'upcoming' && new Date(active.lock_at) <= new Date()
       ? 'live'
       : (active?.status ?? 'upcoming');
+  const lineupModel = contestResponse && data ? toLineupViewModel(contestResponse, {
+    leagueName: data.league.name,
+    week: active?.week ?? 1,
+    season: contestResponse.context.season ?? data.league.current_season,
+    phase,
+  }) : null;
   const players: Player[] =
     contest?.pool.map((p) => {
       const availability = contest.availability?.find(
@@ -984,14 +991,13 @@ function ConnectedLeagueView({
         </section>
       )}
       {tab === 'lineup' &&
-        (contest && players.length ? (
+        (lineupModel && lineupModel.players.length ? (
           <Builder
             key={slate}
-            data={adapted}
-            season={contest.season ?? data.league.current_season}
+            model={lineupModel}
             busy={busy}
             gameDayHref={`/leagues/${leagueId}?view=live`}
-            action={async (_, ids) => {
+            onSubmit={async (ids) => {
               const saved = await mutation('/api/lineups', {
                 leagueId,
                 slateId: slate,

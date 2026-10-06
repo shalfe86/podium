@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DemoState } from '@/lib/domain/types';
+import type { Player as LineupPlayer } from '@/lib/domain/types';
+import { lineupPlayersForEditing, type LineupViewModel } from '@/lib/features/lineup/lineup-view-model';
 import {
   eligibleGame,
   fits,
@@ -19,7 +20,6 @@ import {
 } from './lineup-status';
 import { InlineFeedback } from './inline-feedback';
 import { PlayerDetailSheet } from '@/components/player-detail/player-detail-sheet';
-import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
 import styles from './lineup.module.css';
 
 // Positional slots are filled first; the remaining cheapest eligible player fills FLEX.
@@ -88,23 +88,23 @@ function insertPlayer(
 }
 
 export function Builder({
-  data,
-  season,
-  action,
+  model,
+  onSubmit,
   busy,
   demo = false,
   gameDayHref,
 }: {
-  data: { state: DemoState };
-  season: number;
-  action: (name: string, payload?: unknown) => Promise<void>;
+  model: LineupViewModel;
+  onSubmit: (playerIds: string[]) => Promise<void>;
   busy: boolean;
   demo?: boolean;
   gameDayHref?: string;
 }) {
-  const { state } = data;
+  const { context, roster, games } = model;
+  const { season } = context;
+  const players = useMemo(() => lineupPlayersForEditing(model.players), [model.players]);
   const [draftIds, setIds] = useState<string[]>(() =>
-    ROSTER.map((_, i) => state.draft[i] ?? ''),
+    ROSTER.map((_, i) => roster.playerIds[i] ?? ''),
   );
   const [message, setMessage] = useState('');
   const [messageError, setMessageError] = useState(false);
@@ -127,25 +127,25 @@ export function Builder({
     };
   }, []);
   const savedIds = useMemo(
-    () => submittedIds ?? ROSTER.map((_, i) => state.draft[i] ?? ''),
-    [state.draft, submittedIds],
+    () => submittedIds ?? ROSTER.map((_, i) => roster.playerIds[i] ?? ''),
+    [roster.playerIds, submittedIds],
   );
   const lockedPlayerIds = useMemo(
     () =>
       new Set(
-        state.players
+        players
           .filter((player) => {
-            const game = state.games.find((item) => item.id === player.gameId);
+            const game = games.find((item) => item.id === player.gameId);
             return !game || gameHasStarted(game, nowMs);
           })
           .map((player) => player.id),
       ),
-    [state.games, state.players, nowMs],
+    [games, players, nowMs],
   );
   const fullyLocked =
-    state.phase === 'final' ||
-    !state.games.length ||
-    state.games.every((game) => gameHasStarted(game, nowMs));
+    context.phase === 'final' ||
+    !games.length ||
+    games.every((game) => gameHasStarted(game, nowMs));
   const ids = fullyLocked ? savedIds : draftIds;
   const lockedCount = ids.filter((id) => id && lockedPlayerIds.has(id)).length;
   useEffect(() => {
@@ -168,17 +168,17 @@ export function Builder({
   }, [fullyLocked, lockedPlayerIds, savedIds]);
   const eligible = useMemo(
     () =>
-      state.players.filter(
+      players.filter(
         (p) =>
           p.available !== false &&
           Number.isFinite(p.salary) &&
           p.salary >= 0 &&
           !lockedPlayerIds.has(p.id) &&
-          state.games.some((g) => g.id === p.gameId && eligibleGame(g.kickoff)),
+          games.some((g) => g.id === p.gameId && eligibleGame(g.kickoff)),
       ),
-    [lockedPlayerIds, state.players, state.games],
+    [lockedPlayerIds, players, games],
   );
-  const validation = validateLineup(ids, state.players, state.games);
+  const validation = validateLineup(ids, players, games);
   const eligibleIds = useMemo(
     () => new Set(eligible.map((p) => p.id)),
     [eligible],
@@ -195,7 +195,7 @@ export function Builder({
   if (
     ids.some(
       (id) =>
-        id && !Number.isFinite(state.players.find((p) => p.id === id)?.salary),
+        id && !Number.isFinite(players.find((p) => p.id === id)?.salary),
     )
   )
     errors.push('A selected player’s salary is unavailable.');
@@ -215,7 +215,7 @@ export function Builder({
       selectionSlot === null ? undefined : ROSTER[selectionSlot];
     if (targetSlot && !fits(targetSlot, player.position))
       return `Not eligible for ${targetSlot}`;
-    const next = insertPlayer(ids, player, state.players, lockedPlayerIds);
+    const next = insertPlayer(ids, player, players, lockedPlayerIds);
     if (!next) return 'No eligible slot open';
     if (salary + player.salary > 50000) return 'Over remaining salary';
     return '';
@@ -245,7 +245,7 @@ export function Builder({
       next = [...ids];
       next[selectionSlot] = player.id;
     } else {
-      next = insertPlayer(ids, player, state.players, lockedPlayerIds);
+      next = insertPlayer(ids, player, players, lockedPlayerIds);
     }
     if (next) {
       setIds(next);
@@ -269,7 +269,7 @@ export function Builder({
     setMessageError(false);
     setMessage('');
     try {
-      await action('draft', ids);
+      await onSubmit(ids);
       setSubmittedIds([...ids]);
       setMessage('Lineup submitted. You’re in.');
     } catch (error) {
@@ -285,7 +285,7 @@ export function Builder({
       setIsSubmitting(false);
     }
   }
-  const previouslySubmitted = state.saved || submittedIds !== null;
+  const previouslySubmitted = roster.submitted || submittedIds !== null;
   const submissionState: SubmissionState = isSubmitting
     ? 'submitting'
     : previouslySubmitted
@@ -295,13 +295,13 @@ export function Builder({
       : 'not-submitted';
   const summaryProps = {
     ids,
-    players: state.players,
-    games: state.games,
+    players: players,
+    games: games,
     locked: fullyLocked,
     isPlayerLocked: (player: LineupPlayer) => lockedPlayerIds.has(player.id),
     busy: busy || isSubmitting,
     onRemove: (index: number) => {
-      const player = state.players.find((item) => item.id === ids[index]);
+      const player = players.find((item) => item.id === ids[index]);
       if (
         !fullyLocked &&
         !busy &&
@@ -318,12 +318,12 @@ export function Builder({
     onSelectSlot: selectSlot,
   };
   const detailPlayer = selected
-    ? (state.players.find((p) => p.id === selected.id) ?? selected)
+    ? (players.find((p) => p.id === selected.id) ?? selected)
     : null;
   const detailReason = detailPlayer ? reasonFor(detailPlayer) : '';
   const detailProps = {
     player: detailPlayer,
-    game: state.games.find((g) => g.id === selected?.gameId),
+    game: games.find((g) => g.id === selected?.gameId),
     season,
     onClose: () => setSelected(null),
     demo,
@@ -347,10 +347,10 @@ export function Builder({
           <div className={styles.header}>
             <div>
               <h2>Lineup</h2>
-              <p>{state.leagueName} · Week {state.week}</p>
+              <p>{context.leagueName} · Week {context.week}</p>
             </div>
             <span className={styles.contest}>
-              {state.phase === 'live' ? 'Live' : state.phase === 'final' ? 'Final' : 'Upcoming'}
+              {context.phase === 'live' ? 'Live' : context.phase === 'final' ? 'Final' : 'Upcoming'}
             </span>
           </div>
           <BudgetSummary
@@ -393,8 +393,8 @@ export function Builder({
           <LineupSummary {...summaryProps} />
         ) : (
           <PlayerBrowser
-            players={state.players}
-            games={state.games}
+            players={players}
+            games={games}
             season={season}
             salaryRemaining={salaryRemaining}
             averageSalary={averageSalary}
