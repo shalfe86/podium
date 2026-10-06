@@ -1,0 +1,72 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--podium-space-4);
+  padding-block: var(--podium-space-5);
+  border-bottom: 1px solid var(--podium-divider);
+}
+.identity {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+.eyebrow {
+  margin-bottom: var(--podium-space-2);
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--podium-space-3);
+}
+.title {
+  margin: 0;
+  color: var(--podium-text-primary);
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.subtitle {
+  margin: var(--podium-space-2) 0 0;
+  color: var(--podium-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.status {
+  font-size: var(--podium-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--podium-space-2);
+  min-width: 0;
+}
+.actions :where(select, button, a) {
+  min-height: var(--podium-control-height);
+}
+.actions :where(select, button, a):focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .identity {
+    flex-basis: 100%;
+  }
+  .header {
+    padding-block: var(--podium-space-4);
+  }
+  .actions {
+    max-width: 100%;
+  }
+}

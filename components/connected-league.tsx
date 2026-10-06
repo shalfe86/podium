@@ -4,16 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
-  LayoutDashboard,
   Trophy,
   History,
   Users,
-  UserRound,
   CalendarDays,
-  ArrowLeftRight,
-  LogOut,
   Settings,
-  ChevronLeft,
   ChevronRight,
   Crown,
 } from 'lucide-react';
@@ -26,7 +21,12 @@ import {
 } from '@/components/ui/dialog';
 import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
-import type { NavigationItem } from '@/components/mobile/mobile-nav';
+import { FeedbackState } from '@/components/ui/feedback-state';
+import {
+  createLeagueNavigation,
+  usesCombinedLeagueHome,
+  type LeagueView,
+} from '@/lib/features/leagues/league-navigation';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
 import { useRefreshResource } from '@/lib/client/use-refresh-resource';
 import { useContestResource } from '@/lib/features/contest/use-contest-resource';
@@ -35,7 +35,7 @@ import { toLineupViewModel } from '@/lib/features/lineup/contest-lineup-mapper';
 import { resolveLeagueViewContexts, resolveSelectedSlatePhase, resolveFinalizedHistorySlates } from '@/lib/features/leagues/period-selection';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
-export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
+export type LeagueTab = LeagueView;
 type Result = {
   user_id: string;
   slate_id: string;
@@ -151,13 +151,14 @@ export function ConnectedLeague(props: {
 
 function ConnectedLeagueView({
   leagueId,
-  initialTab = 'live',
+  initialTab = 'overview',
 }: {
   leagueId: string;
   initialTab?: LeagueTab;
 }) {
   const router = useRouter();
   const tab = initialTab;
+  const combinedHome = usesCombinedLeagueHome(tab);
   const setTab = (next: LeagueTab) =>
     router.push(`/leagues/${encodeURIComponent(leagueId)}?view=${next}`, {
       scroll: false,
@@ -539,108 +540,60 @@ function ConnectedLeagueView({
       : 'Locked'
     : 'Not submitted';
 
-  const navigation: NavigationItem[] = [
-    {
-      id: 'live',
-      label: 'Game day',
-      icon: Activity,
-      href: `/leagues/${leagueId}?view=live`,
-    },
-    {
-      id: 'lineup',
-      label: 'Lineup',
-      icon: LayoutDashboard,
-      href: `/leagues/${leagueId}?view=lineup`,
-    },
-    {
-      id: 'standings',
-      label: 'Standings',
-      icon: Trophy,
-      href: `/leagues/${leagueId}?view=standings`,
-    },
-    {
-      id: 'history',
-      label: 'Weekly history',
-      icon: History,
-      href: `/leagues/${leagueId}?view=history`,
-    },
-    {
-      id: 'members',
-      label: commissioner ? 'Members & settings' : 'Members',
-      icon: Users,
-      href: `/leagues/${leagueId}?view=members`,
-    },
-    { id: 'profile', label: 'Your profile', icon: UserRound, href: `/profile?league=${leagueId}` },
-    {
-      id: 'schedule',
-      label: 'NFL schedule',
-      icon: CalendarDays,
-      href: `/schedule?league=${leagueId}`,
-    },
-    {
-      id: 'switch',
-      label: 'Switch league',
-      icon: ArrowLeftRight,
-      href: '/leagues',
-    },
-    {
-      id: 'signout',
-      label: 'Sign out',
-      icon: LogOut,
-      disabled: busy,
-      onSelect: () => {
-        if (mutationPending.current) return;
-        mutationPending.current = true;
-        setBusy(true);
-        void browserClient()
-          .auth.signOut()
-          .then(({ error }) => {
-            if (error) throw error;
-            router.push('/auth');
-            router.refresh();
-          })
-          .catch((error) => {
-            setMessage(
-              error instanceof Error ? error.message : 'Unable to sign out.',
-            );
-            setMessageError(true);
-          })
-          .finally(() => {
-            mutationPending.current = false;
-            setBusy(false);
-          });
-      },
-    },
-  ];
-  const leagueSectionTabs: { view: LeagueTab; label: string }[] = [
-    { view: 'live', label: 'Overview' },
-    { view: 'lineup', label: 'Lineup' },
-    { view: 'standings', label: 'Standings' },
-    { view: 'history', label: 'Results' },
-    { view: 'members', label: 'Members' },
-  ];
+  const onSignOut = () => {
+    if (mutationPending.current) return;
+    mutationPending.current = true;
+    setBusy(true);
+    void browserClient()
+      .auth.signOut()
+      .then(({ error }) => {
+        if (error) throw error;
+        router.push('/auth');
+        router.refresh();
+      })
+      .catch((error) => {
+        setMessage(
+          error instanceof Error ? error.message : 'Unable to sign out.',
+        );
+        setMessageError(true);
+      })
+      .finally(() => {
+        mutationPending.current = false;
+        setBusy(false);
+      });
+  };
+  const navigation = createLeagueNavigation(leagueId, commissioner);
+  const pageTitle = navigation.find((item) => item.view === tab)?.label ?? 'Overview';
   if (!data)
     return (
-      <main className="page">
-        <Link className="brand" href="/leagues">
-          podium<span className="gold">.</span>
-        </Link>
-        {leagueError ? (
-          <div className="notice error" role="alert">
-            {leagueError}
-            <button className="btn" onClick={() => void load()}>
-              Try again
-            </button>
-            <Link className="btn" href="/leagues">
-              Back to your leagues
-            </Link>
-          </div>
-        ) : (
-          <output className="panel dashboard-loading">
-            Loading your league…
-          </output>
-        )}
-      </main>
+      <LeagueShell
+        name="Your league"
+        active={tab}
+        items={navigation}
+        connection={connection}
+        header={{ title: pageTitle, subtitle: 'Your private league' }}
+        busy
+        onSignOut={onSignOut}
+        feedback={
+          leagueError ? (
+            <FeedbackState
+              tone="error"
+              actions={
+                <>
+                  <button type="button" onClick={() => void load()}>
+                    Try again
+                  </button>
+                  <Link href="/leagues">Back to your leagues</Link>
+                </>
+              }
+            >
+              {leagueError}
+            </FeedbackState>
+          ) : (
+            <FeedbackState>Loading your league…</FeedbackState>
+          )
+        }
+      />
     );
   return (
     <LeagueShell
@@ -648,8 +601,80 @@ function ConnectedLeagueView({
       active={tab}
       items={navigation}
       connection={connection}
+      busy={busy}
+      onSignOut={onSignOut}
+      header={{
+        title: pageTitle,
+        eyebrow: `${data.league.name} · ${data.league.current_season} SEASON`,
+        subtitle: combinedHome
+          ? `${data.members.length} ${data.members.length === 1 ? 'member' : 'members'}${commissioner ? ' · Commissioner' : ''}`
+          : active
+            ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
+            : 'No slate has been published for this season yet.',
+        actions: !combinedHome && data.slates.length ? (
+          <div className="week-controls">
+            <label className="muted" style={{ fontSize: 13 }}>
+              Week{' '}
+              <select
+                className="input"
+                value={slate}
+                disabled={busy}
+                onChange={(e) => setSlate(e.target.value)}
+              >
+                {data.slates.map((weekOption) => (
+                  <option key={weekOption.id} value={weekOption.id}>
+                    Week {weekOption.week} · {weekOption.status}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : undefined,
+      }}
+      feedback={
+        <>
+          {message && tab !== 'lineup' && (
+            <FeedbackState tone={messageError ? 'error' : 'info'}>
+              {message}
+            </FeedbackState>
+          )}
+          {busy && tab !== 'lineup' && (
+            <FeedbackState>Saving your changes…</FeedbackState>
+          )}
+          {(leagueError || contestError) && (
+            <FeedbackState
+              tone="error"
+              actions={
+                <button
+                  type="button"
+                  disabled={leagueRefreshing || contestRefreshing}
+                  onClick={() => {
+                    void load();
+                    void loadContest();
+                  }}
+                >
+                  Retry refresh
+                </button>
+              }
+            >
+              Showing the last available update. {leagueError || contestError}
+            </FeedbackState>
+          )}
+          {connection !== 'Connected' && (
+            <FeedbackState tone="warning">
+              {connection}. Scores may be behind; automatic checks continue every
+              minute.
+            </FeedbackState>
+          )}
+          {slate && !contest && !contestError && (
+            <FeedbackState>
+              Loading Week {active?.week} players and results…
+            </FeedbackState>
+          )}
+        </>
+      }
       pageClassName={
-        tab === 'live'
+        combinedHome
           ? 'game-day-view'
           : tab === 'standings'
             ? 'standings-view-page'
@@ -658,111 +683,7 @@ function ConnectedLeagueView({
             : undefined
       }
     >
-      {tab === 'live' ? (
-        <header className="league-overview-header">
-          <Link
-            className="league-back-button"
-            href="/leagues"
-            aria-label="Back to your leagues"
-          >
-            <ChevronLeft size={24} />
-          </Link>
-          <span className="league-icon" aria-hidden="true">
-            <Trophy size={25} />
-          </span>
-          <div className="league-overview-title">
-            <h1>{data.league.name}</h1>
-            <p>
-              {data.members.length}{' '}
-              {data.members.length === 1 ? 'member' : 'members'}
-              {commissioner ? ' · Commissioner' : ''}
-            </p>
-          </div>
-          <Link
-            className="league-settings-button"
-            href={`/leagues/${leagueId}?view=members`}
-            aria-label="League settings"
-          >
-            <Settings size={23} />
-          </Link>
-        </header>
-      ) : (
-        <div className="page-heading">
-          <div>
-            <span className="eyebrow">
-              {data.league.current_season} SEASON · PRIVATE LEAGUE
-            </span>
-            <h1 style={{ marginTop: 12 }}>{data.league.name}</h1>
-            <p className="heading-sub">
-              {active
-                ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
-                : 'No slate has been published for this season yet.'}
-            </p>
-          </div>
-          {data.slates.length ? (
-            <div className="week-controls">
-              <label className="muted" style={{ fontSize: 13 }}>
-                Week{' '}
-                <select
-                  className="input"
-                  value={slate}
-                  disabled={busy}
-                  onChange={(e) => setSlate(e.target.value)}
-                >
-                  {data.slates.map((weekOption) => (
-                    <option key={weekOption.id} value={weekOption.id}>
-                      Week {weekOption.week} · {weekOption.status}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          ) : null}
-        </div>
-      )}
-      <nav className="league-section-tabs" aria-label="League sections">
-        {leagueSectionTabs.map(({ view, label }) => (
-          <Link
-            key={view}
-            className={tab === view ? 'active' : undefined}
-            href={`/leagues/${leagueId}?view=${view}`}
-            aria-current={tab === view ? 'page' : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {message && tab !== 'lineup' && (
-        <output
-          className={messageError ? 'notice error' : 'notice'}
-          aria-live={messageError ? 'assertive' : 'polite'}
-        >
-          {message}
-        </output>
-      )}
-      {busy && tab !== 'lineup' && <output className="notice">Saving your changes…</output>}
-      {(leagueError || contestError) && (
-        <div className="notice error" role="alert">
-          Showing the last available update. {leagueError || contestError}
-          <button
-            className="btn"
-            disabled={leagueRefreshing || contestRefreshing}
-            onClick={() => {
-              void load();
-              void loadContest();
-            }}
-          >
-            Retry refresh
-          </button>
-        </div>
-      )}
-      {connection !== 'Connected' && (
-        <output className="connection-notice">
-          {connection}. Scores may be behind; automatic checks continue every
-          minute.
-        </output>
-      )}
-      {active && tab !== 'live' && tab !== 'lineup' && (
+      {active && !combinedHome && tab !== 'lineup' && (
         <p className="contest-state">
           <span className="pill">
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
@@ -776,11 +697,6 @@ function ConnectedLeagueView({
                 : 'Build your starting nine before the slate locks.'}
         </p>
       )}
-      {slate && !contest && !contestError && (
-        <output className="notice">
-          Loading Week {active?.week} players and results…
-        </output>
-      )}
       {phase === 'live' &&
         contest &&
         games.length > 0 &&
@@ -789,7 +705,7 @@ function ConnectedLeagueView({
             Kickoff has passed. Waiting for the provider’s first game update.
           </output>
         )}
-      {tab !== 'live' && tab !== 'lineup' && (
+      {!combinedHome && tab !== 'lineup' && (
         <section
           className={`league-summary ${tab === 'standings' ? 'standings-summary' : ''}`}
           aria-label="League overview"
@@ -844,7 +760,7 @@ function ConnectedLeagueView({
             </p>
           </div>
         ))}
-      {tab === 'live' && (
+      {combinedHome && (
         <>
           <div className="league-overview-layout">
             <section
@@ -1433,7 +1349,7 @@ function ConnectedLeagueView({
             ))}
           </section>
           {commissioner && (
-            <section className="panel">
+            <section className="panel" id="commissioner-tools">
               <div className="panel-heading">
                 <h2>Commissioner tools</h2>
               </div>

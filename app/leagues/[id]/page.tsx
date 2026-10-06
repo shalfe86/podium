@@ -1,12 +1,5 @@
-import { ConnectedLeague, type LeagueTab } from '@/components/connected-league';
-
-const tabs = new Set<LeagueTab>([
-  'live',
-  'lineup',
-  'standings',
-  'history',
-  'members',
-]);
+import { ConnectedLeague } from '@/components/connected-league';
+import { resolveLeagueView } from '@/lib/features/leagues/league-navigation';
 
 export default async function Page({
   params,
@@ -17,6 +10,6 @@ export default async function Page({
 }) {
   const { id } = await params;
   const { view } = await searchParams;
-  const initialTab = tabs.has(view as LeagueTab) ? (view as LeagueTab) : 'live';
+  const initialTab = resolveLeagueView(view);
   return <ConnectedLeague leagueId={id} initialTab={initialTab} />;
 }
