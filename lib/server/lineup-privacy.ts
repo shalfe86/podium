@@ -1,5 +1,5 @@
-export function redactLineups(
-  rawLineups: { user_id: string; lineup_players: { player_id: string; slot: number }[] }[] | null,
+export function redactLineups<T extends { user_id: string; lineup_players: { player_id: string; slot: number }[] }>(
+  rawLineups: T[] | null,
   pool: unknown[],
   userId: string,
   now = new Date()

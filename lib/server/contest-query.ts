@@ -8,8 +8,19 @@ import {
 } from '@/lib/domain/opponent-rank';
 import { canonicalTeamId } from '@/lib/domain/salary';
 import type { AvailabilityStatus } from '@/lib/domain/types';
+import type { ContestResponse } from '@/lib/contracts/contest';
+import {
+  mapContestResponse,
+  type ContestPoolRecord,
+  type ContestLineupRecord,
+  type ContestResultRecord,
+  type ContestDistributionRecord,
+  type ContestScoreRecord,
+  type ContestEventRecord,
+  type ContestEligibilityRecord,
+} from './contest-mapper';
 
-/** Existing response names are stable; privileged model/provider payloads stay server-side. */
+/** Existing query whitelist is unchanged; privileged model/provider payloads stay server-side. */
 export const CONTEST_SELECT = {
   pool: 'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
   lineups: 'id,user_id,submitted_at,locked_at,lineup_players(slot,player_id)',
@@ -121,7 +132,7 @@ async function loadTeamHistory(db: SupabaseClient, season: number) {
 async function loadCurrentSeasonFppg(
   db: SupabaseClient,
   slate: string,
-  pool: readonly (Record<string, unknown> & { pricing_detail: unknown })[],
+  pool: readonly ContestPoolRecord[],
 ) {
   const { data: meta, error: metaError } = await db
     .from('slates')
@@ -248,7 +259,7 @@ export async function loadContest(
   slate: string,
   userId: string,
   adminDb: SupabaseClient = adminClient()
-) {
+): Promise<ContestResponse> {
   const membership = await db
     .from('league_members')
     .select('role')
@@ -296,12 +307,9 @@ export async function loadContest(
   for (const response of responses)
     if (response.error) throw new Error(response.error.message);
   // PostgREST derives types only for literal select strings, not shared constants.
-  const pool = (responses[0].data ?? []) as unknown as (Record<
-    string,
-    unknown
-  > & { pricing_detail: unknown })[];
+  const pool = (responses[0].data ?? []) as unknown as ContestPoolRecord[];
 
-  const rawLineups = responses[1].data as { user_id: string; lineup_players: { player_id: string; slot: number }[] }[] | null;
+  const rawLineups = responses[1].data as unknown as ContestLineupRecord[] | null;
   const lineups = redactLineups(rawLineups, pool, userId);
   const [opponentRanks, currentSeasonHistory] = await Promise.all([
     loadOpponentRanks(db, slate),
@@ -311,9 +319,15 @@ export async function loadContest(
     db, currentSeasonHistory.season, currentSeasonHistory.week,
   );
 
-  return {
-    season: currentSeasonHistory.season,
-    pool: pool.map((row) => {
+  return mapContestResponse({
+    context: {
+      leagueId: league,
+      slateId: slate,
+      userId,
+      season: currentSeasonHistory.season,
+      week: currentSeasonHistory.week,
+    },
+    players: pool.map((row) => {
       const { pricing_detail, ...fields } = row;
       const player = row.nfl_players as {
         position: string;
@@ -336,12 +350,11 @@ export async function loadContest(
           publicDetail.opponent_rank,
       };
     }),
-    lineups,
-    results: responses[2].data,
-    distribution: responses[3].data?.[0] ?? null,
-    stats: responses[4].data,
-    events: responses[5].data,
-    availability: responses[6].data,
-    userId,
-  };
+    visibleLineups: lineups,
+    results: responses[2].data as unknown as ContestResultRecord[] | null,
+    distribution: (responses[3].data?.[0] ?? null) as ContestDistributionRecord | null,
+    scores: responses[4].data as unknown as ContestScoreRecord[] | null,
+    events: responses[5].data as unknown as ContestEventRecord[] | null,
+    availability: responses[6].data as unknown as ContestEligibilityRecord[] | null,
+  });
 }

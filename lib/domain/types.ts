@@ -24,7 +24,7 @@ export interface Game {
   status: GameStatus;
   homeScore: number;
   awayScore: number;
-  clock: string;
+  clock: string | null;
 }
 export interface ScheduleGame {
   id: string;

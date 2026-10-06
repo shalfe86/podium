@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadContest, publicPricingDetail } from '../lib/server/contest-query';
+import { toLegacyContest } from '../lib/adapters/legacy-contest';
 import { redactLineups } from '../lib/server/lineup-privacy';
+
+// Existing wire/value expectations remain independent checks through the temporary bridge.
+async function loadLegacyContest(...args: Parameters<typeof loadContest>) {
+  return toLegacyContest(await loadContest(...args));
+}
 
 const leagueId = '11111111-1111-4111-8111-111111111111';
 const slateId = '22222222-2222-4222-8222-222222222222';
@@ -111,7 +117,7 @@ function fixture() {
         user_id: userId,
         submitted_at: '2026-09-13T16:00:00Z',
         locked_at: '2026-09-13T17:00:00Z',
-        lineup_players: [{ slot: 'WR', player_id: 'player-1' }],
+        lineup_players: [{ slot: 1, player_id: 'player-1' }],
       },
     ],
     weekly_results: [
@@ -291,7 +297,7 @@ function fixture() {
 
 void test('contest queries select the explicit public field whitelist, including nested joins', async () => {
   const f = fixture();
-  await loadContest(f.db, leagueId, slateId, userId, f.db);
+  await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   assert.equal(f.calls.length, 14);
   assert.deepEqual(
     Object.fromEntries(
@@ -329,7 +335,7 @@ void test('membership resolves before any contest query is constructed or execut
   });
   f.outcomes.set('league_members', () => membership);
   f.onExecute.set('league_members', markMembershipStarted);
-  const loading = loadContest(f.db, leagueId, slateId, userId, f.db);
+  const loading = loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   await started;
   assert.deepEqual(
     f.calls.map((call) => call.table),
@@ -368,7 +374,7 @@ void test('same-league live scores include opponents without revealing future pl
       user_id: opponentId,
       submitted_at: '2026-09-13T16:01:00Z',
       locked_at: '2026-09-13T17:00:00Z',
-      lineup_players: [{ slot: 'WR', player_id: 'player-1' }],
+      lineup_players: [{ slot: 1, player_id: 'player-1' }],
     },
   ];
   server.data.weekly_results = [
@@ -384,7 +390,7 @@ void test('same-league live scores include opponents without revealing future pl
     },
   ];
 
-  const response = await loadContest(
+  const response = await loadLegacyContest(
     member.db,
     leagueId,
     slateId,
@@ -502,7 +508,7 @@ void test('contest responses hide opponent picks absent from an incomplete pool 
     },
   ];
 
-  const response = await loadContest(member.db, leagueId, slateId, userId, server.db);
+  const response = await loadLegacyContest(member.db, leagueId, slateId, userId, server.db);
   assert.equal(response.lineups?.[0]?.lineup_players[0]?.player_id, 'unpooled-owner-pick');
   assert.deepEqual(response.lineups?.[1]?.lineup_players, [
     { slot: 0, player_id: 'hidden' },
@@ -522,7 +528,7 @@ for (const [name, membership] of [
   void test(`${name} rejects before any contest read and hides membership diagnostics`, async () => {
     const f = fixture();
     f.outcomes.set('league_members', () => membership);
-    await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), {
+    await assert.rejects(loadLegacyContest(f.db, leagueId, slateId, userId, f.db), {
       message: 'Membership permission required',
     });
     assert.deepEqual(
@@ -540,7 +546,7 @@ void test('membership transport rejection cannot start contest reads', async () 
     throw error;
   });
   await assert.rejects(
-    loadContest(f.db, leagueId, slateId, userId, f.db),
+    loadLegacyContest(f.db, leagueId, slateId, userId, f.db),
     error,
   );
   assert.deepEqual(
@@ -551,7 +557,7 @@ void test('membership transport rejection cannot start contest reads', async () 
 
 void test('all contest reads are scoped and live events request only the latest twenty', async () => {
   const f = fixture();
-  await loadContest(f.db, leagueId, slateId, userId, f.db);
+  await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   const expectedFilters: Record<BaseTable, [string, string][]> = {
     league_members: [
       ['league_id', leagueId],
@@ -632,7 +638,7 @@ void test('all contest reads are scoped and live events request only the latest 
 
 void test('contest DTO preserves public response fields and removes raw pricing and provider details', async () => {
   const f = fixture();
-  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  const response = await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   assert.deepEqual(Object.keys(response).sort(), [
     'availability',
     'distribution',
@@ -697,7 +703,7 @@ void test('empty contests return an empty pool and no distribution', async () =>
   for (const table of Object.keys(expectedSelects) as BaseTable[]) {
     if (table !== 'league_members') f.data[table] = [];
   }
-  assert.deepEqual(await loadContest(f.db, leagueId, slateId, userId, f.db), {
+  assert.deepEqual(await loadLegacyContest(f.db, leagueId, slateId, userId, f.db), {
     season: 2026,
     pool: [],
     lineups: [],
@@ -708,6 +714,101 @@ void test('empty contests return an empty pool and no distribution', async () =>
     availability: [],
     userId,
   });
+});
+
+void test('canonical contest serializes product groups without database relation shapes', async () => {
+  const f = fixture();
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.deepEqual(Object.keys(response).sort(), [
+    'availability', 'context', 'distribution', 'events', 'games', 'lineups',
+    'players', 'results', 'scores',
+  ]);
+  assert.deepEqual(response.context, {
+    leagueId, slateId, userId, season: 2026, week: 2,
+  });
+  assert.deepEqual(response.games, [{
+    gameId: 'game-1', homeTeam: 'ATL', awayTeam: 'TB',
+    kickoff: '2026-09-13T17:00:00Z', status: 'live', clock: 'Q2 04:12',
+    homeScore: 7, awayScore: 10,
+  }]);
+  assert.equal(response.players[0].playerId, 'player-1');
+  assert.equal(response.players[0].salary, 6700);
+  assert.equal(response.players[0].expectedFantasyPoints, 19.5);
+  assert.equal(response.players[0].currentSeasonFppg, null);
+  assert.deepEqual(response.lineups?.[0].slots, [{
+    slot: 1, visibility: 'visible', playerId: 'player-1',
+  }]);
+  assert.deepEqual(response.scores?.[0], {
+    playerId: 'player-1', slateId, fantasyPoints: 14.2,
+    stats: { receptions: 4, receivingYards: 102 },
+  });
+  assert.equal(response.events?.[0].createdAt, '2026-09-13T18:00:00Z');
+  assert.deepEqual(JSON.parse(JSON.stringify(response)), response);
+  assert.doesNotMatch(JSON.stringify(response), /nfl_players|home_team|player_id|pricing_detail|provider_payload/);
+});
+
+void test('canonical hidden slots have no identity and neither mapper nor adapter recovers it', async () => {
+  const f = fixture();
+  const secretPick = 'PRIVATE_UNMAPPED_OPPONENT_PICK';
+  f.data.lineups = [{
+    id: 'opponent-lineup', user_id: 'opponent', submitted_at: '2026-09-13T16:00:00Z',
+    locked_at: null, lineup_players: [{ slot: 4, player_id: secretPick }],
+    scoring_audit: { player_ids: [secretPick] },
+  }];
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.deepEqual(response.lineups?.[0], {
+    lineupId: 'opponent-lineup', userId: 'opponent',
+    submittedAt: '2026-09-13T16:00:00Z', lockedAt: null,
+    slots: [{ slot: 4, visibility: 'hidden' }],
+  });
+  const legacy = toLegacyContest(response);
+  assert.deepEqual(legacy.lineups?.[0].lineup_players, [{ slot: 4, player_id: 'hidden' }]);
+  for (const payload of [response, legacy]) {
+    assert.doesNotMatch(JSON.stringify(payload), /PRIVATE_UNMAPPED_OPPONENT_PICK|scoring_audit|player_ids/);
+  }
+});
+
+void test('contract mapping preserves numeric transport values, null metrics and nullable clocks', async () => {
+  const f = fixture();
+  const pool = f.data.weekly_player_salaries as Record<string, unknown>[];
+  pool[0].expected_fantasy_points = '19.50';
+  (pool[0].games as Record<string, unknown>).clock = null;
+  (f.data.weekly_results as Record<string, unknown>[])[0].fantasy_score = '14.20';
+  (f.data.weekly_point_distributions as Record<string, unknown>[])[0].scoring_percentage = '0.60';
+  (f.data.player_game_stats as Record<string, unknown>[])[0].fantasy_points = '14.20';
+  (f.data.live_events as Record<string, unknown>[])[0].delta = '2.20';
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.equal(response.players[0].expectedFantasyPoints, '19.50');
+  assert.equal(response.players[0].currentSeasonFppg, null);
+  assert.equal(response.results?.[0].fantasyScore, '14.20');
+  assert.equal(response.distribution?.scoringPercentage, '0.60');
+  assert.equal(response.scores?.[0].fantasyPoints, '14.20');
+  assert.equal(response.events?.[0].delta, '2.20');
+  assert.equal(response.games[0].clock, null);
+  const legacy = toLegacyContest(response);
+  assert.equal(legacy.pool[0].expected_fantasy_points, '19.50');
+  assert.equal(legacy.pool[0].games.clock, null);
+  assert.deepEqual(legacy.results, f.data.weekly_results);
+  assert.deepEqual(legacy.stats, f.data.player_game_stats);
+  assert.deepEqual(legacy.events, f.data.live_events);
+});
+
+void test('canonical contracts preserve null read collections rather than converting them to empty arrays', async () => {
+  const f = fixture();
+  for (const table of ['lineups', 'weekly_results', 'player_game_stats', 'live_events', 'slate_players'] as const) {
+    f.data[table] = null;
+  }
+  f.data.slates = null;
+  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  assert.equal(response.context.season, null);
+  assert.equal(response.context.week, null);
+  const legacy = toLegacyContest(response);
+  for (const key of ['lineups', 'results', 'events', 'availability'] as const) {
+    assert.equal(response[key], null);
+    assert.equal(legacy[key], null);
+  }
+  assert.equal(response.scores, null);
+  assert.equal(legacy.stats, null);
 });
 
 void test('current-season FPPG uses only earlier-week stored results rather than the salary projection', async () => {
@@ -763,7 +864,7 @@ void test('current-season FPPG uses only earlier-week stored results rather than
       fantasy_points: 700,
     },
   ];
-  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  const response = await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   assert.equal(response.pool[0].current_season_fppg, 15);
   assert.equal(
     (response.pool[0] as Record<string, unknown>).expected_fantasy_points,
@@ -819,7 +920,7 @@ void test('DST current-season FPPG uses the associated team history instead of a
       fantasy_points: 100,
     },
   ];
-  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  const response = await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   assert.equal(response.pool[0].current_season_fppg, 15);
   const teamHistory = f.calls.find(
     (call) =>
@@ -879,7 +980,7 @@ void test('availability selects the latest current-week snapshot and exposes onl
       metadata: {},
     },
   ];
-  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  const response = await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   assert.deepEqual(response.pool[0].current_availability, {
     status: 'inactive',
     injury_status: 'Practice Squad',
@@ -895,7 +996,7 @@ void test('availability selects the latest current-week snapshot and exposes onl
 void test('missing slate metadata keeps FPPG unavailable rather than substituting the projection', async () => {
   const f = fixture();
   f.data.slates = null;
-  const response = await loadContest(f.db, leagueId, slateId, userId, f.db);
+  const response = await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
   assert.equal(response.season, null);
   assert.equal(response.pool[0].current_season_fppg, null);
   assert.equal(response.pool[0].current_availability, null);
@@ -919,7 +1020,7 @@ for (const table of [
       data: null,
       error: { message: `${table} unavailable` },
     }));
-    await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), {
+    await assert.rejects(loadLegacyContest(f.db, leagueId, slateId, userId, f.db), {
       message: `${table} unavailable`,
     });
   });
@@ -947,7 +1048,7 @@ for (const table of Object.keys(expectedSelects) as BaseTable[]) {
       data: f.data[table],
       error: { message: `${table} unavailable` },
     }));
-    await assert.rejects(loadContest(f.db, leagueId, slateId, userId, f.db), {
+    await assert.rejects(loadLegacyContest(f.db, leagueId, slateId, userId, f.db), {
       message: `${table} unavailable`,
     });
     assert.equal(f.executed[0], 'league_members');
@@ -962,7 +1063,7 @@ void test('a rejected contest query propagates failure instead of returning part
     throw error;
   });
   await assert.rejects(
-    loadContest(f.db, leagueId, slateId, userId, f.db),
+    loadLegacyContest(f.db, leagueId, slateId, userId, f.db),
     error,
   );
 });

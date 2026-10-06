@@ -27,7 +27,9 @@ import {
 import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import type { NavigationItem } from '@/components/mobile/mobile-nav';
-import type { AvailabilityStatus, DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import type { ContestResponse } from '@/lib/contracts/contest';
+import { toLegacyContest } from '@/lib/adapters/legacy-contest';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
 export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
@@ -64,78 +66,6 @@ type LeagueData = {
   }[];
   activeSlateId: string | null;
   lineupStatuses: { user_id: string; submitted_at: string }[];
-};
-type Contest = {
-  userId: string;
-  season: number | null;
-  pool: {
-    player_id: string;
-    salary: number;
-    expected_fantasy_points: number | null;
-    current_season_fppg: number | null;
-    opponent_rank: number | null;
-    projection_confidence?: number | null;
-    projection_summary?: string | null;
-    current_availability?: {
-      status: AvailabilityStatus;
-      injury_status: string | null;
-      captured_at: string;
-      practice_squad?: boolean;
-    } | null;
-    game_id: string;
-    nfl_players: {
-      name: string;
-      position: Player['position'];
-      team_id: string;
-      injury_status: string | null;
-      jersey_number: number | null;
-      active: boolean;
-    };
-    games: {
-      id: string;
-      home_team: string;
-      away_team: string;
-      kickoff: string;
-      status: Game['status'];
-      clock: string;
-      home_score: number;
-      away_score: number;
-    };
-  }[];
-  lineups: {
-    id: string;
-    user_id: string;
-    submitted_at: string;
-    locked_at: string | null;
-    lineup_players: { slot: number; player_id: string }[];
-  }[];
-  results: Result[];
-  stats: {
-    player_id: string;
-    fantasy_points: number;
-    stats: Player['stats'];
-  }[];
-  distribution: {
-    participant_count: number;
-    scoring_positions: number;
-    scoring_percentage: number;
-    maximum_scoring_positions: number;
-  } | null;
-  events: {
-    id: number;
-    player_id: string;
-    delta: number;
-    stats_before: Player['stats'];
-    stats_after: Player['stats'];
-  }[];
-  availability?: {
-    player_id: string;
-    game_id: string;
-    availability_status: string;
-    available_for_game: boolean;
-    catalog_snapshot_at: string;
-    locked_at: string | null;
-  }[];
 };
 
 const playerStatFields: Record<Player['position'], (keyof Player['stats'])[]> = {
@@ -330,15 +260,17 @@ function ConnectedLeagueView({
       data?.slates[0]?.id ||
       '';
   const {
-    data: contest,
+    data: contestResponse,
     refresh: loadContest,
     error: contestError,
     refreshing: contestRefreshing,
-  } = useRefreshResource<Contest>(
+  } = useRefreshResource<ContestResponse>(
     slate
       ? `/api/contest?league=${encodeURIComponent(leagueId)}&slate=${encodeURIComponent(slate)}`
       : null,
   );
+  // Temporary bridge retains the legacy UI assumption of arrays on successful reads.
+  const contest = contestResponse ? toLegacyContest(contestResponse) : null;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const mutationPending = useRef(false);
@@ -519,7 +451,7 @@ function ConnectedLeagueView({
         available:
           p.nfl_players.active && (availability?.available_for_game ?? true),
         stats:
-          contest.stats.find((s) => s.player_id === p.player_id)?.stats ?? {},
+          contest.stats!.find((s) => s.player_id === p.player_id)?.stats ?? {},
       };
     }) ?? [];
   const games: Game[] = Array.from(
@@ -540,7 +472,7 @@ function ConnectedLeagueView({
     ).values(),
   );
   const entries =
-    contest?.lineups.map((l) => ({
+    contest?.lineups!.map((l) => ({
       id: l.user_id,
       name:
         data?.members.find((m) => m.user_id === l.user_id)?.profiles
@@ -584,10 +516,10 @@ function ConnectedLeagueView({
     state,
     positions: contest?.distribution?.scoring_positions ?? 0,
     playerScores: Object.fromEntries(
-      contest?.stats.map((s) => [s.player_id, Number(s.fantasy_points)]) ?? [],
+      contest?.stats!.map((s) => [s.player_id, Number(s.fantasy_points)]) ?? [],
     ),
     results:
-      contest?.results.map((r) => ({
+      contest?.results!.map((r) => ({
         id: r.user_id,
         rank: r.finish,
         score: Number(r.fantasy_score),
@@ -1403,7 +1335,7 @@ function ConnectedLeagueView({
                         <td data-label="League points" className="gold">
                           <span className="league-points-value">+{r.points}</span>
                           <small className="result-certainty">
-                            {contest?.results.find(
+                            {contest?.results!.find(
                               (result) => result.user_id === r.id,
                             )?.provisional
                               ? 'Provisional'
@@ -1437,8 +1369,8 @@ function ConnectedLeagueView({
               <h2>Stat changes</h2>
             </div>
             <div className="activity">
-              {contest?.events.length ? (
-                contest.events.map((e) => (
+              {contest?.events!.length ? (
+                contest.events!.map((e) => (
                   <div className="event" key={e.id}>
                     <div>
                       <strong>
@@ -1792,7 +1724,7 @@ function ConnectedLeagueView({
                         onChange={(e) => setAdjustMember(e.target.value)}
                       >
                         <option value="">Choose a participant</option>
-                        {contest?.results.map((r) => (
+                        {contest?.results!.map((r) => (
                           <option key={r.user_id} value={r.user_id}>
                             {data?.members.find((m) => m.user_id === r.user_id)
                               ?.profiles.display_name ?? r.user_id}
