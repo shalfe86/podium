@@ -2,12 +2,6 @@
 import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Activity,
-  Trophy,
-  Users,
-  CalendarDays,
-} from 'lucide-react';
 import { browserClient } from '@/lib/supabase/browser';
 import {
   Dialog,
@@ -18,6 +12,7 @@ import {
 import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import { LeagueOverview } from '@/components/league/league-overview';
+import destinationStyles from '@/components/league/league-destinations.module.css';
 import { GameDay } from '@/components/game-day/game-day';
 import { toGameDayViewModel } from '@/lib/features/game-day/game-day-view-model';
 import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
@@ -681,19 +676,13 @@ function ConnectedLeagueView({
           )}
         </>
       }
-      pageClassName={
-        tab === 'standings'
-          ? 'standings-view-page'
-          : tab === 'lineup'
-            ? 'lineup-view-page'
-            : undefined
-      }
+      pageClassName={tab === 'lineup' ? 'lineup-view-page' : undefined}
     >
       {active && !gameDay && tab !== 'overview' && tab !== 'lineup' && (
-        <p className="contest-state">
-          <span className="pill">
+        <p className={destinationStyles.contestNote}>
+          <strong>
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
-          </span>
+          </strong>
           {phase === 'final'
             ? 'This week is final. Any corrections are recorded.'
             : phase === 'live'
@@ -712,31 +701,24 @@ function ConnectedLeagueView({
           </output>
         )}
       {!gameDay && tab !== 'overview' && tab !== 'lineup' && (
-        <section
-          className={`league-summary ${tab === 'standings' ? 'standings-summary' : ''}`}
-          aria-label="League overview"
-        >
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><Users size={15} /></span>}
-            <span>Members</span>
-            <strong>{data.members.length}</strong>
-          </article>
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><Trophy size={15} /></span>}
-            <span>Your Podium Points</span>
-            <strong>{userSeasonPoints}</strong>
-          </article>
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><CalendarDays size={15} /></span>}
-            <span>Current week</span>
-            <strong>{active ? `Week ${active.week}` : 'Not published'}</strong>
-          </article>
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><Activity size={15} /></span>}
-            <span>Contest status</span>
-            <strong>{active ? phase : 'Preparing'}</strong>
-          </article>
-        </section>
+        <dl className={destinationStyles.summary} aria-label="League overview">
+          <div>
+            <dt>Members</dt>
+            <dd>{data.members.length}</dd>
+          </div>
+          <div>
+            <dt>Your Podium Points</dt>
+            <dd>{userSeasonPoints}</dd>
+          </div>
+          <div>
+            <dt>Current week</dt>
+            <dd>{active ? `Week ${active.week}` : 'Not published'}</dd>
+          </div>
+          <div>
+            <dt>Contest status</dt>
+            <dd>{active ? phase : 'Preparing'}</dd>
+          </div>
+        </dl>
       )}
       {tab === 'lineup' &&
         (lineupModel && lineupModel.players.length ? (
@@ -800,14 +782,16 @@ function ConnectedLeagueView({
         />
       )}
       {tab === 'standings' && (
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Season Standings</h2>
-            <span className="muted">Finalized weeks only</span>
+        <section className={destinationStyles.section}>
+          <div className={destinationStyles.sectionHeading}>
+            <h2>Season rankings</h2>
+            <span className={destinationStyles.secondary}>
+              Finalized weeks only
+            </span>
           </div>
-          <div className="table-wrap">
+          <div className={destinationStyles.tableWrap}>
             <table
-              className="standings-table responsive-table season-standings-table"
+              className={`${destinationStyles.table} ${destinationStyles.standingsTable}`}
               aria-label="Season standings"
             >
               <thead>
@@ -842,17 +826,42 @@ function ConnectedLeagueView({
                   })
                   .sort((a, b) => b.points - a.points || b.total - a.total)
                   .map((m, index) => (
-                    <tr key={m.id}>
+                    <tr
+                      key={m.id}
+                      className={
+                        m.id === data.userId
+                          ? destinationStyles.viewerRow
+                          : undefined
+                      }
+                    >
                       <td data-label="#">#{index + 1}</td>
-                      <td data-label="Member" data-primary="true">
-                        <span className="standings-member">
-                          <span className="standings-member-avatar" aria-hidden="true">
+                      <th
+                        scope="row"
+                        data-label="Member"
+                        data-primary="true"
+                        aria-label={`${m.name}${m.id === data.userId ? ', You' : ''}`}
+                      >
+                        <span className={destinationStyles.memberIdentity}>
+                          <span
+                            className={destinationStyles.avatar}
+                            aria-hidden="true"
+                          >
                             {m.name.trim().charAt(0).toUpperCase() || '?'}
                           </span>
-                          <span className="standings-member-name">{m.name}</span>
+                          <span className={destinationStyles.memberName}>
+                            {m.name}
+                            {m.id === data.userId && (
+                              <small className={destinationStyles.you}>
+                                You
+                              </small>
+                            )}
+                          </span>
                         </span>
-                      </td>
-                      <td data-label="Points" className="gold">
+                      </th>
+                      <td
+                        data-label="Points"
+                        className={destinationStyles.points}
+                      >
                         {m.points}
                       </td>
                       <td data-label="Wins">{m.wins}</td>
@@ -867,18 +876,20 @@ function ConnectedLeagueView({
         </section>
       )}
       {tab === 'history' && (
-        <section className="panel">
-          <div className="panel-heading">
+        <section className={destinationStyles.section}>
+          <div className={destinationStyles.sectionHeading}>
             <div>
               <h2>Weekly history</h2>
               <p>Only finalized weeks count toward season standings.</p>
             </div>
-            <span className="pill">{completedWeeks?.length ?? 0} FINAL</span>
+            <span className={destinationStyles.finalStatus}>
+              {completedWeeks?.length ?? 0} FINAL
+            </span>
           </div>
           {completedWeeks?.length ? (
-            <div className="table-wrap">
+            <div className={destinationStyles.tableWrap}>
               <table
-                className="standings-table responsive-table"
+                className={`${destinationStyles.table} ${destinationStyles.resultsTable}`}
                 aria-label="Weekly history"
               >
                 <thead>
@@ -902,10 +913,20 @@ function ConnectedLeagueView({
                       (item) => item.slate_id === week.id && !item.provisional,
                     ).length;
                     return (
-                      <tr key={week.id}>
+                      <tr
+                        key={week.id}
+                        className={
+                          week.id === slate
+                            ? destinationStyles.selectedWeek
+                            : undefined
+                        }
+                      >
                         <td data-label="Week" data-primary="true">
                           <button
-                            className="btn ghost"
+                            className={destinationStyles.textAction}
+                            aria-current={
+                              week.id === slate ? 'true' : undefined
+                            }
                             disabled={busy}
                             onClick={() => {
                               setSlate(week.id);
@@ -924,7 +945,10 @@ function ConnectedLeagueView({
                             ? Number(result.fantasy_score).toFixed(2)
                             : '—'}
                         </td>
-                        <td data-label="Podium points" className="gold">
+                        <td
+                          data-label="Podium points"
+                          className={destinationStyles.points}
+                        >
                           {result ? `+${result.league_points}` : '—'}
                         </td>
                         <td data-label="Participants">{participants}</td>
@@ -935,7 +959,7 @@ function ConnectedLeagueView({
               </table>
             </div>
           ) : (
-            <div className="dashboard-empty">
+            <div className={destinationStyles.empty}>
               <strong>Your season history will build here.</strong>
               <p>The first finalized Sunday will appear automatically.</p>
             </div>
@@ -943,39 +967,53 @@ function ConnectedLeagueView({
         </section>
       )}
       {tab === 'members' && (
-        <div className="settings-grid">
-          <section className="panel">
-            <div className="panel-heading">
+        <div className={destinationStyles.membersLayout}>
+          <section className={destinationStyles.section}>
+            <div className={destinationStyles.sectionHeading}>
               <div>
                 <h2>Your crew</h2>
                 <p>Current week lineup status</p>
               </div>
             </div>
             {!data.members.length && (
-              <p className="rules-list">No members to display.</p>
+              <p className={destinationStyles.empty}>No members to display.</p>
             )}
             {data?.members.map((m) => (
-              <div className="slot-row member-status-row" key={m.user_id}>
-                <span className="member-status-avatar" aria-hidden="true">
-                  {m.profiles.display_name.trim().charAt(0).toUpperCase() || '?'}
+              <div
+                className={destinationStyles.memberRow}
+                key={m.user_id}
+                data-viewer={m.user_id === data.userId ? 'true' : undefined}
+              >
+                <span className={destinationStyles.avatar} aria-hidden="true">
+                  {m.profiles.display_name.trim().charAt(0).toUpperCase() ||
+                    '?'}
                 </span>
-                <div className="member-status-identity">
-                  <strong>{m.profiles.display_name}</strong>
-                  <p className="member-sub">
+                <div className={destinationStyles.memberInfo}>
+                  <strong>
+                    {m.profiles.display_name}
+                    {m.user_id === data.userId && (
+                      <small className={destinationStyles.you}>You</small>
+                    )}
+                  </strong>
+                  <p className={destinationStyles.secondary}>
                     {m.role === 'commissioner' ? 'Commissioner' : 'Member'}
                   </p>
                 </div>
                 <span
-                  className={`member-submission-status ${currentWeekSubmissions.has(m.user_id) ? 'submitted' : 'not-submitted'}`}
+                  className={
+                    currentWeekSubmissions.has(m.user_id)
+                      ? destinationStyles.submitted
+                      : destinationStyles.notSubmitted
+                  }
                 >
-                  <i aria-hidden="true" />
                   {currentWeekSubmissions.has(m.user_id)
                     ? 'Submitted'
                     : 'Not Submitted'}
                 </span>
                 {commissioner && m.user_id !== data.userId && (
                   <button
-                    className="btn"
+                    className={destinationStyles.removeAction}
+                    aria-label={`Remove ${m.profiles.display_name}`}
                     disabled={busy}
                     onClick={() => {
                       if (
@@ -997,12 +1035,15 @@ function ConnectedLeagueView({
             ))}
           </section>
           {commissioner && (
-            <section className="panel" id="commissioner-tools">
-              <div className="panel-heading">
+            <section
+              className={destinationStyles.section}
+              id="commissioner-tools"
+            >
+              <div className={destinationStyles.sectionHeading}>
                 <h2>Commissioner tools</h2>
               </div>
               <form
-                className="form-stack"
+                className={destinationStyles.form}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void mutation(
@@ -1023,7 +1064,7 @@ function ConnectedLeagueView({
                   League name
                   <input
                     disabled={busy}
-                    className="input"
+                    className={destinationStyles.control}
                     value={settingsName ?? data.league.name}
                     onChange={(e) => setSettingsName(e.target.value)}
                     required
@@ -1033,7 +1074,7 @@ function ConnectedLeagueView({
                   Scoring percentage
                   <input
                     disabled={busy}
-                    className="input"
+                    className={destinationStyles.control}
                     type="number"
                     min={0}
                     max={100}
@@ -1045,7 +1086,7 @@ function ConnectedLeagueView({
                   Maximum positions
                   <input
                     disabled={busy}
-                    className="input"
+                    className={destinationStyles.control}
                     type="number"
                     min={1}
                     max={100}
@@ -1053,15 +1094,18 @@ function ConnectedLeagueView({
                     onChange={(e) => setCap(Number(e.target.value))}
                   />
                 </label>
-                <p className="member-sub">
+                <p className={destinationStyles.secondary}>
                   Changes apply to future unlocked weeks.
                 </p>
-                <button className="btn primary" disabled={busy}>
+                <button
+                  className={destinationStyles.primaryAction}
+                  disabled={busy}
+                >
                   Save settings
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className={destinationStyles.secondaryAction}
                   disabled={busy}
                   onClick={async () => {
                     const d = await mutation('/api/commissioner', {
@@ -1078,13 +1122,13 @@ function ConnectedLeagueView({
                   Generate invitation
                 </button>
                 {invite && (
-                  <div className="notice invite-code">
+                  <div className={destinationStyles.inviteCode}>
                     <span>
                       Invite code: <strong>{invite}</strong>
                     </span>
                     <button
                       type="button"
-                      className="btn"
+                      className={destinationStyles.secondaryAction}
                       onClick={async () => {
                         await navigator.clipboard.writeText(invite);
                         setInviteCopied(true);
@@ -1096,7 +1140,7 @@ function ConnectedLeagueView({
                 )}
                 <button
                   type="button"
-                  className="btn"
+                  className={destinationStyles.secondaryAction}
                   disabled={busy || phase !== 'final'}
                   onClick={() =>
                     mutation('/api/commissioner', {
@@ -1114,7 +1158,7 @@ function ConnectedLeagueView({
                     <label>
                       Member
                       <select
-                        className="input"
+                        className={destinationStyles.control}
                         disabled={busy}
                         value={adjustMember}
                         onChange={(e) => setAdjustMember(e.target.value)}
@@ -1132,7 +1176,7 @@ function ConnectedLeagueView({
                       Fantasy point adjustment
                       <input
                         disabled={busy}
-                        className="input"
+                        className={destinationStyles.control}
                         type="number"
                         step=".01"
                         min={-1000}
@@ -1145,20 +1189,20 @@ function ConnectedLeagueView({
                       Reason (visible in the audit history)
                       <input
                         disabled={busy}
-                        className="input"
+                        className={destinationStyles.control}
                         minLength={10}
                         maxLength={500}
                         value={adjustReason}
                         onChange={(e) => setAdjustReason(e.target.value)}
                       />
                     </label>
-                    <p className="member-sub">
+                    <p className={destinationStyles.secondary}>
                       Replaces this member’s prior adjustment. Raw statistics
                       are preserved.
                     </p>
                     <button
                       type="button"
-                      className="btn"
+                      className={destinationStyles.secondaryAction}
                       disabled={
                         busy || !adjustMember || adjustReason.length < 10
                       }

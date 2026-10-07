@@ -3,6 +3,7 @@
 import type { GameSummary } from '@/lib/contracts/contest';
 import type { LeagueView } from '@/lib/features/leagues/league-navigation';
 import type { OverviewEntrySummary } from '@/lib/features/leagues/overview-entry';
+import { LeaguePodium } from './league-podium';
 import styles from './league-overview.module.css';
 
 export interface LeagueOverviewProps {
@@ -51,8 +52,13 @@ export function LeagueOverview({
   onNavigate,
 }: LeagueOverviewProps) {
   const ownStanding = standings.find((standing) => standing.id === viewerId);
-  const preview = standings.slice(0, 3);
-  if (ownStanding && !preview.some((standing) => standing.id === viewerId)) {
+  // Continue the supplied season ordering below the podium, without repeating leaders.
+  const preview = standings.filter((standing) => standing.rank > 3).slice(0, 3);
+  if (
+    ownStanding &&
+    ownStanding.rank > 3 &&
+    !preview.some((standing) => standing.id === viewerId)
+  ) {
     preview.push(ownStanding);
   }
   const result = entry?.result;
@@ -85,6 +91,35 @@ export function LeagueOverview({
             ` · ${participantCount} ${participantCount === 1 ? 'participant' : 'participants'}`}
         </p>
       </div>
+
+      <section
+        className={styles.podiumSection}
+        aria-labelledby="overview-podium-title"
+      >
+        <div className={styles.sectionHeading}>
+          <div>
+            <h2 id="overview-podium-title">Current Podium</h2>
+            <p>{season} season · Finalized weeks only</p>
+          </div>
+          <button
+            className={styles.textAction}
+            type="button"
+            onClick={() => onNavigate('standings')}
+          >
+            Full standings
+          </button>
+        </div>
+        <LeaguePodium standings={standings} viewerId={viewerId} />
+        <p className={styles.secondary}>
+          Season leaders · Ordered by Podium Points, then total fantasy points.
+        </p>
+        {ownStanding && (
+          <p className={styles.seasonPosition}>
+            Your season position: #{ownStanding.rank} · {ownStanding.points}{' '}
+            Podium Points
+          </p>
+        )}
+      </section>
 
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
@@ -207,16 +242,9 @@ export function LeagueOverview({
           >
             <div className={styles.sectionHeading}>
               <div>
-                <h2 id="overview-standings-title">Season standings</h2>
+                <h2 id="overview-standings-title">The chasing pack</h2>
                 <p>{season} · Finalized weeks only</p>
               </div>
-              <button
-                className={styles.textAction}
-                type="button"
-                onClick={() => onNavigate('standings')}
-              >
-                Full standings
-              </button>
             </div>
             {preview.length ? (
               <table
@@ -252,13 +280,9 @@ export function LeagueOverview({
               </table>
             ) : (
               <p className={styles.empty}>
-                Season standings will appear here as league members join.
-              </p>
-            )}
-            {ownStanding && (
-              <p className={styles.seasonPosition}>
-                Your season position: #{ownStanding.rank} · {ownStanding.points}{' '}
-                Podium Points
+                {standings.length
+                  ? 'All ranked members are shown on the podium above.'
+                  : 'Season standings will appear as league members join.'}
               </p>
             )}
           </section>

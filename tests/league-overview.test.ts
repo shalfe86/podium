@@ -135,6 +135,38 @@ const compiled = ts.transpileModule(source, {
 const componentModule = {
   exports: {} as { LeagueOverview: (input: LeagueOverviewProps) => Element },
 };
+const podiumModule = { exports: {} };
+runInNewContext(
+  ts.transpileModule(
+    readFileSync(
+      new URL('../components/league/league-podium.tsx', import.meta.url),
+      'utf8',
+    ),
+    {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText,
+  {
+    module: podiumModule,
+    exports: podiumModule.exports,
+    require: (name: string) => {
+      if (name === 'react/jsx-runtime')
+        return { jsx, jsxs: jsx, Fragment: 'fragment' };
+      if (name === 'lucide-react')
+        return { Crown: (input: Element['props']) => jsx('svg', input) };
+      if (name.endsWith('.module.css'))
+        return {
+          __esModule: true,
+          default: new Proxy({}, { get: (_target, key) => String(key) }),
+        };
+      throw new Error(`Unexpected podium dependency: ${name}`);
+    },
+  },
+);
 runInNewContext(compiled, {
   module: componentModule,
   exports: componentModule.exports,
@@ -146,6 +178,7 @@ runInNewContext(compiled, {
         __esModule: true,
         default: new Proxy({}, { get: (_target, key) => String(key) }),
       };
+    if (name === './league-podium') return podiumModule.exports;
     throw new Error(`Unexpected Overview dependency: ${name}`);
   },
 });
@@ -341,16 +374,16 @@ void test('standings preview preserves supplied ranking, includes own row outsid
     .slice(1);
   assert.deepEqual(
     rows.map((row) => content(row)),
-    ['#1First8', '#2Second5', '#3Third3', '#5ViewerYou1'],
+    ['#4Fourth2', '#5ViewerYou1'],
   );
-  assert.ok(rows[3].props.className === 'viewerRow');
+  assert.ok(rows[1].props.className === 'viewerRow');
   const topViewer = elements(render({ viewerId: 'second' }))
     .filter((node) => node.type === 'tr')
     .slice(1);
-  assert.equal(topViewer.length, 3);
+  assert.equal(topViewer.length, 2);
   assert.equal(
     topViewer.filter((row) => content(row).includes('SecondYou')).length,
-    1,
+    0,
   );
   const reordered = [
     { id: 'viewer', name: 'Already ranked', rank: 8, points: 1 },
@@ -445,8 +478,9 @@ void test('initial/missing slate states do not misrepresent an unknown saved ent
 void test('Overview uses semantic sections, table headings, meaningful actions and no commissioner controls', () => {
   const tree = elements(render());
   assert.deepEqual(tree.filter((node) => node.type === 'h2').map(content), [
+    'Current Podium',
     'My entry',
-    'Season standings',
+    'The chasing pack',
     'NFL matchups',
     'Around the league',
   ]);
@@ -506,4 +540,68 @@ void test('Overview and Game Day have independent composition; historical Game D
     connected.includes("setTab('live');"),
     'historical selection still goes to Game Day',
   );
+});
+
+void test('Overview leads with the original 2/1/3 podium and keeps viewer context beside it', () => {
+  const tree = elements(render({ viewerId: 'second' }));
+  const places = tree.filter(
+    (node) =>
+      node.type === 'li' && String(node.props.className).startsWith('place '),
+  );
+  assert.deepEqual(
+    places.map((node) => node.props.className),
+    ['place place2', 'place place1', 'place place3'],
+  );
+  assert.deepEqual(places.map(content), [
+    '2nd placeSSecond5 PPYou',
+    '1st placeFFirst8 PP',
+    '3rd placeTThird3 PP',
+  ]);
+  assert.equal(places[0].props['data-viewer'], 'true');
+  assert.equal(places[1].props['data-viewer'], undefined);
+  assert.ok(
+    tree.findIndex(
+      (node) => node.props['aria-label'] === 'Season podium leaders',
+    ) <
+      tree.findIndex(
+        (node) => node.props['aria-labelledby'] === 'overview-entry-title',
+      ),
+  );
+  assert.ok(
+    content(render()).includes('Your season position: #5 · 1 Podium Points'),
+  );
+  assert.ok(
+    tree
+      .filter((node) => node.type === 'svg')
+      .every((node) => node.props['aria-hidden'] === 'true'),
+  );
+});
+
+void test('podium preserves authoritative rank assignments with equal points and sparse entries', () => {
+  const tied = props.standings
+    .slice(0, 3)
+    .map((row) => ({ ...row, points: 5 }));
+  const placeNames = (input: LeagueOverviewProps['standings']) =>
+    elements(render({ standings: input }))
+      .filter(
+        (node) =>
+          node.type === 'li' &&
+          String(node.props.className).startsWith('place '),
+      )
+      .map(content);
+  assert.deepEqual(placeNames([tied[2], tied[0], tied[1]]), [
+    '2nd placeSSecond5 PP',
+    '1st placeFFirst5 PP',
+    '3rd placeTThird5 PP',
+  ]);
+  assert.deepEqual(placeNames([tied[0]]), ['1st placeFFirst5 PP']);
+  assert.deepEqual(placeNames([tied[0], tied[1]]), [
+    '2nd placeSSecond5 PP',
+    '1st placeFFirst5 PP',
+  ]);
+  const empty = content(render({ standings: [] }));
+  assert.ok(
+    empty.includes('Season standings will appear here as league members join.'),
+  );
+  assert.equal(empty.includes('All ranked members are shown'), false);
 });

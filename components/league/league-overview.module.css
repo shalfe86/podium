@@ -33,7 +33,7 @@
   min-width: 0;
   padding: var(--podium-space-5);
   background: var(--podium-surface);
-  border-top: 2px solid var(--podium-accent);
+  border-top: 1px solid var(--podium-divider);
 }
 .section {
   min-width: 0;
@@ -263,4 +263,15 @@
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
     gap: var(--podium-space-6);
   }
+}
+
+.podiumSection {
+  min-width: 0;
+  margin-bottom: var(--podium-space-6);
+  border-bottom: 1px solid var(--podium-divider);
+  padding-bottom: var(--podium-space-5);
+}
+.podiumSection .seasonPosition {
+  color: var(--podium-text-primary);
+  font-weight: 600;
 }
