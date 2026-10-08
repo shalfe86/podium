@@ -236,11 +236,11 @@ void test('leaderboard preserves input result order rather than sorting or recom
   const model = map(contest);
   assert.deepEqual(
     model.leaderboard.map((row) => row.userId),
-    ['member-0', 'member-1', 'member-2', 'member-3', 'member-4', 'viewer'],
+    contest.results.map((row) => row.userId),
   );
   assert.deepEqual(
     model.remainingStandings.map((row) => row.userId),
-    ['member-5', 'member-6', 'member-8'],
+    [],
   );
   assert.equal(
     model.leaderboard.length + model.remainingStandings.length,

@@ -14,6 +14,7 @@ import { LeagueShell } from '@/components/league/league-shell';
 import { LeagueOverview } from '@/components/league/league-overview';
 import destinationStyles from '@/components/league/league-destinations.module.css';
 import dialogStyles from '@/components/league/league-dialogs.module.css';
+import { WeekResults } from '@/components/league/week-results';
 import { GameDay } from '@/components/game-day/game-day';
 import { toGameDayViewModel } from '@/lib/features/game-day/game-day-view-model';
 import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
@@ -199,6 +200,7 @@ function ConnectedLeagueView({
   const [member, setMember] = useState<string | null>(null);
   const [statPlayerId, setStatPlayerId] = useState<string | null>(null);
   const [bestOpen, setBestOpen] = useState(false);
+  const [historyDetailId, setHistoryDetailId] = useState<string | null>(null);
   const [settingsName, setSettingsName] = useState<string | null>(null);
   const [pct, setPct] = useState<number | null>(null);
   const [cap, setCap] = useState<number | null>(null);
@@ -613,12 +615,12 @@ function ConnectedLeagueView({
             ? `Week ${active.week} · ${active.status === 'final' ? 'Historical contest' : 'Selected contest'} · ${data.members.length} members`
             : 'No slate has been published for this season yet.'
           : active
-            ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
+            ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET`
             : 'No slate has been published for this season yet.',
         actions: data.slates.length ? (
           <div className="week-controls">
-            <label className="muted" style={{ fontSize: 13 }}>
-              Week{' '}
+            <label className={destinationStyles.weekControl}>
+              <span className={destinationStyles.srOnly}>Week</span>
               <select
                 className="input"
                 value={slate}
@@ -679,7 +681,7 @@ function ConnectedLeagueView({
       }
       pageClassName={tab === 'lineup' ? 'lineup-view-page' : undefined}
     >
-      {active && !gameDay && tab !== 'overview' && tab !== 'lineup' && (
+      {active && tab === 'members' && (
         <p className={destinationStyles.contestNote}>
           <strong>
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
@@ -701,7 +703,7 @@ function ConnectedLeagueView({
             Kickoff has passed. Waiting for the provider’s first game update.
           </output>
         )}
-      {!gameDay && tab !== 'overview' && tab !== 'lineup' && (
+      {tab === 'members' && (
         <dl className={destinationStyles.summary} aria-label="League overview">
           <div>
             <dt>Members</dt>
@@ -775,7 +777,7 @@ function ConnectedLeagueView({
           connection={connection}
           refreshing={liveResource.refreshing}
           onLineup={() => setTab('lineup')}
-          onResults={() => setTab('history')}
+          onResults={() => { setHistoryDetailId(slate); setTab('history'); }}
           onStandings={() => setTab('standings')}
           onMember={setMember}
           onPlayer={setStatPlayerId}
@@ -856,6 +858,9 @@ function ConnectedLeagueView({
                                 You
                               </small>
                             )}
+                            <span className={destinationStyles.standingMeta} aria-hidden="true">
+                              {m.total.toFixed(2)} FP · {m.weeks} weeks · {m.wins} wins · {m.finishes} finishes
+                            </span>
                           </span>
                         </span>
                       </th>
@@ -877,7 +882,16 @@ function ConnectedLeagueView({
         </section>
       )}
       {tab === 'history' && (
-        <section className={destinationStyles.section}>
+        historyDetailId === slate && active?.status === 'final' ? (
+          <WeekResults
+            week={active.week} slateId={slate} viewerId={data.userId}
+            members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name }))}
+            results={contestResponse?.results ?? []}
+            loaded={!!contestResponse}
+            onBack={() => setHistoryDetailId(null)}
+            onCompare={setMember}
+          />
+        ) : <section className={destinationStyles.section}>
           <div className={destinationStyles.sectionHeading}>
             <div>
               <h2>Weekly history</h2>
@@ -932,27 +946,27 @@ function ConnectedLeagueView({
                             onClick={() => {
                               setSlate(week.id);
                               setMember(null);
-                              setTab('live');
+                              setHistoryDetailId(week.id);
                             }}
                           >
-                            Week {week.week} · View results →
+                            Week {week.week}<span aria-hidden="true"> ›</span>
                           </button>
                         </td>
                         <td data-label="Your finish">
-                          {result ? `#${result.finish}` : 'Did not enter'}
+                          {result ? `#${result.finish}` : <span aria-label="Did not enter">—</span>}
                         </td>
                         <td data-label="Fantasy points">
                           {result
                             ? Number(result.fantasy_score).toFixed(2)
-                            : '—'}
+                            : '—'}<span className={destinationStyles.mobileUnit} aria-hidden="true"> FP</span>
                         </td>
                         <td
                           data-label="Podium points"
                           className={destinationStyles.points}
                         >
-                          {result ? `+${result.league_points}` : '—'}
+                          {result ? `+${result.league_points}` : '—'}<span className={destinationStyles.mobileUnit} aria-hidden="true"> PP</span>
                         </td>
-                        <td data-label="Participants">{participants}</td>
+                        <td data-label="Participants">{participants}<span className={destinationStyles.mobileUnit} aria-hidden="true"> participants</span></td>
                       </tr>
                     );
                   })}

@@ -85,19 +85,13 @@ export function PlayerCard({
         </button>
       </div>
       <dl className={styles.values}>
-        <div>
-          <dt>FPPG</dt>
-          <dd>{currentSeasonFppg(player)}</dd>
-        </div>
-        <div className={styles.oprk}>
-          <dt>OPRK</dt>
-          <dd className={opponentRankClass(player.opponentRank)}>
-            {player.opponentRank ?? '—'}
-          </dd>
-        </div>
         <div className={styles.salary}>
           <dt>Salary</dt>
           <dd>${player.salary.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>FPPG</dt>
+          <dd>{currentSeasonFppg(player)}</dd>
         </div>
       </dl>
       <div className={styles.actions}>
@@ -121,6 +115,14 @@ export function PlayerCard({
           )}
           {playerLocked ? 'Locked' : selected ? 'Remove' : 'Add'}
         </button>
+        <dl className={styles.oprk}>
+          <div>
+            <dt>OPRK</dt>
+            <dd className={opponentRankClass(player.opponentRank)}>
+              {player.opponentRank ?? '—'}
+            </dd>
+          </div>
+        </dl>
       </div>
       {(showStatus || playerLocked) && (
         <div

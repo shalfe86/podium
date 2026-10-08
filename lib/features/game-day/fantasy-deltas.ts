@@ -3,7 +3,7 @@ import type {
   ContestReadScope,
 } from '../../contracts/contest-read-models';
 
-export const FANTASY_DELTA_DURATION_MS = 4000;
+export const FANTASY_DELTA_DURATION_MS = 1800;
 
 interface TimedFantasyDelta {
   value: number;

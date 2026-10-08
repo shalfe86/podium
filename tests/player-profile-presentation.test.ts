@@ -444,6 +444,34 @@ void test('optional historical stat columns remain qualified by the unchanged do
   );
 });
 
+void test('compact game rows retain one table and separate context, authoritative points and position stats', () => {
+  const tree = harness().load('player-game-log').PlayerGameLog({
+    position: 'QB',
+    data,
+    loading: false,
+    error: null,
+    onRetry: () => {},
+    demo: false,
+  });
+  const body = elements(tree).find((node) => node.type === 'tbody')!;
+  const row = elements(body).find((node) => node.type === 'tr')!;
+  const cells = elements(row).filter(
+    (node) => node.type === 'td' || node.type === 'th',
+  );
+  assert.deepEqual(cells.slice(0, 5).map((node) => node.props.className), [
+    'logWeek',
+    'fpts',
+    'logSalary',
+    'logMatchup',
+    'logResult win',
+  ]);
+  assert.ok(cells.slice(5).every((node) => node.props.className === 'logStat'));
+  assert.equal(cells.length, 5 + playerGameLogColumns('QB', data.rows).length);
+  assert.equal(elements(tree).filter((node) => node.type === 'table').length, 1);
+  assert.ok(content(cells[1]).includes('21.35'));
+  assert.ok(content(cells[2]).includes('$7,100'));
+});
+
 void test('loading, error/retry, empty and demo game-log states retain existing messages and precedence', () => {
   const f = harness();
   const props = {

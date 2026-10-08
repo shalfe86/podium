@@ -17,7 +17,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--podium-space-2) var(--podium-space-5);
-  padding-bottom: var(--podium-space-5);
+  padding-bottom: var(--podium-space-3);
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-navigation);
 }
@@ -27,13 +27,19 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: var(--podium-space-6);
+  gap: var(--podium-space-5);
 }
 .entry {
   min-width: 0;
-  padding: var(--podium-space-5);
-  background: var(--podium-surface);
-  border-top: 1px solid var(--podium-divider);
+  padding: var(--podium-space-3) var(--podium-space-4);
+  background: linear-gradient(
+    110deg,
+    var(--podium-surface-raised),
+    var(--podium-surface)
+  );
+  border: 1px solid var(--podium-divider);
+  border-left: 2px solid var(--podium-accent);
+  border-radius: var(--podium-radius-control);
 }
 .section {
   min-width: 0;
@@ -63,69 +69,68 @@
 }
 .entry .scoreline {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: var(--podium-space-4);
-  margin-block: var(--podium-space-5) var(--podium-space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--podium-space-3);
+  margin-block: var(--podium-space-2) var(--podium-space-1);
   font-variant-numeric: tabular-nums;
 }
-.scoreline dt,
-.entryDetails dt {
+.scoreline dt {
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-meta);
 }
 .scoreline dd {
   margin: var(--podium-space-1) 0 0;
-  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  font-size: clamp(1.25rem, 2.5vw, 1.75rem);
   font-weight: 750;
-  line-height: 1.2;
-}
-.scoreline > div:last-child {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--podium-space-3);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .scoreline > div:last-child dd {
-  font-size: 1.5rem;
   color: var(--podium-accent);
 }
 .tie {
-  display: block;
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-meta);
   font-weight: 400;
 }
 .overview .entryMessage {
-  margin-top: var(--podium-space-5);
-  max-width: 38rem;
-  font-size: 1.125rem;
+  margin-top: var(--podium-space-2);
+  font-size: var(--podium-type-navigation);
+  color: var(--podium-text-secondary);
 }
 .entry .entryDetails {
-  display: grid;
-  gap: var(--podium-space-2);
-  margin-top: var(--podium-space-5);
-  padding-top: var(--podium-space-4);
-  border-top: 1px solid var(--podium-divider);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--podium-space-1) var(--podium-space-3);
+  margin-top: var(--podium-space-2);
 }
 .entryDetails > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--podium-space-3);
+  min-width: 0;
+}
+.entryDetails dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .entryDetails dd {
   margin: 0;
   font-size: var(--podium-type-navigation);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  overflow-wrap: anywhere;
+}
+.entryDetails > div:last-child dd,
+.salaryCap {
+  color: var(--podium-text-secondary);
 }
 .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--podium-space-2) var(--podium-space-4);
-  margin-top: var(--podium-space-5);
+  gap: var(--podium-space-1) var(--podium-space-2);
+  margin-top: var(--podium-space-2);
 }
 .overview button {
   min-height: var(--podium-control-height);
@@ -140,7 +145,7 @@
   outline-offset: 3px;
 }
 .primaryAction {
-  padding: var(--podium-space-3) var(--podium-space-4);
+  padding: var(--podium-space-2) var(--podium-space-4);
   background: var(--podium-accent);
   color: var(--primary-foreground);
 }
@@ -166,10 +171,14 @@
 }
 .standings th,
 .standings td {
-  padding: var(--podium-space-3) var(--podium-space-2);
+  padding: var(--podium-space-2);
   text-align: left;
   border-bottom: 1px solid var(--podium-divider);
-  overflow-wrap: anywhere;
+}
+.standings tbody th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .standings thead th {
   color: var(--podium-text-secondary);
@@ -180,7 +189,7 @@
   width: 3.5rem;
 }
 .standings th:last-child {
-  width: 6.5rem;
+  width: 4.25rem;
 }
 .standings th:last-child,
 .standings td:last-child {
@@ -202,7 +211,7 @@
 .overview .seasonPosition,
 .overview .empty,
 .overview .leagueNote {
-  margin-top: var(--podium-space-4);
+  margin-top: var(--podium-space-2);
 }
 .games {
   list-style: none;
@@ -210,7 +219,11 @@
   padding: 0;
 }
 .games li {
-  padding-block: var(--podium-space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--podium-space-2);
+  padding-block: var(--podium-space-2);
   border-bottom: 1px solid var(--podium-divider);
 }
 .matchup {
@@ -226,7 +239,7 @@
   font-variant-numeric: tabular-nums;
 }
 .games p {
-  margin-top: var(--podium-space-1);
+  text-align: right;
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-meta);
 }
@@ -246,18 +259,6 @@
   background: transparent;
   text-align: left;
 }
-@media (min-width: 700px) {
-  .entry .scoreline {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .scoreline > div:last-child {
-    grid-column: auto;
-    display: block;
-  }
-  .scoreline > div:last-child dd {
-    font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-  }
-}
 @media (min-width: 1100px) {
   .layout {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -267,11 +268,27 @@
 
 .podiumSection {
   min-width: 0;
-  margin-bottom: var(--podium-space-6);
+  margin-bottom: var(--podium-space-4);
   border-bottom: 1px solid var(--podium-divider);
-  padding-bottom: var(--podium-space-5);
+  padding-bottom: var(--podium-space-3);
 }
 .podiumSection .seasonPosition {
   color: var(--podium-text-primary);
   font-weight: 600;
+}
+.seasonPosition abbr,
+.standings abbr {
+  text-decoration: none;
+}
+
+@media (max-width: 400px) {
+  .entry {
+    padding-inline: var(--podium-space-3);
+  }
+  .entryDetails {
+    column-gap: var(--podium-space-2);
+  }
+  .games li {
+    font-size: var(--podium-type-navigation);
+  }
 }

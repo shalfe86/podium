@@ -75,3 +75,33 @@
     max-width: 100%;
   }
 }
+
+@media (max-width: 600px) {
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--podium-space-2) var(--podium-space-3);
+    padding-block: var(--podium-space-3);
+  }
+  .identity {
+    display: contents;
+  }
+  .eyebrow {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .titleRow {
+    grid-column: 1;
+    grid-row: 2;
+    gap: var(--podium-space-2);
+  }
+  .subtitle {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin: 0;
+  }
+  .actions {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

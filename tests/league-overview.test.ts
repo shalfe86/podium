@@ -339,7 +339,7 @@ void test('live entry shows authoritative weekly result separately from season p
     'Podium Points3',
     'Provisional result',
     'Partially locked · 1 player',
-    'Your season position: #5 · 1 Podium Points',
+    'Your season position: #5 · 1 PP',
     'Open Game Day',
   ]) {
     assert.ok(output.includes(expected), expected);
@@ -429,6 +429,52 @@ void test('NFL summary renders kickoff in Eastern time and only existing live sc
     true,
   );
   assert.equal(content(render({ games: [game] })).includes('0 – 0'), false);
+});
+
+void test('same-day upcoming matchups share a date heading while differing dates keep row context', () => {
+  const sameDay = elements(render({ games: [game, later] }));
+  const schedule = sameDay.find(
+    (node) => node.props['aria-labelledby'] === 'overview-games-title',
+  )!;
+  assert.ok(content(schedule).includes('Week 1 schedule · Sun, Sep 13'));
+  const rows = elements(schedule).filter((node) => node.type === 'li');
+  assert.deepEqual(rows.map(content), [
+    'TB at ATL1:00 PM ET',
+    'TB at ATL4:05 PM ET',
+  ]);
+  const nextDay = { ...later, kickoff: '2026-09-14T20:05:00Z' };
+  const varied = elements(render({ games: [game, nextDay] })).find(
+    (node) => node.props['aria-labelledby'] === 'overview-games-title',
+  )!;
+  assert.ok(content(varied).includes('Sun, Sep 13'));
+  assert.ok(content(varied).includes('Mon, Sep 14'));
+  assert.equal(content(varied).includes('Week 1 schedule · Sun'), false);
+  const mixed = content(
+    render({
+      games: [game, { ...later, status: 'live' }],
+    }),
+  );
+  assert.equal(mixed.includes('Week 1 schedule · Sun'), false);
+  assert.ok(mixed.includes('Sun, Sep 13'));
+});
+
+void test('compact entry retains saved roster, salary and editability without redundant build guidance', () => {
+  const output = content(
+    render({
+      entry: { ...props.entry!, submitted: false, filledSlots: 0, salary: 0 },
+    }),
+  );
+  for (const expected of [
+    'Not submitted',
+    '0 / 9 filled',
+    '$0 / $50K',
+    'Editable',
+    'Build lineup',
+  ]) {
+    assert.ok(output.includes(expected), expected);
+  }
+  assert.equal(output.includes('Choose your starting nine'), false);
+  assert.equal(output.includes('Review your lineup before kickoff'), false);
 });
 
 void test('quick actions preserve the existing lineup/live/standings/history/members destinations', () => {
@@ -537,8 +583,8 @@ void test('Overview and Game Day have independent composition; historical Game D
   assert.equal(isGameDayDestination(resolveLeagueView('overview')), false);
   assert.equal(isGameDayDestination(resolveLeagueView('live')), true);
   assert.ok(
-    connected.includes("setTab('live');"),
-    'historical selection still goes to Game Day',
+    connected.includes('setHistoryDetailId(week.id);'),
+    'Results drill-in keeps its selected historical week inside Results',
   );
 });
 
@@ -567,9 +613,7 @@ void test('Overview leads with the original 2/1/3 podium and keeps viewer contex
         (node) => node.props['aria-labelledby'] === 'overview-entry-title',
       ),
   );
-  assert.ok(
-    content(render()).includes('Your season position: #5 · 1 Podium Points'),
-  );
+  assert.ok(content(render()).includes('Your season position: #5 · 1 PP'));
   assert.ok(
     tree
       .filter((node) => node.type === 'svg')

@@ -6,6 +6,7 @@ import type {
   ContestReadScope,
 } from '@/lib/contracts/contest-read-models';
 import type {
+  GameDayMember,
   GameDayStanding,
   GameDayViewModel,
 } from '@/lib/features/game-day/game-day-view-model';
@@ -60,10 +61,14 @@ function Leaderboard({
   rows,
   onMember,
   caption,
+  unranked = [],
+  viewerId,
 }: {
   rows: GameDayStanding[];
   onMember: GameDayProps['onMember'];
   caption: string;
+  unranked?: GameDayMember[];
+  viewerId: string;
 }) {
   return (
     <table className={styles.leaderboard}>
@@ -92,10 +97,20 @@ function Leaderboard({
               <button
                 type="button"
                 onClick={() => onMember(row.userId)}
-                aria-label={`View ${row.name}'s live roster`}
+                aria-label={`${row.viewer ? 'View your lineup' : `Compare lineups with ${row.name}`}`}
+                title={
+                  row.viewer
+                    ? 'View your lineup'
+                    : `Compare lineups with ${row.name}`
+                }
+                className={styles.memberButton}
               >
                 {row.name}
-                {row.viewer && <span className={styles.you}>You</span>}
+                {row.viewer ? (
+                  <span className={styles.you}>You</span>
+                ) : (
+                  <span className={styles.compare}>Compare ›</span>
+                )}
               </button>
             </th>
             <td>
@@ -112,6 +127,37 @@ function Leaderboard({
               {row.leaguePoints}
               <small>{row.provisional ? 'Provisional' : 'Final'}</small>
             </td>
+          </tr>
+        ))}
+        {unranked.map((member) => (
+          <tr
+            key={member.userId}
+            className={
+              member.userId === viewerId ? styles.viewerRow : undefined
+            }
+          >
+            <td>—</td>
+            <th scope="row">
+              <button
+                type="button"
+                className={styles.memberButton}
+                onClick={() => onMember(member.userId)}
+                aria-label={
+                  member.userId === viewerId
+                    ? 'View your lineup'
+                    : `Compare lineups with ${member.name}`
+                }
+              >
+                {member.name}
+                {member.userId === viewerId ? (
+                  <span className={styles.you}>You</span>
+                ) : (
+                  <span className={styles.compare}>Compare ›</span>
+                )}
+              </button>
+            </th>
+            <td>—</td>
+            <td>—</td>
           </tr>
         ))}
       </tbody>
@@ -157,8 +203,8 @@ export function GameDay({
               {model.historical ? 'Historical contest' : 'Selected contest'} ·
               Week {model.context.week ?? '—'}
             </span>
-            <h2 id="game-day-score-title">
-              {model.viewerName}&apos;s Game Day
+            <h2 id="game-day-score-title" className={styles.srOnly}>
+              Your competition
             </h2>
           </div>
           <span className={model.phase === 'live' ? styles.live : styles.state}>
@@ -174,7 +220,7 @@ export function GameDay({
             </dt>
             <dd>
               {gameDayScore(result?.fantasyScore)?.toFixed(2) ?? '—'}
-              <FantasyDelta value={deltas.viewer} />
+              <FantasyDelta key={result?.fantasyScore} value={deltas.viewer} />
             </dd>
           </div>
           <div>
@@ -191,12 +237,12 @@ export function GameDay({
         </dl>
         <div className={styles.scoreContext}>
           <span className={model.submitted ? styles.submitted : undefined}>
-            {model.submitted ? 'Lineup submitted' : 'No submitted lineup'}
+            {model.submitted ? 'Lineup submitted' : 'No lineup submitted'}
           </span>
           <span>
             {model.distribution
-              ? `${model.distribution.participantCount} participants · Top ${model.distribution.scoringPositions} earn points`
-              : `${model.memberCount} members · Participation freezes at kickoff`}
+              ? `${model.distribution.participantCount} participants`
+              : `${model.memberCount} members`}
           </span>
           {result && (
             <span>
@@ -204,27 +250,7 @@ export function GameDay({
             </span>
           )}
         </div>
-        {!result && (
-          <p className={styles.guidance}>
-            {model.phase === 'upcoming'
-              ? model.submitted
-                ? 'Your entry is ready. Fantasy scores appear when games begin.'
-                : 'Submit your starting nine to join this week’s points race.'
-              : 'No results have been recorded for your entry yet.'}
-          </p>
-        )}
         <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.primaryAction}
-            onClick={onLineup}
-          >
-            {model.phase === 'final'
-              ? 'View Lineup'
-              : model.submitted
-                ? 'View / Edit Lineup'
-                : 'Build Lineup'}
-          </button>
           {model.phase === 'final' && (
             <button
               type="button"
@@ -255,6 +281,56 @@ export function GameDay({
         </div>
       </section>
 
+      <section
+        className={styles.section}
+        aria-labelledby="live-leaderboard-title"
+      >
+        <div className={styles.sectionHeading}>
+          <div>
+            <h2 id="live-leaderboard-title">
+              {model.phase === 'final'
+                ? 'Final leaderboard'
+                : 'Weekly leaderboard'}
+            </h2>
+            <p>Fantasy points · Podium Points</p>
+          </div>
+        </div>
+        {model.leaderboard.length || model.members.length ? (
+          <>
+            <Leaderboard
+              rows={model.leaderboard}
+              unranked={model.members.filter(
+                (member) =>
+                  !model.leaderboard.some(
+                    (row) => row.userId === member.userId,
+                  ),
+              )}
+              viewerId={model.viewerId}
+              onMember={onMember}
+              caption="Weekly fantasy leaderboard"
+            />
+          </>
+        ) : (
+          <p className={styles.empty}>
+            {model.phase === 'upcoming'
+              ? 'The leaderboard opens at kickoff.'
+              : 'No results have been recorded for this week yet.'}
+          </p>
+        )}
+        <p className={styles.resultNote}>
+          {model.phase === 'final'
+            ? 'Finalized results. Corrections are versioned.'
+            : 'Podium Points remain provisional until all games are final.'}
+        </p>
+        <button
+          type="button"
+          className={styles.textAction}
+          onClick={onStandings}
+        >
+          Season Standings
+        </button>
+      </section>
+
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
           <section
@@ -277,86 +353,89 @@ export function GameDay({
                 View Lineup
               </button>
             </div>
-            <ol className={styles.roster}>
-              {model.players.map((row) => (
-                <li key={row.slot} className={styles.playerRow}>
-                  <span className={styles.slot}>{row.label}</span>
-                  {row.visibility === 'visible' ? (
-                    <>
-                      <div className={styles.playerInfo}>
-                        {row.game && row.game.status !== 'upcoming' ? (
-                          <button
-                            type="button"
-                            className={styles.playerName}
-                            onClick={() => onPlayer(row.playerId)}
-                            aria-label={`View ${row.name}'s game statistics`}
+            {!model.submitted &&
+            model.players.every((row) => row.visibility === 'empty') ? (
+              <p className={styles.empty}>No lineup submitted for this week.</p>
+            ) : (
+              <ol className={styles.roster}>
+                {model.players.map((row) => (
+                  <li key={row.slot} className={styles.playerRow}>
+                    <span className={styles.slot}>{row.label}</span>
+                    {row.visibility === 'visible' ? (
+                      <>
+                        <div className={styles.playerInfo}>
+                          {row.game && row.game.status !== 'upcoming' ? (
+                            <button
+                              type="button"
+                              className={styles.playerName}
+                              onClick={() => onPlayer(row.playerId)}
+                              aria-label={`View ${row.name}'s game statistics`}
+                            >
+                              {row.name}
+                            </button>
+                          ) : (
+                            <strong className={styles.playerName}>
+                              {row.name}
+                            </strong>
+                          )}
+                          <p
+                            className={
+                              row.game?.status === 'live' ||
+                              row.game?.status === 'halftime'
+                                ? styles.live
+                                : undefined
+                            }
                           >
-                            {row.name}
-                          </button>
-                        ) : (
-                          <strong className={styles.playerName}>
-                            {row.name}
+                            {row.position} · {row.team} ·{' '}
+                            {row.game
+                              ? `${row.game.awayTeam} @ ${row.game.homeTeam} · ${gameStatus(row.game)}`
+                              : 'Game context unavailable'}
+                            {row.game && row.game.status !== 'upcoming'
+                              ? ' · Locked'
+                              : ''}
+                          </p>
+                          {row.statistics.length > 0 && (
+                            <dl className={styles.playerStats}>
+                              {row.statistics.map((stat) => (
+                                <div key={stat.label}>
+                                  <dt>{stat.label}</dt>
+                                  <dd>{stat.value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                        </div>
+                        <div className={styles.playerScore}>
+                          <strong
+                            aria-label={`${row.name}: ${row.fantasyScore?.toFixed(2) ?? 'no recorded'} fantasy points`}
+                          >
+                            {row.fantasyScore?.toFixed(2) ?? '—'}
                           </strong>
-                        )}
-                        <p>
-                          {row.position} · {row.team}
-                          {row.game
-                            ? ` · ${row.game.awayTeam} @ ${row.game.homeTeam}`
-                            : ''}
-                        </p>
-                        <p
-                          className={
-                            row.game?.status === 'live' ||
-                            row.game?.status === 'halftime'
-                              ? styles.live
-                              : undefined
-                          }
-                        >
-                          {row.game
-                            ? gameStatus(row.game)
-                            : 'Game context unavailable'}
-                          {row.game && row.game.status !== 'upcoming'
-                            ? ' · Locked'
-                            : ''}
-                        </p>
-                        {row.statistics.length > 0 && (
-                          <dl className={styles.playerStats}>
-                            {row.statistics.map((stat) => (
-                              <div key={stat.label}>
-                                <dt>{stat.label}</dt>
-                                <dd>{stat.value}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        )}
-                      </div>
-                      <div className={styles.playerScore}>
-                        <strong
-                          aria-label={`${row.name}: ${row.fantasyScore?.toFixed(2) ?? 'no recorded'} fantasy points`}
-                        >
-                          {row.fantasyScore?.toFixed(2) ?? '—'}
+                          <span>FPTS</span>
+                          <FantasyDelta
+                            key={row.fantasyScore}
+                            value={deltas.players[row.playerId]}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className={styles.emptySlot}>
+                        <strong>
+                          {row.visibility === 'hidden'
+                            ? 'Player not visible'
+                            : 'No player selected'}
                         </strong>
-                        <span>FPTS</span>
-                        <FantasyDelta value={deltas.players[row.playerId]} />
+                        <p>
+                          {row.visibility === 'hidden'
+                            ? 'Identity remains hidden'
+                            : 'Open Lineup to view your entry'}
+                        </p>
                       </div>
-                    </>
-                  ) : (
-                    <div className={styles.emptySlot}>
-                      <strong>
-                        {row.visibility === 'hidden'
-                          ? 'Player not visible'
-                          : 'No player selected'}
-                      </strong>
-                      <p>
-                        {row.visibility === 'hidden'
-                          ? 'Identity remains hidden'
-                          : 'Open Lineup to view your entry'}
-                      </p>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ol>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
         </div>
 
@@ -391,7 +470,7 @@ export function GameDay({
                       <div>
                         <dt>
                           {game.awayTeam}
-                          <small>Away</small>
+                          <small className={styles.srOnly}>Away</small>
                         </dt>
                         <dd aria-label={`${game.awayTeam} score`}>
                           {game.status === 'upcoming' ? '—' : game.awayScore}
@@ -400,7 +479,7 @@ export function GameDay({
                       <div>
                         <dt>
                           {game.homeTeam}
-                          <small>Home</small>
+                          <small className={styles.srOnly}>Home</small>
                         </dt>
                         <dd aria-label={`${game.homeTeam} score`}>
                           {game.status === 'upcoming' ? '—' : game.homeScore}
@@ -413,106 +492,6 @@ export function GameDay({
             ) : (
               <p className={styles.empty}>
                 No NFL games are available for this slate yet.
-              </p>
-            )}
-          </section>
-          <section
-            className={styles.section}
-            aria-labelledby="live-leaderboard-title"
-          >
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2 id="live-leaderboard-title">
-                  {model.phase === 'final'
-                    ? 'Final leaderboard'
-                    : 'Weekly leaderboard'}
-                </h2>
-                <p>Fantasy points · Podium Points</p>
-              </div>
-            </div>
-            {model.leaderboard.length ? (
-              <>
-                <Leaderboard
-                  rows={model.leaderboard}
-                  onMember={onMember}
-                  caption="Weekly fantasy leaderboard"
-                />
-                {model.remainingStandings.length > 0 && (
-                  <details className={styles.moreStandings}>
-                    <summary>
-                      All{' '}
-                      {model.leaderboard.length +
-                        model.remainingStandings.length}{' '}
-                      participants
-                    </summary>
-                    <Leaderboard
-                      rows={model.remainingStandings}
-                      onMember={onMember}
-                      caption="Remaining weekly fantasy leaderboard"
-                    />
-                  </details>
-                )}
-              </>
-            ) : (
-              <p className={styles.empty}>
-                {model.phase === 'upcoming'
-                  ? 'The leaderboard opens at kickoff.'
-                  : 'No results have been recorded for this week yet.'}
-              </p>
-            )}
-            <p className={styles.resultNote}>
-              {model.phase === 'final'
-                ? 'Finalized results. Corrections are versioned.'
-                : 'Podium Points remain provisional until all games are final.'}
-            </p>
-            <button
-              type="button"
-              className={styles.textAction}
-              onClick={onStandings}
-            >
-              Season Standings
-            </button>
-          </section>
-          <section
-            className={styles.section}
-            aria-labelledby="fantasy-activity-title"
-          >
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2 id="fantasy-activity-title">Recent fantasy activity</h2>
-                <p>Recorded stat changes across this slate</p>
-              </div>
-            </div>
-            {model.recentActivity.length ? (
-              <ul className={styles.activity}>
-                {model.recentActivity.map((event) => (
-                  <li key={event.id}>
-                    <div>
-                      <strong>{event.name}</strong>
-                      <time dateTime={event.createdAt}>
-                        {new Date(event.createdAt).toLocaleTimeString('en-US', {
-                          timeZone: 'America/New_York',
-                          hour: 'numeric',
-                          minute: '2-digit',
-                        })}{' '}
-                        ET
-                      </time>
-                    </div>
-                    <span
-                      className={
-                        event.delta >= 0 ? styles.positive : styles.negative
-                      }
-                    >
-                      {event.delta >= 0 ? '+' : '−'}
-                      {Math.abs(event.delta).toFixed(2)}
-                      <small>FPTS</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={styles.empty}>
-                No stat changes recorded for this slate yet.
               </p>
             )}
           </section>

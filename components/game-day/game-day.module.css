@@ -449,3 +449,169 @@
 .leaderboard button.scoreButton {
   text-align: right;
 }
+
+/* The fantasy race leads; supporting game context stays compact. */
+.scoreboard {
+  padding: var(--podium-space-3) var(--podium-space-4);
+  margin-bottom: var(--podium-space-4);
+  background: linear-gradient(
+    110deg,
+    var(--podium-surface),
+    var(--podium-page)
+  );
+}
+.scoreline {
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: var(--podium-space-3);
+  padding-block: var(--podium-space-2);
+}
+.scoreline .primaryScore {
+  grid-column: auto;
+}
+.scoreline dt {
+  font-size: var(--podium-type-meta);
+}
+.scoreline dd {
+  font-size: 1.5rem;
+}
+.primaryScore dd {
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+}
+.scoreContext {
+  padding-top: var(--podium-space-2);
+  gap: var(--podium-space-1) var(--podium-space-3);
+  font-size: var(--podium-type-meta);
+}
+.actions {
+  margin-top: var(--podium-space-1);
+}
+.connection {
+  flex-basis: auto;
+  margin-left: auto;
+}
+.layout {
+  margin-top: var(--podium-space-5);
+}
+.layout,
+.mainColumn,
+.contextColumn {
+  gap: var(--podium-space-5);
+}
+.section {
+  padding-top: var(--podium-space-3);
+}
+.leaderboard {
+  margin-top: var(--podium-space-2);
+}
+.leaderboard th,
+.leaderboard td {
+  padding-block: var(--podium-space-1);
+}
+.leaderboard th:first-child {
+  width: 2rem;
+}
+.leaderboard th:last-child {
+  width: 2.5rem;
+}
+.leaderboard th:nth-child(3) {
+  width: 4.75rem;
+}
+.leaderboard .memberButton {
+  line-height: 1.35;
+}
+.leaderboard .memberButton:hover {
+  color: var(--podium-accent);
+}
+.compare {
+  display: block;
+  color: var(--podium-accent);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+}
+.leaderboard small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.you {
+  display: inline;
+  margin-left: var(--podium-space-1);
+}
+.playerRow {
+  align-items: center;
+  padding-block: var(--podium-space-2);
+  grid-template-columns: 2.25rem minmax(0, 1fr) 4.5rem;
+}
+.slot,
+.playerScore {
+  padding-top: 0;
+}
+.playerInfo p {
+  line-height: 1.35;
+}
+.gameDay strong.playerName {
+  min-height: 0;
+  line-height: 1.4;
+}
+.playerStats {
+  padding-top: var(--podium-space-1);
+}
+.games {
+  gap: 0;
+}
+.games li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--podium-space-2);
+  align-items: center;
+  padding-block: var(--podium-space-2);
+}
+.games p {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  text-align: right;
+}
+.games dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--podium-space-3);
+  min-width: 0;
+}
+.games dl > div {
+  justify-content: start;
+  gap: var(--podium-space-2);
+}
+.games dd {
+  font-size: 1rem;
+}
+.delta {
+  animation: deltaBrief 1800ms ease-out forwards;
+}
+@keyframes deltaBrief {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  12%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@media (max-width: 699px) {
+  .playerStats {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .delta {
+    animation: none;
+  }
+}

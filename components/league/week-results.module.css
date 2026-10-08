@@ -1,0 +1,125 @@
+.detail {
+  min-width: 0;
+  border-top: 1px solid var(--podium-divider);
+  padding-top: var(--podium-space-3);
+}
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--podium-space-3);
+}
+.heading h2 {
+  margin: 0;
+  font-size: var(--podium-type-section);
+}
+.final {
+  color: var(--podium-success);
+  font-size: var(--podium-type-meta);
+}
+.back,
+.leaderboard button {
+  min-height: var(--podium-control-height);
+  background: transparent;
+  border: 0;
+  color: var(--podium-accent);
+  padding: var(--podium-space-2) 0;
+  text-align: left;
+  font: inherit;
+  font-size: var(--podium-type-navigation);
+  cursor: pointer;
+}
+.back:focus-visible,
+.leaderboard button:focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 2px;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--podium-space-3) var(--podium-space-5);
+  margin: var(--podium-space-2) 0 var(--podium-space-4);
+  padding: var(--podium-space-3);
+  border-left: 2px solid var(--podium-accent);
+  background: var(--podium-surface);
+}
+.summary dt {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.summary dd {
+  margin: var(--podium-space-1) 0 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--podium-type-navigation);
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard th,
+.leaderboard td {
+  padding: var(--podium-space-1) var(--podium-space-2);
+  border-bottom: 1px solid var(--podium-divider);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.leaderboard thead th {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+}
+.leaderboard th:first-child {
+  width: 2.5rem;
+}
+.leaderboard th:nth-child(3) {
+  width: 4.75rem;
+}
+.leaderboard th:last-child {
+  width: 2.5rem;
+}
+.leaderboard td:nth-child(3),
+.leaderboard th:nth-child(3),
+.leaderboard td:last-child,
+.leaderboard th:last-child {
+  text-align: right;
+}
+.leaderboard button {
+  width: 100%;
+  color: var(--podium-text-primary);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.leaderboard button:hover {
+  color: var(--podium-accent);
+}
+.leaderboard tr[data-viewer='true'] {
+  background: var(--podium-surface-raised);
+}
+.compare,
+.tie {
+  display: block;
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+  color: var(--podium-accent);
+}
+.points {
+  color: var(--podium-accent);
+  font-weight: 700;
+}
+.empty {
+  color: var(--podium-text-secondary);
+  padding-block: var(--podium-space-3);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

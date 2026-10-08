@@ -58,6 +58,9 @@ const names = [
   'settingsName',
   'pct',
   'cap',
+  'historyDetailId',
+  'setHistoryDetailId',
+  'contestResponse',
   'invite',
   'inviteCopied',
   'adjustMember',
@@ -121,6 +124,7 @@ for (const [view, expression] of branches) {
       require: () => ({ jsx, jsxs: jsx, Fragment: 'fragment' }),
       destinationStyles: new Proxy({}, { get: (_target, key) => String(key) }),
       dialogStyles: new Proxy({}, { get: (_target, key) => String(key) }),
+      WeekResults: 'week-results',
       Dialog: 'dialog',
       DialogContent: 'popup',
       DialogTitle: 'h2',
@@ -217,6 +221,8 @@ function render(view: string, overrides: Record<string, unknown> = {}) {
     settingsName: null,
     pct: null,
     cap: null,
+    historyDetailId: null,
+    contestResponse: null,
     invite: null,
     inviteCopied: false,
     adjustMember: '',
@@ -318,9 +324,33 @@ void test('Standings retains finalized aggregation, ordering, stable ties and vi
         .map(content),
     ),
     [
-      ['#1', 'LLeader', '5', '1', '1', '1', '100.00'],
-      ['#2', 'AAnother', '5', '1', '1', '1', '100.00'],
-      ['#3', 'VViewerYou', '3', '0', '1', '1', '90.25'],
+      [
+        '#1',
+        'LLeader100.00 FP · 1 weeks · 1 wins · 1 finishes',
+        '5',
+        '1',
+        '1',
+        '1',
+        '100.00',
+      ],
+      [
+        '#2',
+        'AAnother100.00 FP · 1 weeks · 1 wins · 1 finishes',
+        '5',
+        '1',
+        '1',
+        '1',
+        '100.00',
+      ],
+      [
+        '#3',
+        'VViewerYou90.25 FP · 1 weeks · 0 wins · 1 finishes',
+        '3',
+        '0',
+        '1',
+        '1',
+        '90.25',
+      ],
     ],
   );
   assert.equal(rows[2].props.className, 'viewerRow');
@@ -336,27 +366,33 @@ void test('History retains finalized week ordering, exact result values and sele
   const tree = render('history', {
     setSlate: (id: string) => calls.push(id),
     setMember: (id: unknown) => calls.push(id),
-    setTab: (view: string) => calls.push(view),
+    setTab: () => {
+      throw new Error('Results must not redirect to Game Day');
+    },
+    setHistoryDetailId: (id: string) => calls.push(id),
   });
   const rows = elements(tree)
     .filter((node) => node.type === 'tr')
     .slice(1);
   assert.ok(content(rows[0]).startsWith('Week 2'));
-  assert.ok(content(rows[0]).includes('Did not enter'));
+  assert.ok(
+    elements(rows[0]).some(
+      (node) => node.props['aria-label'] === 'Did not enter',
+    ),
+  );
   assert.equal(rows[1].props.className, 'selectedWeek');
   assert.deepEqual(
     elements(rows[1])
       .filter((node) => node.type === 'td')
       .map(content),
-    ['Week 1 · View results →', '#2', '90.25', '+3', '3'],
+    ['Week 1 ›', '#2', '90.25 FP', '+3 PP', '3 participants'],
   );
-  const button = action(tree, 'Week 1 · View results →');
+  const button = action(tree, 'Week 1 ›');
   assert.equal(button.props['aria-current'], 'true');
   (button.props.onClick as () => void)();
-  assert.deepEqual(calls, ['old', null, 'live']);
+  assert.deepEqual(calls, ['old', null, 'old']);
   assert.equal(
-    action(render('history', { busy: true }), 'Week 1 · View results →').props
-      .disabled,
+    action(render('history', { busy: true }), 'Week 1 ›').props.disabled,
     true,
   );
   assert.ok(
@@ -420,5 +456,44 @@ void test('Commissioner controls retain self-removal guard, confirmation action 
       'Save settings',
     ).props.disabled,
     true,
+  );
+});
+
+void test('Results drill-in keeps selected final week and Back inside the history destination', () => {
+  const calls: unknown[] = [];
+  const tree = render('history', {
+    historyDetailId: 'old',
+    active: { week: 1, status: 'final' },
+    contestResponse: {
+      results: [
+        {
+          userId: 'viewer',
+          slateId: 'old',
+          finish: 2,
+          fantasyScore: 90.25,
+          leaguePoints: 3,
+          provisional: false,
+          tied: false,
+        },
+      ],
+    },
+    setHistoryDetailId: (id: unknown) => calls.push(id),
+    setMember: (id: unknown) => calls.push(id),
+    setTab: () => {
+      throw new Error('No route transition is allowed from weekly detail');
+    },
+  });
+  const detail = elements(tree).find((node) => node.type === 'week-results');
+  assert.ok(detail);
+  assert.equal(detail.props.week, 1);
+  assert.equal(detail.props.slateId, 'old');
+  assert.equal(detail.props.loaded, true);
+  (detail.props.onBack as () => void)();
+  (detail.props.onCompare as (id: string) => void)('leader');
+  assert.deepEqual(calls, [null, 'leader']);
+  assert.ok(
+    content(render('history', { historyDetailId: 'another' })).includes(
+      'Weekly history',
+    ),
   );
 });

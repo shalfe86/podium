@@ -121,6 +121,10 @@ function fixture(): GameDayViewModel {
       viewer,
     ],
     remainingStandings: [],
+    members: [
+      { userId: 'viewer', name: 'Current viewer' },
+      { userId: 'opponent', name: 'Other member' },
+    ],
     memberCount: 2,
     distribution: {
       participantCount: 2,
@@ -224,7 +228,7 @@ void test('viewer scoreboard puts authoritative fantasy score, finish, tie, Podi
     ['12.75', '#2Tied', '8'],
   );
   assert.ok(content(scoreboard).includes('Lineup submitted'));
-  assert.ok(content(scoreboard).includes('2 participants · Top 2 earn points'));
+  assert.ok(content(scoreboard).includes('2 participants'));
   assert.ok(content(scoreboard).includes('Provisional result'));
   assert.equal(
     elements(tree).find((node) => node.type === 'section'),
@@ -232,7 +236,7 @@ void test('viewer scoreboard puts authoritative fantasy score, finish, tie, Podi
   );
 });
 
-void test('upcoming context shows kickoff and an entry action without fabricated NFL scores or player statistics actions', () => {
+void test('upcoming context shows kickoff and member placeholders without a lineup-building action or fabricated scores', () => {
   const model = fixture();
   model.phase = 'upcoming';
   model.context.status = 'upcoming';
@@ -252,10 +256,15 @@ void test('upcoming context shows kickoff and an entry action without fabricated
   );
   const tree = harness().render({ model });
   assert.ok(content(tree).includes('Upcoming'));
-  assert.ok(content(tree).includes('No submitted lineup'));
-  assert.ok(content(tree).includes('Submit your starting nine'));
+  assert.ok(content(tree).includes('No lineup submitted'));
+  assert.equal(content(tree).includes('Submit your starting nine'), false);
   assert.ok(content(tree).includes('2 members'));
-  assert.equal(content(button(tree, 'Build Lineup')), 'Build Lineup');
+  assert.equal(
+    elements(tree).some(
+      (node) => node.type === 'button' && content(node) === 'Build Lineup',
+    ),
+    false,
+  );
   const games = section(tree, 'nfl-scoreboard-title');
   assert.deepEqual(
     elements(games)
@@ -272,7 +281,17 @@ void test('upcoming context shows kickoff and an entry action without fabricated
     ),
     false,
   );
-  assert.ok(content(tree).includes('The leaderboard opens at kickoff.'));
+  assert.ok(
+    content(section(tree, 'live-leaderboard-title')).includes(
+      'Other memberCompare ›',
+    ),
+  );
+  assert.equal(
+    elements(section(tree, 'live-leaderboard-title'))
+      .filter((node) => node.type === 'td')
+      .every((node) => content(node) === '—'),
+    true,
+  );
 });
 
 void test('live roster makes player, slot, matchup, supplied clock, locked context and stored score readable', () => {
@@ -338,15 +357,13 @@ void test('lineup, season standings, member comparison and player statistics kee
   const f = harness();
   const tree = f.render();
   for (const label of [
-    'View / Edit Lineup',
     'View Lineup',
     'Season Standings',
-    "View Other member's live roster",
+    'Compare lineups with Other member',
     "View Public Quarterback's game statistics",
   ])
     (button(tree, label).props.onClick as () => void)();
   assert.deepEqual(f.calls, [
-    'lineup',
     'lineup',
     'standings',
     'member:opponent',
@@ -385,25 +402,39 @@ void test('leaderboard uses labelled table headers, preserves rows and highlight
   );
 });
 
-void test('remaining standings stay reachable without obscuring the compact top rows', () => {
+void test('the full league appears above the own lineup and NFL scoreboard with obvious comparison actions', () => {
   const model = fixture();
-  model.remainingStandings = [
-    { ...model.leaderboard[0], userId: 'remaining', name: 'Remaining member' },
-  ];
-  const tree = harness().render({ model });
-  const details = elements(tree).find((node) => node.type === 'details')!;
-  assert.ok(details);
-  assert.equal(
-    content(elements(details).find((node) => node.type === 'summary')),
-    'All 3 participants',
-  );
-  assert.ok(content(details).includes('Remaining member'));
+  model.leaderboard = Array.from({ length: 9 }, (_, index) => ({
+    ...model.leaderboard[0],
+    userId: `member-${index}`,
+    name: `Member ${index}`,
+    finish: index + 1,
+  }));
+  model.members = [];
   const f = harness();
-  (
-    button(f.render({ model }), "View Remaining member's live roster").props
-      .onClick as () => void
-  )();
-  assert.deepEqual(f.calls, ['member:remaining']);
+  const tree = f.render({ model });
+  const sections = elements(tree)
+    .filter((node) => node.type === 'section')
+    .map((node) => node.props['aria-labelledby']);
+  assert.deepEqual(sections, [
+    'game-day-score-title',
+    'live-leaderboard-title',
+    'live-lineup-title',
+    'nfl-scoreboard-title',
+  ]);
+  const board = section(tree, 'live-leaderboard-title');
+  assert.equal(
+    elements(board).filter(
+      (node) => node.type === 'th' && node.props.scope === 'row',
+    ).length,
+    9,
+  );
+  assert.equal(
+    elements(board).some((node) => node.type === 'details'),
+    false,
+  );
+  (button(tree, 'Compare lineups with Member 8').props.onClick as () => void)();
+  assert.deepEqual(f.calls, ['member:member-8']);
 });
 
 void test('NFL scoreboard uses supplied teams, home/away scores and clock without guessing quarter or tracker data', () => {
@@ -443,24 +474,25 @@ void test('NFL scoreboard uses supplied teams, home/away scores and clock withou
   );
 });
 
-void test('recent persisted activity displays signed fantasy impact and a labelled timestamp separately from transient animation', () => {
+void test('persisted activity remains unrendered while signed changes appear only as transient deltas', () => {
   const model = fixture();
   model.recentActivity[0].delta = -1.25;
-  const tree = harness().render({ model });
-  const activity = section(tree, 'fantasy-activity-title');
-  assert.ok(content(activity).includes('Public Quarterback'));
-  assert.ok(content(activity).includes('−1.25FPTS'));
-  assert.ok(
-    elements(activity).some(
-      (node) =>
-        node.type === 'time' &&
-        node.props.dateTime === model.recentActivity[0].createdAt,
-    ),
-  );
+  const tree = harness({
+    players: { quarterback: -1.25 },
+    viewer: null,
+  }).render({ model });
   assert.equal(
-    elements(activity).some((node) => node.props['aria-live']),
+    elements(tree).some(
+      (node) => node.props['aria-labelledby'] === 'fantasy-activity-title',
+    ),
     false,
   );
+  assert.equal(
+    elements(tree).some((node) => node.type === 'time'),
+    false,
+  );
+  assert.ok(content(tree).includes('−1.25'));
+  assert.equal(content(tree).includes('Recent fantasy activity'), false);
 });
 
 void test('transient deltas are visually signed and aria-hidden while authoritative scores remain unchanged', () => {
@@ -520,6 +552,7 @@ void test('empty resource feedback preserves missing results, games and activity
   model.viewerResult = null;
   model.games = [];
   model.leaderboard = [];
+  model.members = [];
   model.recentActivity = [];
   const tree = harness().render({ model });
   assert.deepEqual(
@@ -529,14 +562,12 @@ void test('empty resource feedback preserves missing results, games and activity
     ['—', '—', '—'],
   );
   assert.ok(
-    content(tree).includes('No results have been recorded for your entry yet.'),
+    content(tree).includes('No results have been recorded for this week yet.'),
   );
   assert.ok(
     content(tree).includes('No NFL games are available for this slate yet.'),
   );
-  assert.ok(
-    content(tree).includes('No stat changes recorded for this slate yet.'),
-  );
+  assert.equal(content(tree).includes('Recent fantasy activity'), false);
 });
 
 void test('reduced-motion disables delta animation and ConnectedLeague keeps dedicated Game Day plus historical selection', () => {
@@ -556,7 +587,7 @@ void test('reduced-motion disables delta animation and ConnectedLeague keeps ded
   assert.match(source, /live=\{liveResource\.data\}/);
   assert.match(
     source,
-    /setSlate\(week\.id\);\s*setMember\(null\);\s*setTab\('live'\);/,
+    /setSlate\(week\.id\);\s*setMember\(null\);\s*setHistoryDetailId\(week\.id\);/,
   );
   assert.match(source, /tab === 'overview'[^]*?<LeagueOverview/);
 });

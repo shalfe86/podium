@@ -14,7 +14,7 @@ const positionSubtitles: Record<Position | 'FLEX', string> = {
   WR: 'Choose your wide receiver',
   TE: 'Choose your tight end',
   DST: 'Choose your defense',
-  FLEX: 'Choose an eligible flex player',
+  FLEX: 'RB · WR · TE eligible',
 };
 
 export function PlayerBrowser({
@@ -173,17 +173,17 @@ export function PlayerBrowser({
         </fieldset>
         <dl className={styles.budget}>
           <div>
-            <dt>Salary remaining</dt>
+            <dt>Salary left</dt>
             <dd className={salaryRemaining < 0 ? styles.overBudget : undefined}>
               ${salaryRemaining.toLocaleString()}
             </dd>
           </div>
           <div>
-            <dt>Average / open slot</dt>
+            <dt aria-label="Average salary per open slot">Avg / slot</dt>
             <dd>${averageSalary.toLocaleString()}</dd>
           </div>
           <div>
-            <dt>Roster filled</dt>
+            <dt aria-label="Roster filled">Filled</dt>
             <dd>{rosterCount} <small>/ {rosterSize}</small></dd>
           </div>
         </dl>

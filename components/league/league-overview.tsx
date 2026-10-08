@@ -25,14 +25,28 @@ export interface LeagueOverviewProps {
   onNavigate: (view: LeagueView) => void;
 }
 
-function kickoffLabel(kickoff: string): string {
+function kickoffDay(kickoff: string): string | null {
   const date = new Date(kickoff);
   return Number.isFinite(date.getTime())
-    ? `${date.toLocaleString('en-US', {
+    ? date.toLocaleDateString('en-US', {
         timeZone: 'America/New_York',
         weekday: 'short',
         month: 'short',
         day: 'numeric',
+      })
+    : null;
+}
+
+function kickoffLabel(kickoff: string, timeOnly = false): string {
+  const date = new Date(kickoff);
+  return Number.isFinite(date.getTime())
+    ? `${date.toLocaleString('en-US', {
+        timeZone: 'America/New_York',
+        ...(!timeOnly && {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        }),
         hour: 'numeric',
         minute: '2-digit',
       })} ET`
@@ -62,6 +76,16 @@ export function LeagueOverview({
     preview.push(ownStanding);
   }
   const result = entry?.result;
+  const upcomingGames = games.filter((game) => game.status === 'upcoming');
+  const upcomingDay = upcomingGames.length
+    ? kickoffDay(upcomingGames[0].kickoff)
+    : null;
+  const commonUpcomingDay =
+    upcomingDay &&
+    upcomingGames.length === games.length &&
+    upcomingGames.every((game) => kickoffDay(game.kickoff) === upcomingDay)
+      ? upcomingDay
+      : null;
   const entryAction =
     phase === 'final' || entry?.editability === 'locked'
       ? 'View lineup'
@@ -110,13 +134,10 @@ export function LeagueOverview({
           </button>
         </div>
         <LeaguePodium standings={standings} viewerId={viewerId} />
-        <p className={styles.secondary}>
-          Season leaders · Ordered by Podium Points, then total fantasy points.
-        </p>
         {ownStanding && (
           <p className={styles.seasonPosition}>
             Your season position: #{ownStanding.rank} · {ownStanding.points}{' '}
-            Podium Points
+            <abbr title="Podium Points">PP</abbr>
           </p>
         )}
       </section>
@@ -168,19 +189,15 @@ export function LeagueOverview({
                     : 'Finalized result'}
                 </p>
               </>
-            ) : (
+            ) : week === null || entry === null || phase !== 'upcoming' ? (
               <p className={styles.entryMessage}>
                 {week === null
                   ? 'Your entry will be available when the next slate is published.'
                   : entry === null
                     ? 'Loading your saved entry…'
-                    : phase === 'upcoming'
-                      ? entry.submitted
-                        ? 'You’re in. Review your lineup before kickoff.'
-                        : 'Choose your starting nine for this week.'
-                      : 'No result has been recorded for your entry this week.'}
+                    : 'No weekly result recorded.'}
               </p>
-            )}
+            ) : null}
             {entry && (
               <dl className={styles.entryDetails}>
                 <div>
@@ -191,7 +208,10 @@ export function LeagueOverview({
                 </div>
                 <div>
                   <dt>Lineup salary</dt>
-                  <dd>${entry.salary.toLocaleString('en-US')}</dd>
+                  <dd>
+                    ${entry.salary.toLocaleString('en-US')}
+                    <span className={styles.salaryCap}> / $50K</span>
+                  </dd>
                 </div>
                 <div>
                   <dt>Editability</dt>
@@ -255,7 +275,9 @@ export function LeagueOverview({
                   <tr>
                     <th scope="col">Rank</th>
                     <th scope="col">Member</th>
-                    <th scope="col">Podium Points</th>
+                    <th scope="col">
+                      <abbr title="Podium Points">PP</abbr>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -301,6 +323,7 @@ export function LeagueOverview({
                 <h2 id="overview-games-title">NFL matchups</h2>
                 <p>
                   {week === null ? 'Selected slate' : `Week ${week} schedule`}
+                  {commonUpcomingDay && ` · ${commonUpcomingDay}`}
                 </p>
               </div>
             </div>
@@ -325,7 +348,7 @@ export function LeagueOverview({
                     </div>
                     <p>
                       {game.status === 'upcoming'
-                        ? kickoffLabel(game.kickoff)
+                        ? kickoffLabel(game.kickoff, commonUpcomingDay !== null)
                         : game.status === 'final'
                           ? 'Final'
                           : game.status === 'halftime'

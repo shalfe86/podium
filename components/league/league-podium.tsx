@@ -83,24 +83,39 @@ export function LeaguePodium({
                 <stop offset="0.42" stopColor="#ffffff05" />
                 <stop offset="0.72" stopColor="#ffffff00" />
               </linearGradient>
+              <linearGradient
+                id={`overview-podium-side-${standing.rank}`}
+                x1="0"
+                y1="0"
+                x2="1"
+                y2="1"
+              >
+                <stop offset="0" stopColor="var(--podium-top-shadow)" />
+                <stop offset="1" stopColor="var(--podium-front-bottom)" />
+              </linearGradient>
             </defs>
             <path
               className={styles.front}
-              d="M4 8 H96 Q98 8 98 12 V96 Q98 99 95 99 H5 Q2 99 2 96 V12 Q2 8 4 8 Z"
+              d="M2 13 H91 V98 H2 Z"
               fill={`url(#overview-podium-front-${standing.rank})`}
             />
             <path
+              className={styles.side}
+              d="M91 13 L99 6 V90 L91 98 Z"
+              fill={`url(#overview-podium-side-${standing.rank})`}
+            />
+            <path
               className={styles.reflection}
-              d="M5 9 H34 L21 99 H5 Q2 99 2 96 V12 Q2 9 5 9 Z"
+              d="M3 14 H31 L19 97 H3 Z"
               fill={`url(#overview-podium-reflection-${standing.rank})`}
             />
             <path
               className={styles.top}
-              d="M7 1 H93 Q97 1 98 4 L99 7 Q99 9 96 9 H4 Q1 9 1 7 L2 4 Q3 1 7 1 Z"
+              d="M2 13 L10 5 H99 L91 13 Z"
               fill={`url(#overview-podium-top-${standing.rank})`}
             />
-            <path className={styles.topEdge} d="M4 8 H96" />
-            <path className={styles.sideEdge} d="M98 12 V95" />
+            <path className={styles.topEdge} d="M2 13 H91 L99 5" />
+            <path className={styles.sideEdge} d="M91 13 V98" />
           </svg>
           <span className={styles.identity}>
             <span className={styles.avatar} aria-hidden="true">

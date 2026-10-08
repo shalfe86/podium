@@ -79,7 +79,7 @@ export function PlayerGameLog({
         <tbody>
           {data.rows.map((row) => (
             <tr key={row.gameId}>
-              <th scope="row">
+              <th scope="row" className={styles.logWeek}>
                 <span className={styles.mobileLabel}>Week</span>
                 {row.week}
               </th>
@@ -87,22 +87,22 @@ export function PlayerGameLog({
                 <span className={styles.mobileLabel}>FPTS</span>
                 {formatStoredFantasyPoints(row.fantasyPoints)}
               </td>
-              <td>
+              <td className={styles.logSalary}>
                 <span className={styles.mobileLabel}>Salary</span>
                 {row.salary === null ? '—' : `$${row.salary.toLocaleString()}`}
               </td>
-              <td>
+              <td className={styles.logMatchup}>
                 <span className={styles.mobileLabel}>Matchup</span>
                 {row.matchup}
               </td>
               <td
-                className={row.resultTone ? styles[row.resultTone] : undefined}
+                className={`${styles.logResult} ${row.resultTone ? styles[row.resultTone] : ''}`}
               >
                 <span className={styles.mobileLabel}>Result</span>
                 {row.result ?? '—'}
               </td>
               {columns.map((column) => (
-                <td key={column.key}>
+                <td key={column.key} className={styles.logStat}>
                   <span className={styles.mobileLabel}>{column.label}</span>
                   {row.stats[column.key] ?? '—'}
                 </td>

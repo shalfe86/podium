@@ -49,6 +49,7 @@ export interface GameDayViewModel {
   leaderboard: GameDayStanding[];
   remainingStandings: GameDayStanding[];
   memberCount: number;
+  members: GameDayMember[];
   distribution: ContestResponse['distribution'];
   recentActivity: {
     id: number;
@@ -173,10 +174,6 @@ export function toGameDayViewModel(
       viewer: result.userId === viewerId,
     }));
   const viewerResult = standings.find((row) => row.viewer) ?? null;
-  const leaderboard = standings.slice(0, 5);
-  if (viewerResult && !leaderboard.includes(viewerResult))
-    leaderboard.push(viewerResult);
-  const shown = new Set(leaderboard.map((row) => row.userId));
   return {
     context: { ...selected },
     phase,
@@ -188,9 +185,10 @@ export function toGameDayViewModel(
     submitted: !!ownLineup,
     players,
     games: contest.games,
-    leaderboard,
-    remainingStandings: standings.filter((row) => !shown.has(row.userId)),
+    leaderboard: standings,
+    remainingStandings: [],
     memberCount: members.length,
+    members: members.map((member) => ({ ...member })),
     distribution: contest.distribution,
     // Public slate events only; never annotate them with opponent lineup ownership.
     recentActivity: (contest.events ?? []).slice(0, 5).flatMap((event) => {

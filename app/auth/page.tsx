@@ -162,9 +162,6 @@ export default function Auth() {
               Forgot your password?
             </button>
           )}
-          <Link href="/demo" className="btn">
-            Explore the demo instead →
-          </Link>
         </form>
       </div>
     </main>

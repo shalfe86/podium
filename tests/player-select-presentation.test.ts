@@ -405,7 +405,7 @@ void test('rows preserve salary, matchup, FPPG, OPRK, missing values and profile
     elements(alpha)
       .filter((node) => node.type === 'dd')
       .map(content),
-    ['12.8', '8', '$7,000'],
+    ['$7,000', '12.8', '8'],
   );
   const gamma = elements(tree).find(
     (node) =>
@@ -415,11 +415,42 @@ void test('rows preserve salary, matchup, FPPG, OPRK, missing values and profile
     elements(gamma)
       .filter((node) => node.type === 'dd')
       .map(content),
-    ['—', '—', '$4,000'],
+    ['$4,000', '—', '—'],
   );
   (button(tree, 'Details for Alpha').props.onClick as () => void)();
   (button(tree, 'View details for Alpha').props.onClick as () => void)();
   assert.deepEqual(f.profiles, ['Alpha', 'Alpha']);
+});
+
+void test('compact player rows keep salary and FPPG together with OPRK beside the unchanged action', () => {
+  const tree = harness().render();
+  const row = elements(tree).find(
+    (node) =>
+      node.type === 'article' && node.props.id === 'player-row-mobile-Alpha',
+  )!;
+  const values = elements(row).find(
+    (node) => node.props.className === 'values',
+  )!;
+  const actions = elements(row).find(
+    (node) => node.props.className === 'actions',
+  )!;
+  assert.deepEqual(
+    elements(values).filter((node) => node.type === 'dt').map(content),
+    ['Salary', 'FPPG'],
+  );
+  assert.deepEqual(
+    elements(values).filter((node) => node.type === 'dd').map(content),
+    ['$7,000', '12.8'],
+  );
+  assert.equal(
+    content(elements(actions).find((node) => node.type === 'dt')),
+    'OPRK',
+  );
+  assert.equal(
+    content(elements(actions).find((node) => node.type === 'dd')),
+    '8',
+  );
+  assert.equal(button(actions, 'Add Alpha').props.disabled, false);
 });
 
 void test('Add/Remove callbacks and disable conditions retain selected, busy, lock and reason precedence', () => {

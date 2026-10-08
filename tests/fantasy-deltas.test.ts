@@ -135,6 +135,50 @@ void test('positive updates and negative corrections use independent authoritati
   });
 });
 
+void test('successive equal increments get their own short lifetime and authoritative animation key', () => {
+  assert.ok(
+    FANTASY_DELTA_DURATION_MS >= 1500 && FANTASY_DELTA_DURATION_MS <= 2000,
+  );
+  const baseline = acceptFantasyDeltaSnapshot(
+    null,
+    scope,
+    snapshot({ QB: 10 }, 10),
+    0,
+  );
+  const first = acceptFantasyDeltaSnapshot(
+    baseline,
+    scope,
+    snapshot({ QB: 12 }, 12),
+    100,
+  );
+  const second = acceptFantasyDeltaSnapshot(
+    first,
+    scope,
+    snapshot({ QB: 14 }, 14),
+    1200,
+  );
+  assert.deepEqual(fantasyDeltaValues(second), {
+    players: { QB: 2 },
+    viewer: 2,
+  });
+  assert.equal(second.players.QB.expiresAt, 1200 + FANTASY_DELTA_DURATION_MS);
+  assert.ok(
+    expireFantasyDeltas(second, 100 + FANTASY_DELTA_DURATION_MS).players.QB,
+  );
+  assert.deepEqual(
+    fantasyDeltaValues(
+      expireFantasyDeltas(second, 1200 + FANTASY_DELTA_DURATION_MS),
+    ),
+    { players: {}, viewer: null },
+  );
+  const source = readFileSync(
+    new URL('../components/game-day/game-day.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(source, /<FantasyDelta\s+key=\{result\?\.fantasyScore\}/);
+  assert.match(source, /<FantasyDelta\s+key=\{row\.fantasyScore\}/);
+});
+
 void test('player indicators expire independently and expiration preserves score baselines', () => {
   let state = acceptFantasyDeltaSnapshot(
     null,
@@ -154,16 +198,27 @@ void test('player indicators expire independently and expiration preserves score
     snapshot({ QB: 12, RB: 23 }),
     200,
   );
-  assert.deepEqual(fantasyDeltaValues(expireFantasyDeltas(state, 4099)), {
-    players: { QB: 2, RB: 3 },
-    viewer: null,
-  });
-  const partiallyExpired = expireFantasyDeltas(state, 4100);
+  assert.deepEqual(
+    fantasyDeltaValues(
+      expireFantasyDeltas(state, 100 + FANTASY_DELTA_DURATION_MS - 1),
+    ),
+    {
+      players: { QB: 2, RB: 3 },
+      viewer: null,
+    },
+  );
+  const partiallyExpired = expireFantasyDeltas(
+    state,
+    100 + FANTASY_DELTA_DURATION_MS,
+  );
   assert.deepEqual(fantasyDeltaValues(partiallyExpired), {
     players: { RB: 3 },
     viewer: null,
   });
-  const expired = expireFantasyDeltas(partiallyExpired, 4200);
+  const expired = expireFantasyDeltas(
+    partiallyExpired,
+    200 + FANTASY_DELTA_DURATION_MS,
+  );
   assert.deepEqual(fantasyDeltaValues(expired), { players: {}, viewer: null });
   assert.deepEqual(expired.baseline, state.baseline);
   assert.deepEqual(
@@ -440,7 +495,7 @@ void test('hook displays accepted changes, expires them and cleans up its timer 
   const next = snapshot({ QB: 13 }, 23);
   assert.deepEqual(hook.settle(scope, next), { players: { QB: 3 }, viewer: 3 });
   assert.equal(hook.timers.size, 1);
-  hook.advance(4000);
+  hook.advance(FANTASY_DELTA_DURATION_MS);
   assert.deepEqual(hook.settle(scope, next), { players: {}, viewer: null });
   const third = snapshot({ QB: 14 }, 24);
   hook.settle(scope, third);
