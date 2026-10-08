@@ -322,3 +322,13 @@
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   }
 }
+
+@media (min-width: 700px) {
+  .memberRow:has(.removeAction) {
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  }
+  .memberRow .removeAction {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}

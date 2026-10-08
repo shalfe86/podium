@@ -42,6 +42,7 @@
   background: var(--podium-surface);
 }
 .budgetCaption {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: baseline;
   gap: var(--podium-space-2);
@@ -332,6 +333,7 @@
   min-width: 0;
 }
 .dockSummary > strong {
+  overflow-wrap: anywhere;
   color: var(--podium-text-primary);
   font-size: 1.125rem;
   font-weight: 650;
@@ -339,6 +341,7 @@
 }
 .dockSummary > strong span,
 .dockHint {
+  overflow-wrap: anywhere;
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-navigation);
   font-weight: 400;

@@ -13,6 +13,7 @@ import { Builder } from '@/components/lineup/lineup-builder';
 import { LeagueShell } from '@/components/league/league-shell';
 import { LeagueOverview } from '@/components/league/league-overview';
 import destinationStyles from '@/components/league/league-destinations.module.css';
+import dialogStyles from '@/components/league/league-dialogs.module.css';
 import { GameDay } from '@/components/game-day/game-day';
 import { toGameDayViewModel } from '@/lib/features/game-day/game-day-view-model';
 import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
@@ -1227,7 +1228,7 @@ function ConnectedLeagueView({
         </div>
       )}
       <Dialog open={!!member} onOpenChange={(open) => !open && setMember(null)}>
-        <DialogContent className="live-comparison-dialog">
+        <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>
             {comparingOpponent
               ? `Live matchup · ${selectedLineup?.name ?? 'Opponent'}`
@@ -1282,7 +1283,10 @@ function ConnectedLeagueView({
               </>
             )}
           </div>
-          <button className="btn" onClick={() => setMember(null)}>
+          <button
+            className={dialogStyles.returnAction}
+            onClick={() => setMember(null)}
+          >
             Back to leaderboard
           </button>
         </DialogContent>
@@ -1291,7 +1295,7 @@ function ConnectedLeagueView({
         open={!!statPlayer}
         onOpenChange={(open) => !open && setStatPlayerId(null)}
       >
-        <DialogContent className="live-stat-dialog">
+        <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>{statPlayer?.name ?? 'Player statistics'}</DialogTitle>
           <DialogDescription>
             {statPlayer?.position} · {statPlayer?.team}
@@ -1321,7 +1325,11 @@ function ConnectedLeagueView({
               )}
             </>
           )}
-          <button className="btn" type="button" onClick={() => setStatPlayerId(null)}>
+          <button
+            className={dialogStyles.returnAction}
+            type="button"
+            onClick={() => setStatPlayerId(null)}
+          >
             Back to matchup
           </button>
         </DialogContent>
@@ -1330,7 +1338,7 @@ function ConnectedLeagueView({
         open={bestOpen && allGamesFinal}
         onOpenChange={(open) => setBestOpen(open)}
       >
-        <DialogContent className="live-comparison-dialog">
+        <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>Best Lineup · Week {active?.week}</DialogTitle>
           <DialogDescription>
             Your submitted lineup compared with the highest-scoring valid
@@ -1388,7 +1396,10 @@ function ConnectedLeagueView({
               </>
             )}
           </div>
-          <button className="btn" onClick={() => setBestOpen(false)}>
+          <button
+            className={dialogStyles.returnAction}
+            onClick={() => setBestOpen(false)}
+          >
             Back to Game Day
           </button>
         </DialogContent>

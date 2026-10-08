@@ -24,7 +24,15 @@ const source = ts.createSourceFile(
 );
 const printer = ts.createPrinter();
 const branches = new Map<string, ts.Expression>();
+const dialogs = ['comparison', 'statistics', 'best'];
+let dialogIndex = 0;
 function visit(node: ts.Node) {
+  if (
+    ts.isJsxElement(node) &&
+    node.openingElement.tagName.getText(source) === 'Dialog'
+  ) {
+    branches.set(dialogs[dialogIndex++], node);
+  }
   if (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
@@ -67,6 +75,28 @@ const names = [
   'setAdjustMember',
   'setAdjustDelta',
   'setAdjustReason',
+  'member',
+  'active',
+  'selectedLineup',
+  'comparingOpponent',
+  'ownLineup',
+  'ownScore',
+  'selectedScore',
+  'ROSTER',
+  'livePlayer',
+  'postgamePlayer',
+  'statPlayer',
+  'statStatus',
+  'visibleStatFields',
+  'playerStatLabels',
+  'finalPoints',
+  'bestOpen',
+  'allGamesFinal',
+  'bestLineup',
+  'ownPostgameTotals',
+  'bestPostgameTotals',
+  'setStatPlayerId',
+  'setBestOpen',
 ];
 const renderers = new Map<
   string,
@@ -90,6 +120,11 @@ for (const [view, expression] of branches) {
       exports: componentModule.exports,
       require: () => ({ jsx, jsxs: jsx, Fragment: 'fragment' }),
       destinationStyles: new Proxy({}, { get: (_target, key) => String(key) }),
+      dialogStyles: new Proxy({}, { get: (_target, key) => String(key) }),
+      Dialog: 'dialog',
+      DialogContent: 'popup',
+      DialogTitle: 'h2',
+      DialogDescription: 'p',
       window: { confirm: () => true },
     },
   );
@@ -187,6 +222,24 @@ function render(view: string, overrides: Record<string, unknown> = {}) {
     adjustMember: '',
     adjustDelta: '0',
     adjustReason: '',
+    member: 'viewer',
+    active: { week: 4 },
+    selectedLineup: null,
+    comparingOpponent: false,
+    ownLineup: null,
+    ownScore: 0,
+    selectedScore: 0,
+    ROSTER: ['QB'],
+    statPlayer: null,
+    statStatus: 'upcoming',
+    visibleStatFields: [],
+    playerStatLabels: {},
+    finalPoints: () => 0,
+    bestOpen: false,
+    allGamesFinal: false,
+    bestLineup: null,
+    ownPostgameTotals: { points: 0, salary: 0 },
+    bestPostgameTotals: { points: 0, salary: 0 },
     ...overrides,
   });
 }
@@ -197,6 +250,61 @@ function action(tree: Element, label: string) {
   assert.ok(button, label);
   return button;
 }
+
+void test('Scoped league dialogs preserve titles, safe empty content and return actions', () => {
+  for (const [view, title, label, setter] of [
+    ['comparison', 'My live roster', 'Back to leaderboard', 'setMember'],
+    ['statistics', 'Player statistics', 'Back to matchup', 'setStatPlayerId'],
+    ['best', 'Best Lineup · Week 4', 'Back to Game Day', 'setBestOpen'],
+  ]) {
+    const calls: unknown[] = [];
+    const tree = render(view, {
+      [setter]: (value: unknown) => calls.push(value),
+    });
+    assert.equal(
+      elements(tree).find((node) => node.type === 'popup')?.props.className,
+      'dialog',
+    );
+    assert.ok(content(tree).includes(title));
+    const button = action(tree, label);
+    assert.equal(button.props.className, 'returnAction');
+    (button.props.onClick as () => void)();
+    assert.deepEqual(calls, [view === 'best' ? false : null]);
+  }
+});
+
+void test('Raw statistics and Best Lineup retain stored values and existing final-game guard', () => {
+  const tree = render('statistics', {
+    statPlayer: {
+      name: 'Quarterback',
+      position: 'QB',
+      team: 'ARI',
+      fantasy_points: 17.88,
+      stats: { passing_yards: 247 },
+    },
+    statStatus: 'final',
+    finalPoints: () => 17.88,
+    visibleStatFields: ['passing_yards'],
+    playerStatLabels: { passing_yards: 'Passing yards' },
+  });
+  assert.ok(content(tree).includes('Passing yards247'));
+  assert.ok(content(tree).includes('17.9 pts'));
+  assert.equal(
+    render('best', { bestOpen: true, allGamesFinal: true }).props.open,
+    true,
+  );
+  assert.equal(
+    render('best', { bestOpen: true, allGamesFinal: false }).props.open,
+    false,
+  );
+  const unavailable = render('comparison', {
+    comparingOpponent: true,
+    livePlayer: () => {
+      throw new Error('Unavailable lineup must not be joined');
+    },
+  });
+  assert.ok(content(unavailable).includes('No submitted lineup is available'));
+});
 
 void test('Standings retains finalized aggregation, ordering, stable ties and viewer highlighting', () => {
   const tree = render('standings');

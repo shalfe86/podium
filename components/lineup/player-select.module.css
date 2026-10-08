@@ -22,6 +22,9 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+.header > div {
+  min-width: 0;
+}
 .header h2 {
   margin: var(--podium-space-1) 0;
   font-size: clamp(1.5rem, 3vw, 2rem);
@@ -29,11 +32,13 @@
   letter-spacing: -0.03em;
 }
 .header p {
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-navigation);
 }
 .back {
+  flex-shrink: 0;
   min-height: var(--podium-control-height);
   padding: var(--podium-space-2) var(--podium-space-3);
   border: 1px solid var(--podium-divider);
@@ -87,6 +92,7 @@
   font-size: var(--podium-type-meta);
 }
 .budget dd {
+  overflow-wrap: anywhere;
   margin: var(--podium-space-1) 0 0;
   font-size: clamp(1.125rem, 2vw, 1.5rem);
   line-height: 1.2;
@@ -241,6 +247,7 @@
   font-variant-numeric: tabular-nums;
 }
 .values dd {
+  overflow-wrap: anywhere;
   margin: var(--podium-space-1) 0 0;
   font-size: 1rem;
   font-weight: 600;

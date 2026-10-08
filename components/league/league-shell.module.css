@@ -73,6 +73,10 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
+.destination > svg,
+.moreTrigger > svg {
+  flex-shrink: 0;
+}
 .destination:hover,
 .moreTrigger:hover {
   color: var(--podium-text-primary);
@@ -127,6 +131,8 @@
   flex-shrink: 0;
 }
 .connection {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-meta);
   max-width: 20rem;

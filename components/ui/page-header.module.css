@@ -40,6 +40,7 @@
   color: var(--podium-text-secondary);
   font-size: 0.875rem;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .status {
   font-size: var(--podium-type-meta);
@@ -50,6 +51,10 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--podium-space-2);
+  min-width: 0;
+}
+.actions :where(select) {
+  max-width: 100%;
   min-width: 0;
 }
 .actions :where(select, button, a) {
