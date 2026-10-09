@@ -8,6 +8,52 @@ const extensions = new Map([
   ['image/webp', 'webp'],
 ]);
 
+/** avatar_url stores an object path, never a public or expiring signed URL. */
+export function isOwnAvatarPath(
+  userId: string,
+  path: string | null | undefined,
+): path is string {
+  if (!path || !userId || !path.startsWith(`${userId}/`)) return false;
+  const parts = path.split('/');
+  return (
+    parts.length === 2 &&
+    /^avatar(?:-[a-z0-9-]+)?\.(png|jpe?g|webp)$/i.test(parts[1])
+  );
+}
+
+function photoError(stage: 'upload' | 'read', error: unknown): Error {
+  const detail = error as {
+    code?: string;
+    status?: number | string;
+    statusCode?: number | string;
+    message?: string;
+  } | null;
+  // Never log a signed URL, user path, credentials, or provider error detail.
+  console.warn(`Profile photo ${stage} failed`, {
+    code: /^[a-z0-9_]+$/i.test(detail?.code ?? '') ? detail?.code : undefined,
+    status: Number(detail?.status ?? detail?.statusCode) || undefined,
+  });
+  if (stage === 'read')
+    return new Error(
+      'Your photo could not be displayed. Please reload your profile to try again.',
+    );
+  if (/bucket.*not found/i.test(detail?.message ?? ''))
+    return new Error(
+      'Photo storage is unavailable. Your profile was not saved. Please try again shortly.',
+    );
+  if (
+    /row.level security|unauthorized|permission|access denied/i.test(
+      detail?.message ?? '',
+    )
+  )
+    return new Error(
+      'Photo upload was denied. Your profile was not saved. Please sign in again and retry.',
+    );
+  return new Error(
+    'Photo upload failed. Your profile was not saved. Please try again.',
+  );
+}
+
 /** Storage also enforces its MIME/size policy; reject invalid selections locally. */
 export async function validateAvatar(file: File): Promise<string> {
   const extension = extensions.get(file.type);
@@ -41,11 +87,21 @@ export async function loadProfileSettings(db: SupabaseClient) {
     .maybeSingle();
   if (error)
     throw new Error('Your profile could not be loaded. Please try again.');
-  const avatar = await loadProfileAvatar(db, user.id, data?.avatar_url);
+  let avatar = '';
+  let avatarWarning = '';
+  try {
+    avatar = await loadProfileAvatar(db, user.id, data?.avatar_url);
+  } catch (error) {
+    avatarWarning =
+      error instanceof Error
+        ? error.message
+        : 'Your photo could not be displayed.';
+  }
   return {
     name: data?.display_name ?? user.user_metadata.display_name ?? '',
     email: user.email ?? '',
     avatar,
+    avatarWarning,
   };
 }
 
@@ -70,16 +126,19 @@ export async function saveProfileSettings(
   let path: string | undefined;
   if (file) {
     const extension = await validateAvatar(file);
-    // A new path avoids serving a cached prior photo after an overwrite.
-    path = `${user.id}/avatar-${crypto.randomUUID()}.${extension}`;
-    const { error } = await db.storage.from('avatars').upload(path, file, {
-      contentType: file.type,
-      upsert: false,
-    });
-    if (error)
-      throw new Error(
-        'Photo upload failed. Your profile was not saved. Please try again.',
-      );
+    // At most one object per supported format; repeated saves cannot accumulate
+    // unlimited photos. Own-folder SELECT/INSERT/UPDATE policies govern upsert.
+    path = `${user.id}/avatar.${extension}`;
+    try {
+      const { error } = await db.storage.from('avatars').upload(path, file, {
+        contentType: file.type,
+        cacheControl: '0',
+        upsert: true,
+      });
+      if (error) throw error;
+    } catch (error) {
+      throw photoError('upload', error);
+    }
   }
   const changes = {
     display_name: name,
@@ -97,17 +156,17 @@ export async function saveProfileSettings(
       'Your profile could not be saved. Your changes are still here; please try again.',
     );
   let avatarUrl: string | null = null;
+  let avatarWarning = '';
   if (path) {
     try {
-      const { data: signed } = await db.storage
-        .from('avatars')
-        .createSignedUrl(path, 3600);
-      avatarUrl = signed?.signedUrl ?? null;
+      avatarUrl = await loadProfileAvatar(db, user.id, path);
     } catch {
-      // The canonical profile is already saved; a preview failure is not a failed save.
+      // A committed profile must not be reported as an upload/save failure.
+      avatarWarning =
+        'Profile saved, but your photo could not be displayed. Please reload your profile to try again.';
     }
   }
-  return { avatarPath: path ?? null, avatarUrl };
+  return { avatarPath: path ?? null, avatarUrl, avatarWarning };
 }
 
 /** Canonical private avatar paths may be signed only for the current viewer's folder. */
@@ -116,7 +175,18 @@ export async function loadProfileAvatar(
   userId: string,
   path: string | null | undefined,
 ): Promise<string> {
-  if (!path?.startsWith(`${userId}/`)) return '';
-  const { data } = await db.storage.from('avatars').createSignedUrl(path, 3600);
-  return data?.signedUrl ?? '';
+  if (!isOwnAvatarPath(userId, path)) return '';
+  try {
+    const { data, error } = await db.storage
+      .from('avatars')
+      .createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) throw error;
+    // Storage/CDN and the browser must not reuse a prior deterministic object's
+    // bytes. This revision is display-only and never enters the profile row.
+    const url = new URL(data.signedUrl);
+    url.searchParams.set('cacheNonce', crypto.randomUUID());
+    return url.toString();
+  } catch (error) {
+    throw photoError('read', error);
+  }
 }

@@ -201,7 +201,7 @@ void test("missing or another user's path remains initials without signing an un
       from: () => ({
         createSignedUrl: async (path: string) => {
           calls.push(path);
-          return { data: { signedUrl: 'signed' } };
+          return { data: { signedUrl: 'https://storage.example.test/signed' } };
         },
       }),
     },
@@ -209,8 +209,34 @@ void test("missing or another user's path remains initials without signing an un
   assert.equal(await loadProfileAvatar(db, 'viewer', 'other/avatar.png'), '');
   assert.equal(await loadProfileAvatar(db, 'viewer', null), '');
   assert.equal(
-    await loadProfileAvatar(db, 'viewer', 'viewer/avatar.png'),
-    'signed',
+    new URL(await loadProfileAvatar(db, 'viewer', 'viewer/avatar.png'))
+      .pathname,
+    '/signed',
   );
   assert.deepEqual(calls, ['viewer/avatar.png']);
+});
+
+void test('an unreadable account image falls back to initials instead of a broken photo', async () => {
+  const h = harness();
+  const viewer = {
+    userId: 'viewer',
+    name: 'Sunday Member',
+    avatarPath: 'viewer/avatar.png',
+  };
+  h.render(viewer);
+  await flush();
+  h.requests[0].resolve('https://storage.example.test/signed/avatar?v=new');
+  await flush();
+  const image = h.render(viewer).find((n) => n.type === 'img')!;
+  (image.props.onError as () => void)();
+  const next = h.render(viewer);
+  assert.equal(
+    next.some((n) => n.type === 'img'),
+    false,
+  );
+  assert.equal(
+    (next.find((n) => n.type === 'SheetTrigger')!.props.children as Element)
+      .props.children,
+    'SM',
+  );
 });

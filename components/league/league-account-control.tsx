@@ -74,7 +74,14 @@ export function LeagueAccountControl({
         }
       >
         {url ? (
-          <Image unoptimized src={url} width={36} height={36} alt="" />
+          <Image
+            unoptimized
+            src={url}
+            width={36}
+            height={36}
+            alt=""
+            onError={() => setPhoto({ scope, url: '' })}
+          />
         ) : (
           <span aria-hidden="true">{initials}</span>
         )}

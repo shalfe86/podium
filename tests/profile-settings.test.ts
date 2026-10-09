@@ -7,6 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   AVATAR_MAX_BYTES,
   loadProfileSettings,
+  loadProfileAvatar,
+  isOwnAvatarPath,
   saveProfileSettings,
   validateAvatar,
 } from '../lib/features/profile/profile-settings';
@@ -30,6 +32,8 @@ function client(
     signedIn?: boolean;
     uploadError?: boolean;
     writeError?: boolean;
+    signError?: boolean;
+    uploadThrows?: boolean;
     storedPath?: string;
   } = {},
 ) {
@@ -105,6 +109,7 @@ function client(
               operation: 'upload',
               value: { path, file, settings },
             });
+            if (options.uploadThrows) throw new Error('PRIVATE network detail');
             return {
               error: options.uploadError
                 ? { message: 'PRIVATE storage detail' }
@@ -114,10 +119,15 @@ function client(
           createSignedUrl: async (path: string, duration: number) => {
             calls.push({ operation: 'sign', value: { path, duration } });
             return {
-              data: {
-                signedUrl: 'https://storage.example.test/authorized-photo',
-              },
-              error: null,
+              data: options.signError
+                ? null
+                : {
+                    signedUrl:
+                      'https://storage.example.test/authorized-photo?token=opaque',
+                  },
+              error: options.signError
+                ? { message: 'PRIVATE signing detail' }
+                : null,
             };
           },
         };
@@ -156,14 +166,10 @@ void test('upload uses own folder, then updates only granted profile fields and 
   const f = client();
   const file = png();
   const result = await saveProfileSettings(f.db, 'League member', file);
-  assert.match(
-    result.avatarPath ?? '',
-    new RegExp(`^${userId}/avatar-[0-9a-f-]+\\.png$`),
-  );
-  assert.equal(
-    result.avatarUrl,
-    'https://storage.example.test/authorized-photo',
-  );
+  assert.match(result.avatarPath ?? '', new RegExp(`^${userId}/avatar\\.png$`));
+  assert.equal(new URL(result.avatarUrl!).pathname, '/authorized-photo');
+  assert.equal(new URL(result.avatarUrl!).searchParams.get('token'), 'opaque');
+  assert.ok(new URL(result.avatarUrl!).searchParams.get('cacheNonce'));
   assert.deepEqual(
     f.calls.map((call) => call.operation),
     ['upload', 'update', 'write scope', 'sign'],
@@ -172,7 +178,8 @@ void test('upload uses own folder, then updates only granted profile fields and 
   assert.equal(upload.file, file);
   assert.deepEqual(upload.settings, {
     contentType: 'image/png',
-    upsert: false,
+    cacheControl: '0',
+    upsert: true,
   });
   const changes = f.changes() as Record<string, unknown>;
   assert.equal(changes.avatar_url, result.avatarPath);
@@ -230,12 +237,113 @@ void test('upload failure does not persist; failed profile writes do not acknowl
 void test('profile loading signs only an own-folder canonical reference', async () => {
   const own = client({ storedPath: `${userId}/avatar.png` });
   assert.equal(
-    (await loadProfileSettings(own.db)).avatar,
-    'https://storage.example.test/authorized-photo',
+    new URL((await loadProfileSettings(own.db)).avatar).pathname,
+    '/authorized-photo',
   );
   const other = client({ storedPath: `${otherId}/avatar.png` });
   assert.equal((await loadProfileSettings(other.db)).avatar, '');
   assert.equal(other.calls.length, 0);
+});
+
+void test('replacement upserts a bounded own-format path and fresh reads bypass the prior image', async () => {
+  const f = client({ storedPath: `${userId}/avatar.png` });
+  const first = await saveProfileSettings(f.db, 'Member', png());
+  const second = await saveProfileSettings(f.db, 'Member', png());
+  assert.equal(first.avatarPath, `${userId}/avatar.png`);
+  assert.equal(second.avatarPath, first.avatarPath);
+  assert.notEqual(first.avatarUrl, second.avatarUrl);
+  assert.equal(
+    (f.changes() as { avatar_url: string }).avatar_url,
+    first.avatarPath,
+  );
+  for (const call of f.calls.filter((c) => c.operation === 'sign'))
+    assert.deepEqual(call.value, { path: first.avatarPath, duration: 3600 });
+  assert.ok(!first.avatarPath!.includes('token='));
+});
+
+void test('all supported formats upload to authenticated canonical paths', async () => {
+  const files = [
+    png(),
+    new File([new Uint8Array([255, 216, 255])], 'misleading.png', {
+      type: 'image/jpeg',
+    }),
+    new File(['RIFF0000WEBP'], 'photo.webp', { type: 'image/webp' }),
+  ];
+  for (const [index, file] of files.entries()) {
+    const f = client();
+    const result = await saveProfileSettings(f.db, 'Member', file);
+    assert.equal(
+      result.avatarPath,
+      `${userId}/avatar.${['png', 'jpg', 'webp'][index]}`,
+    );
+    assert.equal(
+      (f.calls[0].value as { settings: { contentType: string } }).settings
+        .contentType,
+      file.type,
+    );
+  }
+});
+
+void test('invalid and oversized files never upload or update the profile', async () => {
+  for (const file of [
+    png(AVATAR_MAX_BYTES + 1),
+    new File(['GIF89a'], 'avatar.png', { type: 'image/gif' }),
+  ]) {
+    const f = client();
+    await assert.rejects(
+      saveProfileSettings(f.db, 'Member', file),
+      /PNG, JPEG, or WebP/,
+    );
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+void test('signing failure is explicit after a committed save and preserves loaded account details', async () => {
+  const f = client({ signError: true, storedPath: `${userId}/avatar.png` });
+  const saved = await saveProfileSettings(f.db, 'Member', png());
+  assert.equal(saved.avatarPath, `${userId}/avatar.png`);
+  assert.equal(saved.avatarUrl, null);
+  assert.match(
+    saved.avatarWarning,
+    /Profile saved, but your photo could not be displayed/,
+  );
+  assert.doesNotMatch(saved.avatarWarning, /PRIVATE/);
+  const loaded = await loadProfileSettings(f.db);
+  assert.equal(loaded.name, 'League member');
+  assert.equal(loaded.email, 'member@example.test');
+  assert.equal(loaded.avatar, '');
+  assert.match(loaded.avatarWarning, /could not be displayed/);
+});
+
+void test('storage exceptions surface a safe upload error without saving or signing', async () => {
+  const f = client({ uploadThrows: true });
+  await assert.rejects(
+    saveProfileSettings(f.db, 'Member', png()),
+    (error) =>
+      error instanceof Error &&
+      /Photo upload failed/.test(error.message) &&
+      !/PRIVATE/.test(error.message),
+  );
+  assert.deepEqual(
+    f.calls.map((c) => c.operation),
+    ['upload'],
+  );
+});
+
+void test('avatar reads reject URLs, query strings, traversals and cross-user references', async () => {
+  const f = client();
+  for (const path of [
+    'https://storage.example.test/signed',
+    `${userId}/../${otherId}/avatar.png`,
+    `${userId}/avatar.png?token=expired`,
+    `${otherId}/avatar.png`,
+    `${userId}/avatar%2fother.png`,
+  ]) {
+    assert.equal(isOwnAvatarPath(userId, path), false);
+    assert.equal(await loadProfileAvatar(f.db, userId, path), '');
+  }
+  assert.deepEqual(f.calls, []);
+  assert.equal(isOwnAvatarPath(userId, `${userId}/avatar-old-id.png`), true);
 });
 
 void test('repository profile grants reproduce the prior upsert failure while own-profile updates work', async () => {
@@ -285,6 +393,26 @@ void test('repository profile grants reproduce the prior upsert failure while ow
       (await db.query('select name from storage.objects')).rows.length,
       1,
       'Only the own-folder avatar is readable',
+    );
+    assert.equal(
+      (
+        await db.query(
+          'update storage.objects set name=name where name=$1 returning name',
+          [`${userId}/avatar.png`],
+        )
+      ).rows.length,
+      1,
+      'An authenticated owner can replace an existing own-folder object',
+    );
+    assert.equal(
+      (
+        await db.query(
+          'update storage.objects set name=name where name=$1 returning name',
+          [`${otherId}/avatar.png`],
+        )
+      ).rows.length,
+      0,
+      'An authenticated user cannot overwrite another user’s avatar',
     );
     await assert.rejects(
       db.query('update storage.objects set name=$1 where name=$2', [
@@ -551,4 +679,45 @@ void test('successful profile save replaces preview with accepted photo and clea
     elements(tree).find((node) => node.type === 'img')?.props.src,
     'https://storage.example.test/new-photo',
   );
+});
+
+void test('an invalid replacement clears the pending photo and retains the saved avatar', async () => {
+  const f = profilePage();
+  f.render();
+  await f.flush();
+  let tree = f.render();
+  const choose = elements(tree).find((n) => n.props.name === 'avatar')!.props
+    .onChange as (event: unknown) => Promise<void>;
+  await choose({ currentTarget: { files: [png()] } });
+  tree = f.render();
+  await f.flush();
+  await choose({
+    currentTarget: {
+      files: [new File(['GIF89a'], 'invalid.png', { type: 'image/gif' })],
+      value: 'invalid.png',
+    },
+  });
+  tree = f.render();
+  assert.match(content(tree), /Choose a PNG, JPEG, or WebP/);
+  assert.doesNotMatch(content(tree), /Unsaved photo|Photo ready to save/);
+  assert.equal(
+    elements(tree).find((n) => n.type === 'img')!.props.src,
+    'https://storage.example.test/saved-photo',
+  );
+});
+
+void test('a saved image download failure exposes a read error and initials fallback', async () => {
+  const f = profilePage();
+  f.render();
+  await f.flush();
+  let tree = f.render();
+  const image = elements(tree).find((n) => n.type === 'img')!;
+  (image.props.onError as () => void)();
+  tree = f.render();
+  assert.match(content(tree), /Your photo could not be displayed/);
+  assert.equal(
+    elements(tree).some((n) => n.type === 'img'),
+    false,
+  );
+  assert.match(content(tree), /LM/);
 });

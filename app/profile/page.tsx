@@ -58,6 +58,7 @@ export default function Profile() {
         setName(data.name);
         setEmail(data.email);
         setAvatar(data.avatar);
+        if (data.avatarWarning) setMessage(data.avatarWarning);
       })
       .catch((error) => {
         if (active)
@@ -94,6 +95,8 @@ export default function Profile() {
       setPreview(URL.createObjectURL(file));
     } catch (error) {
       input.value = '';
+      setPhoto(null);
+      setPreview('');
       setMessage(
         error instanceof Error
           ? error.message
@@ -121,9 +124,10 @@ export default function Profile() {
       if (input) input.value = '';
       setSaved(true);
       setMessage(
-        result.avatarPath && !result.avatarUrl
-          ? 'Profile saved. Your photo preview is temporarily unavailable.'
-          : 'Profile saved.',
+        result.avatarWarning ||
+          (result.avatarPath && !result.avatarUrl
+            ? 'Profile saved. Your photo preview is temporarily unavailable.'
+            : 'Profile saved.'),
       );
     } catch (error) {
       setMessage(
@@ -180,6 +184,21 @@ export default function Profile() {
                 alt="Your profile photo"
                 width={72}
                 height={72}
+                onError={() => {
+                  if (preview) {
+                    setPreview('');
+                    setPhoto(null);
+                    setSaved(false);
+                    setMessage(
+                      'This photo could not be displayed. Please choose another PNG, JPEG, or WebP image.',
+                    );
+                  } else {
+                    setAvatar('');
+                    setMessage(
+                      'Your photo could not be displayed. Please reload your profile to try again.',
+                    );
+                  }
+                }}
               />
             ) : (
               <span aria-label="Profile initials">{initials}</span>
