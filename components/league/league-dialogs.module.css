@@ -194,3 +194,15 @@
     animation: none;
   }
 }
+.gameLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--podium-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gameLink:focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 3px;
+}

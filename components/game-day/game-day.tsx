@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { gameCenterHref } from '@/lib/features/game-center/game-center-navigation';
 import type { GameSummary } from '@/lib/contracts/contest';
 import type {
   ContestLiveState,
@@ -391,7 +393,13 @@ export function GameDay({
                           >
                             {row.position} · {row.team} ·{' '}
                             {row.game
-                              ? `${row.game.awayTeam} @ ${row.game.homeTeam} · ${gameStatus(row.game)}`
+                              ? gameCenterHref(row.game, row.playerId, model.context.leagueId, { finished: model.historical, slateId: model.context.slateId })
+                                ? <Link className={styles.gameLink}
+                                    href={gameCenterHref(row.game, row.playerId, model.context.leagueId, { finished: model.historical, slateId: model.context.slateId })!}
+                                    aria-label={`View NFL game: ${row.game.awayTeam} at ${row.game.homeTeam} for ${row.name}`}>
+                                    {row.game.awayTeam} @ {row.game.homeTeam} · {gameStatus(row.game)}
+                                  </Link>
+                                : `${row.game.awayTeam} @ ${row.game.homeTeam} · ${gameStatus(row.game)}`
                               : 'Game context unavailable'}
                             {row.game && row.game.status !== 'upcoming'
                               ? ' · Locked'

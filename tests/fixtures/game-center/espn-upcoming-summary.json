@@ -1,0 +1,145 @@
+{
+  "header": {
+    "id": "401872981",
+    "competitions": [
+      {
+        "id": "401872981",
+        "date": "2026-10-11T13:30Z",
+        "competitors": [
+          {
+            "id": "30",
+            "homeAway": "home",
+            "team": {
+              "id": "30",
+              "abbreviation": "JAX",
+              "displayName": "Jacksonville Jaguars"
+            }
+          },
+          {
+            "id": "21",
+            "homeAway": "away",
+            "team": {
+              "id": "21",
+              "abbreviation": "PHI",
+              "displayName": "Philadelphia Eagles"
+            }
+          }
+        ],
+        "status": {
+          "type": {
+            "id": "1",
+            "name": "STATUS_SCHEDULED",
+            "state": "pre",
+            "completed": false,
+            "description": "Scheduled",
+            "detail": "Sun, October 11th at 9:30 AM EDT",
+            "shortDetail": "10/11 - 9:30 AM EDT"
+          },
+          "isTBDFlex": false
+        }
+      }
+    ]
+  },
+  "boxscore": {
+    "teams": [
+      {
+        "team": {
+          "id": "21",
+          "abbreviation": "PHI",
+          "displayName": "Philadelphia Eagles"
+        },
+        "statistics": [
+          {
+            "name": "totalPointsPerGame",
+            "displayValue": "18.8",
+            "label": "Points Per Game"
+          },
+          {
+            "name": "yardsPerGame",
+            "displayValue": "287.3",
+            "label": "Total Yards"
+          },
+          {
+            "name": "passingYardsPerGame",
+            "displayValue": "178.3",
+            "label": "Yards Passing"
+          },
+          {
+            "name": "rushingYardsPerGame",
+            "displayValue": "109.0",
+            "label": "Yards Rushing"
+          },
+          {
+            "name": "totalPointsPerGameAllowed",
+            "displayValue": "23.3",
+            "label": "Points Allowed Per Game"
+          },
+          {
+            "name": "yardsPerGameAllowed",
+            "displayValue": "349.8",
+            "label": "Yards Allowed"
+          },
+          {
+            "name": "passingYardsPerGameAllowed",
+            "displayValue": "227.8",
+            "label": "Pass Yards Allowed"
+          },
+          {
+            "name": "rushingYardsPerGameAllowed",
+            "displayValue": "122.0",
+            "label": "Rush Yards Allowed"
+          }
+        ]
+      },
+      {
+        "team": {
+          "id": "30",
+          "abbreviation": "JAX",
+          "displayName": "Jacksonville Jaguars"
+        },
+        "statistics": [
+          {
+            "name": "totalPointsPerGame",
+            "displayValue": "26.0",
+            "label": "Points Per Game"
+          },
+          {
+            "name": "yardsPerGame",
+            "displayValue": "328.0",
+            "label": "Total Yards"
+          },
+          {
+            "name": "passingYardsPerGame",
+            "displayValue": "210.8",
+            "label": "Yards Passing"
+          },
+          {
+            "name": "rushingYardsPerGame",
+            "displayValue": "117.3",
+            "label": "Yards Rushing"
+          },
+          {
+            "name": "totalPointsPerGameAllowed",
+            "displayValue": "13.3",
+            "label": "Points Allowed Per Game"
+          },
+          {
+            "name": "yardsPerGameAllowed",
+            "displayValue": "365.8",
+            "label": "Yards Allowed"
+          },
+          {
+            "name": "passingYardsPerGameAllowed",
+            "displayValue": "291.5",
+            "label": "Pass Yards Allowed"
+          },
+          {
+            "name": "rushingYardsPerGameAllowed",
+            "displayValue": "74.3",
+            "label": "Rush Yards Allowed"
+          }
+        ]
+      }
+    ]
+  }
+}

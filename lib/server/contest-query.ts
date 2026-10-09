@@ -27,7 +27,7 @@ import {
 
 /** Broad whitelist is retained; live uses a narrower mapping. Private payloads stay server-side. */
 export const CONTEST_SELECT = {
-  pool: 'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
+  pool: 'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,schedule_game_id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
   livePool: 'player_id,game_id,games(id,kickoff,status,clock,home_score,away_score)',
   lineups: 'id,user_id,submitted_at,locked_at,lineup_players(slot,player_id)',
   results:

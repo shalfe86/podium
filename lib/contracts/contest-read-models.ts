@@ -8,7 +8,7 @@ import type {
 export type ContestReadScope = Pick<ContestContext, 'leagueId' | 'slateId' | 'userId'>;
 
 export type StableContestPlayer = Omit<PlayerSummary, 'currentAvailability'>;
-export type StableContestGame = Pick<GameSummary, 'gameId' | 'homeTeam' | 'awayTeam' | 'kickoff'>;
+export type StableContestGame = Pick<GameSummary, 'gameId' | 'scheduleGameId' | 'homeTeam' | 'awayTeam' | 'kickoff'>;
 export type LiveContestGame = Pick<GameSummary, 'gameId' | 'status' | 'clock' | 'homeScore' | 'awayScore'>;
 
 /** Stable relative to sports updates; explicit reloads can still correct these facts. */

@@ -121,6 +121,16 @@ void test('initial split composition equals the independent pre-split canonical 
   assert.deepEqual(JSON.parse(JSON.stringify(composeContestResponse(stable, live, availability))), expected);
 });
 
+void test('canonical schedule-game identity belongs to stable framing, not live or hidden slots', () => {
+  const { input, live, availability } = fixture();
+  input.players[0].games.schedule_game_id = '11000000-0000-4000-8000-000000000001';
+  const stable = mapContestStable(input);
+  const output = composeContestResponse(stable, live, availability);
+  assert.equal(output.games[0].scheduleGameId, input.players[0].games.schedule_game_id);
+  assert.equal(Object.hasOwn(live.games[0], 'scheduleGameId'), false);
+  assert.deepEqual(output.lineups![0].slots[0], { slot: 0, visibility: 'hidden' });
+});
+
 void test('split composition never adds identity to a hidden opponent slot', () => {
   const { stable, live, availability } = fixture();
   const output = composeContestResponse(stable, live, availability);

@@ -23,6 +23,7 @@ export interface ContestPoolRecord {
   };
   games: {
     id: string; home_team: string; away_team: string; kickoff: string;
+    schedule_game_id?: string | null;
     status: GameStatus; clock: string | null; home_score: number; away_score: number;
   };
 }
@@ -88,6 +89,7 @@ export function mapContestStable(input: {
     games.set(game.id, {
       gameId: game.id, homeTeam: game.home_team, awayTeam: game.away_team,
       kickoff: game.kickoff,
+      ...(game.schedule_game_id !== undefined ? { scheduleGameId: game.schedule_game_id } : {}),
     });
     return {
       playerId: row.player_id, gameId: row.game_id, salary: row.salary,

@@ -27,7 +27,7 @@ const privateMarker = 'PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE';
 const expectedSelects = {
   league_members: 'role',
   weekly_player_salaries:
-    'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
+      'player_id,salary,expected_fantasy_points,game_id,pricing_detail,nfl_players(name,position,team_id,injury_status,jersey_number,active),games(id,schedule_game_id,home_team,away_team,kickoff,status,clock,home_score,away_score)',
   lineups: 'id,user_id,submitted_at,locked_at,lineup_players(slot,player_id)',
   weekly_results:
     'user_id,slate_id,fantasy_score,finish,league_points,provisional,tied',

@@ -17,6 +17,8 @@ export interface ContestContext extends SelectedContestContext {
 
 export interface GameSummary {
   gameId: GameId;
+  /** Canonical NFL schedule identity; legacy unmapped contest games have no link. */
+  scheduleGameId?: string | null;
   homeTeam: string;
   awayTeam: string;
   kickoff: string;

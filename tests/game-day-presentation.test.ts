@@ -10,6 +10,7 @@ import type {
 import type { GameDayProps } from '../components/game-day/game-day';
 import type { GameDayViewModel } from '../lib/features/game-day/game-day-view-model';
 import { gameDayScore } from '../lib/features/game-day/game-day-view-model';
+import { gameCenterHref } from '../lib/features/game-center/game-center-navigation';
 
 type Element = { type: string | Component; props: Record<string, unknown> };
 type Component = (props: Record<string, unknown>) => unknown;
@@ -170,13 +171,15 @@ function harness(
   const snapshots: (ContestLiveState | null)[] = [];
   const calls: string[] = [];
   const require = (dependency: string): unknown => {
+    if (dependency === 'next/link') return { __esModule: true, default: (props: Element['props']) => jsx('a', props) };
+    if (dependency === '@/lib/features/game-center/game-center-navigation') return { gameCenterHref };
     if (dependency === 'react/jsx-runtime')
       return { jsx, jsxs: jsx, Fragment: 'fragment' };
     if (dependency.endsWith('.module.css'))
       return {
         __esModule: true,
         default: new Proxy({}, { get: (_target, key) => String(key) }),
-      };
+};
     if (dependency === '@/lib/features/game-day/game-day-view-model')
       return { gameDayScore };
     if (dependency === './use-fantasy-deltas')
@@ -593,4 +596,19 @@ void test('reduced-motion disables delta animation and ConnectedLeague keeps ded
     /setSlate\(week\.id\);\s*setMember\(null\);\s*setHistoryDetailId\(week\.id\);/,
   );
   assert.match(source, /tab === 'overview'[^]*?<LeagueOverview/);
+});
+
+void test('visible player game context links by schedule identity without replacing player statistics', () => {
+  const f = harness();
+  const model = fixture();
+  model.games[0].scheduleGameId = '11000000-0000-4000-8000-000000000001';
+  const tree = f.render({ model });
+  const links = elements(tree).filter(item => item.type === 'a');
+  const gameLink = links.find(item => String(item.props['aria-label']).startsWith('View NFL game:'));
+  assert.ok(gameLink);
+  assert.equal(gameLink.props.href, '/games/11000000-0000-4000-8000-000000000001');
+  assert.equal(links.filter(item => String(item.props.href).startsWith('/games/')).length, 1);
+  const stats = button(tree, "View Public Quarterback's game statistics");
+  (stats.props.onClick as () => void)();
+  assert.ok(f.calls.includes('player:quarterback'));
 });

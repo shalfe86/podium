@@ -18,6 +18,7 @@ import { WeekResults } from '@/components/league/week-results';
 import { GameDayModeSelector } from '@/components/game-day/game-day-mode-selector';
 import { GameDay } from '@/components/game-day/game-day';
 import { toGameDayViewModel } from '@/lib/features/game-day/game-day-view-model';
+import { gameCenterHref } from '@/lib/features/game-center/game-center-navigation';
 import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
 import { FeedbackState } from '@/components/ui/feedback-state';
 import {
@@ -474,6 +475,8 @@ function ConnectedLeagueView({
         : game?.status === 'live' || game?.status === 'halftime'
           ? 'LIVE'
           : null;
+    const canonicalGame = player ? contestResponse?.games.find((item) => item.gameId === player.gameId) : null;
+    const gameHref = player ? gameCenterHref(canonicalGame, player.id, leagueId, { finished: finishedWeeks, slateId: slate }) : null;
     return (
       <div className="live-player">
         {player ? (
@@ -498,6 +501,12 @@ function ConnectedLeagueView({
           >
             {gameStatus}
           </span>
+        )}
+        {gameHref && canonicalGame && (
+          <Link className={dialogStyles.gameLink} href={gameHref}
+            aria-label={`View NFL game: ${canonicalGame.awayTeam} at ${canonicalGame.homeTeam} for ${player?.name}`}>
+            {canonicalGame.awayTeam} @ {canonicalGame.homeTeam}
+          </Link>
         )}
       </div>
     );

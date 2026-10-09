@@ -1,0 +1,1103 @@
+{
+  "header": {
+    "id": "401872980",
+    "competitions": [
+      {
+        "id": "401872980",
+        "date": "2026-10-09T00:15Z",
+        "competitors": [
+          {
+            "id": "6",
+            "homeAway": "home",
+            "team": {
+              "id": "6",
+              "abbreviation": "DAL",
+              "displayName": "Dallas Cowboys"
+            },
+            "score": "16"
+          },
+          {
+            "id": "27",
+            "homeAway": "away",
+            "team": {
+              "id": "27",
+              "abbreviation": "TB",
+              "displayName": "Tampa Bay Buccaneers"
+            },
+            "score": "24"
+          }
+        ],
+        "status": {
+          "type": {
+            "id": "3",
+            "name": "STATUS_FINAL",
+            "state": "post",
+            "completed": true,
+            "description": "Final",
+            "detail": "Final",
+            "shortDetail": "Final"
+          },
+          "isTBDFlex": false
+        }
+      }
+    ]
+  },
+  "drives": {
+    "previous": [
+      {
+        "id": "4018729801",
+        "description": "9 plays, 70 yards, 4:09",
+        "team": {
+          "id": "6",
+          "abbreviation": "DAL",
+          "displayName": "Dallas Cowboys"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 1
+          },
+          "clock": {
+            "displayValue": "15:00"
+          },
+          "yardLine": 30,
+          "text": "DAL 30"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 1
+          },
+          "clock": {
+            "displayValue": "10:51"
+          },
+          "yardLine": 100,
+          "text": "TB 0"
+        },
+        "timeElapsed": {
+          "displayValue": "4:09"
+        },
+        "yards": 70,
+        "offensivePlays": 9,
+        "result": "TD",
+        "displayResult": "Touchdown",
+        "plays": [
+          {
+            "id": "40187298040",
+            "sequenceNumber": "4000",
+            "type": {
+              "id": "53",
+              "text": "Kickoff",
+              "abbreviation": "K"
+            },
+            "text": "C.McLaughlin kicks 62 yards from TB 35 to DAL 3. K.Turpin pushed ob at DAL 30 for 27 yards (C.Rozeboom).",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "15:00"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298040/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298040/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298040/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298040/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 0,
+              "distance": 0,
+              "yardLine": 65,
+              "yardsToEndzone": 65,
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 30,
+              "yardsToEndzone": 70,
+              "downDistanceText": "1st & 10 at DAL 30",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "DAL 30",
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "40187298068",
+            "sequenceNumber": "6800",
+            "type": {
+              "id": "3",
+              "text": "Pass Incompletion"
+            },
+            "text": "D.Prescott pass incomplete short middle to B.Spann-Ford (C.Rozeboom).",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "14:54"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298068/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298068/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298068/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/40187298068/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 30,
+              "yardsToEndzone": 70,
+              "downDistanceText": "1st & 10 at DAL 30",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "DAL 30",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 10,
+              "yardLine": 30,
+              "yardsToEndzone": 70,
+              "downDistanceText": "2nd & 10 at DAL 30",
+              "shortDownDistanceText": "2nd & 10",
+              "possessionText": "DAL 30",
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "401872980210",
+            "sequenceNumber": "21000",
+            "type": {
+              "id": "8",
+              "text": "Penalty",
+              "abbreviation": "PEN"
+            },
+            "text": "J.Williams left tackle to TB 7 for 1 yard (Y.Diaby; E.Simmons).PENALTY on TB-D.Walker, Defensive Offside, 4 yards, enforced at TB 8 - No Play.",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "11:56"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980210/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980210/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 8,
+              "yardLine": 92,
+              "yardsToEndzone": 8,
+              "downDistanceText": "1st & Goal at TB 8",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "TB 8",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 4,
+              "yardLine": 96,
+              "yardsToEndzone": 4,
+              "downDistanceText": "1st & Goal at TB 4",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "TB 4",
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "401872980243",
+            "sequenceNumber": "24300",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "(Shotgun) J.Williams up the middle to TB 4 for no gain (D.Walker; A.Robinson).",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "11:37"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980243/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980243/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980243/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980243/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 4,
+              "yardLine": 96,
+              "yardsToEndzone": 4,
+              "downDistanceText": "1st & Goal at TB 4",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "TB 4",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 4,
+              "yardLine": 96,
+              "yardsToEndzone": 4,
+              "downDistanceText": "2nd & Goal at TB 4",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "TB 4",
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "401872980265",
+            "sequenceNumber": "26500",
+            "type": {
+              "id": "8",
+              "text": "Penalty",
+              "abbreviation": "PEN"
+            },
+            "text": "(Shotgun) D.Prescott pass incomplete short middle to J.Ferguson.PENALTY on TB-Z.McCollum, Defensive Pass Interference, 3 yards, enforced at TB 4 - No Play.",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "11:02"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980265/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980265/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 4,
+              "yardLine": 96,
+              "yardsToEndzone": 4,
+              "downDistanceText": "2nd & Goal at TB 4",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "TB 4",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 1,
+              "yardLine": 99,
+              "yardsToEndzone": 1,
+              "downDistanceText": "1st & Goal at TB 1",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "TB 1",
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "401872980299",
+            "sequenceNumber": "29900",
+            "type": {
+              "id": "3",
+              "text": "Pass Incompletion"
+            },
+            "text": "D.Prescott pass incomplete short left to G.Pickens (J.Parrish).",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "10:58"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980299/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980299/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980299/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980299/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 1,
+              "yardLine": 99,
+              "yardsToEndzone": 1,
+              "downDistanceText": "1st & Goal at TB 1",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "TB 1",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 1,
+              "yardLine": 99,
+              "yardsToEndzone": 1,
+              "downDistanceText": "2nd & Goal at TB 1",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "TB 1",
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "401872980322",
+            "sequenceNumber": "32200",
+            "type": {
+              "id": "68",
+              "text": "Rushing Touchdown",
+              "abbreviation": "TD"
+            },
+            "text": "J.Williams up the middle for 1 yard, TOUCHDOWN. B.Aubrey extra point is GOOD, Center-T.Sieg, Holder-B.Anger.",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "10:51"
+            },
+            "scoringPlay": true,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980322/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980322/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980322/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980322/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 1,
+              "yardLine": 99,
+              "yardsToEndzone": 1,
+              "downDistanceText": "2nd & Goal at TB 1",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "TB 1",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 10,
+              "yardLine": 100,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "6"
+              }
+            }
+          },
+          {
+            "id": "401872980353",
+            "sequenceNumber": "35300",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 10:51.",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "10:51"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 85,
+              "yardsToEndzone": 0,
+              "downDistanceText": " & Goal at TB 15",
+              "shortDownDistanceText": " & Goal",
+              "possessionText": "TB 15",
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 85,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "6"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "4018729802",
+        "description": "15 plays, 73 yards, 10:58",
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 1
+          },
+          "clock": {
+            "displayValue": "10:51"
+          },
+          "yardLine": 73,
+          "text": "TB 27"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 2
+          },
+          "clock": {
+            "displayValue": "14:53"
+          },
+          "yardLine": 0,
+          "text": "DAL 0"
+        },
+        "timeElapsed": {
+          "displayValue": "10:58"
+        },
+        "yards": 73,
+        "offensivePlays": 15,
+        "result": "TD",
+        "displayResult": "Touchdown",
+        "plays": [
+          {
+            "id": "401872980360",
+            "sequenceNumber": "36000",
+            "type": {
+              "id": "53",
+              "text": "Kickoff",
+              "abbreviation": "K"
+            },
+            "text": "B.Aubrey kicks 55 yards from DAL 35 to TB 10. K.Johnson to TB 27 for 17 yards (J.Thomas; B.Spann-Ford).",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "10:51"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980360/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980360/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980360/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980360/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 0,
+              "distance": 0,
+              "yardLine": 35,
+              "yardsToEndzone": 65,
+              "team": {
+                "id": "6"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 73,
+              "yardsToEndzone": 73,
+              "downDistanceText": "1st & 10 at TB 27",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 27",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "401872980390",
+            "sequenceNumber": "39000",
+            "type": {
+              "id": "24",
+              "text": "Pass Reception",
+              "abbreviation": "REC"
+            },
+            "text": "J.Daniels pass short left to E.Egbuka pushed ob at TB 30 for 3 yards (R.Steward).",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "10:44"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980390/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980390/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980390/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980390/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 73,
+              "yardsToEndzone": 73,
+              "downDistanceText": "1st & 10 at TB 27",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 27",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 7,
+              "yardLine": 70,
+              "yardsToEndzone": 70,
+              "downDistanceText": "2nd & 7 at TB 30",
+              "shortDownDistanceText": "2nd & 7",
+              "possessionText": "TB 30",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "401872980823",
+            "sequenceNumber": "82300",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "B.Irving left guard to DAL 10 for -1 yards (O.Ogbonnia, J.Barham).",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "0:26"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980823/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980823/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980823/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980823/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 9,
+              "yardLine": 9,
+              "yardsToEndzone": 9,
+              "downDistanceText": "1st & Goal at DAL 9",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "DAL 9",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 10,
+              "yardLine": 10,
+              "yardsToEndzone": 10,
+              "downDistanceText": "2nd & Goal at DAL 10",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "DAL 10",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "401872980865",
+            "sequenceNumber": "86500",
+            "type": {
+              "id": "8",
+              "text": "Penalty",
+              "abbreviation": "PEN"
+            },
+            "text": "(Shotgun) PENALTY on DAL-R.Gary, Neutral Zone Infraction, 5 yards, enforced at DAL 10 - No Play.",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 2
+            },
+            "clock": {
+              "displayValue": "15:00"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980865/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980865/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 10,
+              "yardLine": 10,
+              "yardsToEndzone": 10,
+              "downDistanceText": "2nd & Goal at DAL 10",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "DAL 10",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 5,
+              "yardLine": 5,
+              "yardsToEndzone": 5,
+              "downDistanceText": "2nd & Goal at DAL 5",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "DAL 5",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "401872980889",
+            "sequenceNumber": "88900",
+            "type": {
+              "id": "67",
+              "text": "Passing Touchdown",
+              "abbreviation": "TD"
+            },
+            "text": "(Shotgun) J.Daniels pass short right to B.Irving for 5 yards, TOUCHDOWN. C.McLaughlin extra point is GOOD, Center-E.Deckers, Holder-R.Dixon.",
+            "awayScore": 7,
+            "homeScore": 7,
+            "period": {
+              "number": 2
+            },
+            "clock": {
+              "displayValue": "14:53"
+            },
+            "scoringPlay": true,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980889/teams/27/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980889/teams/27/statistics/0?lang=en&region=us"
+                },
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "statistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980889/teams/6/statistics/1?lang=en&region=us"
+                },
+                "playStatistics": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/events/401872980/competitions/401872980/plays/401872980889/teams/6/statistics/0?lang=en&region=us"
+                },
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 5,
+              "yardLine": 5,
+              "yardsToEndzone": 5,
+              "downDistanceText": "2nd & Goal at DAL 5",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "DAL 5",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 10,
+              "yardLine": 0,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "401872980923",
+            "sequenceNumber": "92300",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 14:53.",
+            "awayScore": 7,
+            "homeScore": 7,
+            "period": {
+              "number": 2
+            },
+            "clock": {
+              "displayValue": "14:53"
+            },
+            "scoringPlay": false,
+            "modified": "2026-10-09T03:27Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2026/teams/6?lang=en&region=us"
+                },
+                "id": "6",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 15,
+              "yardsToEndzone": 0,
+              "downDistanceText": " & Goal at DAL 15",
+              "shortDownDistanceText": " & Goal",
+              "possessionText": "DAL 15",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 15,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "27"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
