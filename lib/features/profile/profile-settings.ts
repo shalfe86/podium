@@ -41,16 +41,7 @@ export async function loadProfileSettings(db: SupabaseClient) {
     .maybeSingle();
   if (error)
     throw new Error('Your profile could not be loaded. Please try again.');
-  let avatar = '';
-  if (
-    typeof data?.avatar_url === 'string' &&
-    data.avatar_url.startsWith(`${user.id}/`)
-  ) {
-    const { data: signed } = await db.storage
-      .from('avatars')
-      .createSignedUrl(data.avatar_url, 3600);
-    avatar = signed?.signedUrl ?? '';
-  }
+  const avatar = await loadProfileAvatar(db, user.id, data?.avatar_url);
   return {
     name: data?.display_name ?? user.user_metadata.display_name ?? '',
     email: user.email ?? '',
@@ -117,4 +108,15 @@ export async function saveProfileSettings(
     }
   }
   return { avatarPath: path ?? null, avatarUrl };
+}
+
+/** Canonical private avatar paths may be signed only for the current viewer's folder. */
+export async function loadProfileAvatar(
+  db: SupabaseClient,
+  userId: string,
+  path: string | null | undefined,
+): Promise<string> {
+  if (!path?.startsWith(`${userId}/`)) return '';
+  const { data } = await db.storage.from('avatars').createSignedUrl(path, 3600);
+  return data?.signedUrl ?? '';
 }

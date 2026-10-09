@@ -126,25 +126,50 @@ export function LeagueDesktopNavigation({
           />
         ))}
       </nav>
-      <nav
-        className={styles.utilityNav}
-        aria-label="League and account options"
-      >
-        {groups.utility.map((item) => (
-          <LeagueNavigationDestination
-            key={item.id}
-            item={item}
-            active={active}
-            onSignOut={onSignOut}
-            busy={busy}
-          />
-        ))}
-      </nav>
+      <div className={styles.utilityNav}>
+        <LeagueMoreMenu
+          items={items}
+          active={active}
+          leagueName={leagueName}
+          onSignOut={onSignOut}
+          busy={busy}
+        />
+      </div>
     </>
   );
 }
 
 export function LeagueMobileNavigation({
+  items,
+  active,
+  leagueName,
+  onSignOut,
+  busy,
+}: NavigationProps) {
+  const groups = groupLeagueNavigation(items);
+  return (
+    <nav className={styles.mobileNav} aria-label="Mobile league navigation">
+      {groups.primary.map((item) => (
+        <LeagueNavigationDestination
+          key={item.id}
+          item={item}
+          active={active}
+          onSignOut={onSignOut}
+          busy={busy}
+        />
+      ))}
+      <LeagueMoreMenu
+        items={items}
+        active={active}
+        leagueName={leagueName}
+        onSignOut={onSignOut}
+        busy={busy}
+      />
+    </nav>
+  );
+}
+
+export function LeagueMoreMenu({
   items,
   active,
   leagueName,
@@ -157,63 +182,50 @@ export function LeagueMobileNavigation({
     isLeagueDestinationActive(item, active),
   );
   return (
-    <nav className={styles.mobileNav} aria-label="Mobile league navigation">
-      {groups.primary.map((item) => (
-        <LeagueNavigationDestination
-          key={item.id}
-          item={item}
-          active={active}
-          onSignOut={onSignOut}
-          busy={busy}
-        />
-      ))}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger
-          className={styles.moreTrigger}
-          aria-label="More league options"
-          aria-current={moreActive ? 'page' : undefined}
-        >
-          <Ellipsis size={20} aria-hidden="true" />
-          <span>More</span>
-        </SheetTrigger>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className={styles.moreSheet}
-        >
-          <div className={styles.sheetHeading}>
-            <div>
-              <SheetTitle className={styles.sheetTitle}>
-                {leagueName}
-              </SheetTitle>
-              <SheetDescription className={styles.sheetDescription}>
-                League destinations and account options
-              </SheetDescription>
-            </div>
-            <SheetClose
-              className={styles.sheetClose}
-              aria-label="Close league menu"
-            >
-              <X size={20} aria-hidden="true" />
-            </SheetClose>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        className={styles.moreTrigger}
+        aria-label="More league options"
+        aria-current={moreActive ? 'page' : undefined}
+      >
+        <Ellipsis size={20} aria-hidden="true" />
+        <span>More</span>
+      </SheetTrigger>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        className={styles.moreSheet}
+      >
+        <div className={styles.sheetHeading}>
+          <div>
+            <SheetTitle className={styles.sheetTitle}>{leagueName}</SheetTitle>
+            <SheetDescription className={styles.sheetDescription}>
+              Secondary league options
+            </SheetDescription>
           </div>
-          <nav
-            className={styles.moreDestinations}
-            aria-label="More league options"
+          <SheetClose
+            className={styles.sheetClose}
+            aria-label="Close league menu"
           >
-            {groups.more.map((item) => (
-              <LeagueNavigationDestination
-                key={item.id}
-                item={item}
-                active={active}
-                onSignOut={onSignOut}
-                busy={busy}
-                onNavigate={() => setOpen(false)}
-              />
-            ))}
-          </nav>
-        </SheetContent>
-      </Sheet>
-    </nav>
+            <X size={20} aria-hidden="true" />
+          </SheetClose>
+        </div>
+        <nav
+          className={styles.moreDestinations}
+          aria-label="More league options"
+        >
+          {groups.more.map((item) => (
+            <LeagueNavigationDestination
+              key={item.id}
+              item={item}
+              active={active}
+              onSignOut={onSignOut}
+              busy={busy}
+              onNavigate={() => setOpen(false)}
+            />
+          ))}
+        </nav>
+      </SheetContent>
+    </Sheet>
   );
 }

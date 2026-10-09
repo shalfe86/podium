@@ -12,13 +12,18 @@ import {
   LeagueMobileNavigation,
 } from './league-navigation';
 import styles from './league-shell.module.css';
+import {
+  LeagueAccountControl,
+  type LeagueAccount,
+} from './league-account-control';
 
 /** Persistent presentation frame. No contest data, transport or feature policy belongs here. */
 export function LeagueShell({
   name,
   active,
   items,
-  connection,
+  leagueId,
+  account,
   header,
   feedback,
   busy,
@@ -29,7 +34,8 @@ export function LeagueShell({
   name: string;
   active: LeagueView;
   items: readonly LeagueNavigationItem[];
-  connection: string;
+  leagueId: string;
+  account?: LeagueAccount;
   header: PageHeaderProps;
   feedback?: ReactNode;
   busy?: boolean;
@@ -66,12 +72,12 @@ export function LeagueShell({
             <span aria-hidden="true">/</span>
             <strong>{name}</strong>
           </div>
-          <output
-            className={styles.connection}
-            aria-label="Live update connection"
-          >
-            {connection}
-          </output>
+          <LeagueAccountControl
+            leagueId={leagueId}
+            account={account}
+            busy={busy}
+            onSignOut={onSignOut}
+          />
         </header>
         <main className={styles.main} id="league-content" tabIndex={-1}>
           <PageHeader {...header} />

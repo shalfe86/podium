@@ -263,7 +263,7 @@ export function GameDay({
                 className={styles.textAction}
                 onClick={onResults}
               >
-                Results
+                Finished Weeks
               </button>
             )}
             {model.allGamesFinal && (

@@ -348,7 +348,7 @@ void test('final historical presentation stays distinct from live and keeps Resu
   assert.ok(content(tree).includes('Final rank'));
   assert.ok(content(tree).includes('Final leaderboard'));
   assert.ok(content(tree).includes('Final result'));
-  (button(tree, 'Results').props.onClick as () => void)();
+  (button(tree, 'Finished Weeks').props.onClick as () => void)();
   (button(tree, 'Best Lineup').props.onClick as () => void)();
   assert.deepEqual(f.calls, ['history', 'best-lineup']);
 });

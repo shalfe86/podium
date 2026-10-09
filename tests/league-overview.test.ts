@@ -104,11 +104,11 @@ const props: LeagueOverviewProps = {
   viewerId: 'viewer',
   entry: summarizeOverviewEntry(model, 12000, undefined, before),
   standings: [
-    { id: 'leader', name: 'First', rank: 1, points: 8 },
-    { id: 'second', name: 'Second', rank: 2, points: 5 },
-    { id: 'third', name: 'Third', rank: 3, points: 3 },
-    { id: 'fourth', name: 'Fourth', rank: 4, points: 2 },
-    { id: 'viewer', name: 'Viewer', rank: 5, points: 1 },
+    { id: 'leader', name: 'First', rank: 1, points: 8, fantasyPoints: 444.48 },
+    { id: 'second', name: 'Second', rank: 2, points: 5, fantasyPoints: 300.11 },
+    { id: 'third', name: 'Third', rank: 3, points: 3, fantasyPoints: 252.13 },
+    { id: 'fourth', name: 'Fourth', rank: 4, points: 2, fantasyPoints: 210.12 },
+    { id: 'viewer', name: 'Viewer', rank: 5, points: 1, fantasyPoints: 180.47 },
   ],
   games: [game, later],
   onNavigate: () => {},
@@ -132,6 +132,7 @@ const compiled = ts.transpileModule(source, {
     jsx: ts.JsxEmit.ReactJSX,
   },
 }).outputText;
+let expandedState: boolean | undefined;
 const componentModule = {
   exports: {} as { LeagueOverview: (input: LeagueOverviewProps) => Element },
 };
@@ -171,6 +172,18 @@ runInNewContext(compiled, {
   module: componentModule,
   exports: componentModule.exports,
   require: (name: string) => {
+    if (name === 'react')
+      return {
+        useState: (initial: boolean) => {
+          expandedState ??= initial;
+          return [
+            expandedState,
+            (next: (value: boolean) => boolean) => {
+              expandedState = next(expandedState!);
+            },
+          ];
+        },
+      };
     if (name === 'react/jsx-runtime')
       return { jsx, jsxs: jsx, Fragment: 'fragment' };
     if (name.endsWith('.module.css'))
@@ -203,7 +216,11 @@ function content(value: unknown): string {
       : element.props.children,
   );
 }
-function render(overrides: Partial<LeagueOverviewProps> = {}) {
+function render(
+  overrides: Partial<LeagueOverviewProps> = {},
+  retainState = false,
+) {
+  if (!retainState) expandedState = undefined;
   return componentModule.exports.LeagueOverview({ ...props, ...overrides });
 }
 function click(tree: Element, label: string) {
@@ -374,7 +391,7 @@ void test('standings preview preserves supplied ranking, includes own row outsid
     .slice(1);
   assert.deepEqual(
     rows.map((row) => content(row)),
-    ['#4Fourth2', '#5ViewerYou1'],
+    ['#4Fourth210.12 FP2', '#5ViewerYou180.47 FP1'],
   );
   assert.ok(rows[1].props.className === 'viewerRow');
   const topViewer = elements(render({ viewerId: 'second' }))
@@ -386,7 +403,13 @@ void test('standings preview preserves supplied ranking, includes own row outsid
     0,
   );
   const reordered = [
-    { id: 'viewer', name: 'Already ranked', rank: 8, points: 1 },
+    {
+      id: 'viewer',
+      name: 'Already ranked',
+      rank: 8,
+      points: 1,
+      fantasyPoints: 180.47,
+    },
     props.standings[0],
   ];
   const preserved = elements(render({ standings: reordered }))
@@ -485,8 +508,7 @@ void test('quick actions preserve the existing lineup/live/standings/history/mem
   for (const label of [
     'Edit lineup',
     'View Game Day',
-    'Full standings',
-    'Results & history →',
+    'Finished weeks →',
     'League members →',
   ])
     click(upcoming, label);
@@ -499,7 +521,6 @@ void test('quick actions preserve the existing lineup/live/standings/history/mem
   assert.deepEqual(selections, [
     'lineup',
     'live',
-    'standings',
     'history',
     'members',
     'live',
@@ -525,8 +546,8 @@ void test('Overview uses semantic sections, table headings, meaningful actions a
   const tree = elements(render());
   assert.deepEqual(tree.filter((node) => node.type === 'h2').map(content), [
     'Current Podium',
-    'My entry',
     'The chasing pack',
+    'My entry',
     'NFL matchups',
     'Around the league',
   ]);
@@ -569,13 +590,13 @@ void test('Overview and Game Day have independent composition; historical Game D
   );
   const overviewBranch = connected
     .split("{tab === 'overview' && (")[1]
-    .split('{gameDay && gameDayModel && (')[0];
+    .split('{gameDay && !finishedWeeks && gameDayModel && (')[0];
   assert.ok(overviewBranch.includes('<LeagueOverview'));
   assert.equal(overviewBranch.includes('scoring_audit'), false);
   assert.equal(overviewBranch.includes('lineups='), false);
   assert.ok(overviewBranch.includes('result.userId === data.userId'));
   const gameDayBranch = connected
-    .split('{gameDay && gameDayModel && (')[1]
+    .split('{gameDay && !finishedWeeks && gameDayModel && (')[1]
     .split("{tab === 'standings' && (")[0];
   assert.ok(gameDayBranch.includes('<GameDay'));
   assert.ok(gameDayBranch.includes('live={liveResource.data}'));
@@ -624,7 +645,7 @@ void test('Overview leads with the original 2/1/3 podium and keeps viewer contex
 void test('podium preserves authoritative rank assignments with equal points and sparse entries', () => {
   const tied = props.standings
     .slice(0, 3)
-    .map((row) => ({ ...row, points: 5 }));
+    .map((row) => ({ ...row, points: 5, fantasyPoints: 300.11 }));
   const placeNames = (input: LeagueOverviewProps['standings']) =>
     elements(render({ standings: input }))
       .filter(
@@ -648,4 +669,48 @@ void test('podium preserves authoritative rank assignments with equal points and
     empty.includes('Season standings will appear here as league members join.'),
   );
   assert.equal(empty.includes('All ranked members are shown'), false);
+});
+
+void test('chasing pack defaults to exactly the next three and expands/collapses remaining authoritative rows inline', () => {
+  const rows = [
+    ...props.standings,
+    ...[6, 7, 8, 9].map((rank) => ({
+      id: `member-${rank}`,
+      name: `Member ${rank}`,
+      rank,
+      points: 0,
+      fantasyPoints: 123.45,
+    })),
+  ];
+  const input = { standings: rows, viewerId: 'member-9' };
+  const getRows = (tree: Element) =>
+    elements(tree)
+      .filter((node) => node.type === 'tr')
+      .slice(1);
+  const initial = render(input);
+  assert.deepEqual(
+    getRows(initial).map((row) => content(row).slice(0, 2)),
+    ['#4', '#5', '#6'],
+  );
+  assert.ok(content(initial).includes('Your season position: #9'));
+  const toggle = elements(initial).find(
+    (node) => node.props['aria-controls'] === 'overview-standings-rows',
+  )!;
+  assert.equal(toggle.props['aria-expanded'], false);
+  click(initial, 'Show all standings');
+  const expanded = render(input, true);
+  assert.equal(getRows(expanded).length, 6);
+  assert.ok(getRows(expanded).at(-1)?.props.className === 'viewerRow');
+  assert.equal(
+    elements(expanded).find((node) => node.props['aria-controls'])?.props[
+      'aria-expanded'
+    ],
+    true,
+  );
+  click(expanded, 'Show fewer');
+  assert.equal(getRows(render(input, true)).length, 3);
+  assert.equal(
+    getRows(render({ ...input, initiallyExpanded: true })).length,
+    6,
+  );
 });

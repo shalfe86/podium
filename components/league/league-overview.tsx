@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { GameSummary } from '@/lib/contracts/contest';
 import type { LeagueView } from '@/lib/features/leagues/league-navigation';
 import type { OverviewEntrySummary } from '@/lib/features/leagues/overview-entry';
@@ -20,9 +21,11 @@ export interface LeagueOverviewProps {
     name: string;
     rank: number;
     points: number;
+    fantasyPoints: number;
   }[];
   games: readonly GameSummary[];
   onNavigate: (view: LeagueView) => void;
+  initiallyExpanded?: boolean;
 }
 
 function kickoffDay(kickoff: string): string | null {
@@ -64,17 +67,12 @@ export function LeagueOverview({
   standings,
   games,
   onNavigate,
+  initiallyExpanded = false,
 }: LeagueOverviewProps) {
   const ownStanding = standings.find((standing) => standing.id === viewerId);
-  // Continue the supplied season ordering below the podium, without repeating leaders.
-  const preview = standings.filter((standing) => standing.rank > 3).slice(0, 3);
-  if (
-    ownStanding &&
-    ownStanding.rank > 3 &&
-    !preview.some((standing) => standing.id === viewerId)
-  ) {
-    preview.push(ownStanding);
-  }
+  const [expanded, setExpanded] = useState(initiallyExpanded);
+  const remaining = standings.filter((standing) => standing.rank > 3);
+  const preview = expanded ? remaining : remaining.slice(0, 3);
   const result = entry?.result;
   const upcomingGames = games.filter((game) => game.status === 'upcoming');
   const upcomingDay = upcomingGames.length
@@ -125,22 +123,89 @@ export function LeagueOverview({
             <h2 id="overview-podium-title">Current Podium</h2>
             <p>{season} season · Finalized weeks only</p>
           </div>
-          <button
-            className={styles.textAction}
-            type="button"
-            onClick={() => onNavigate('standings')}
-          >
-            Full standings
-          </button>
         </div>
         <LeaguePodium standings={standings} viewerId={viewerId} />
-        {ownStanding && (
-          <p className={styles.seasonPosition}>
-            Your season position: #{ownStanding.rank} · {ownStanding.points}{' '}
-            <abbr title="Podium Points">PP</abbr>
+      </section>
+
+      <section
+        className={styles.section}
+        aria-labelledby="overview-standings-title"
+      >
+        <div className={styles.sectionHeading}>
+          <div>
+            <h2 id="overview-standings-title">The chasing pack</h2>
+            <p>{season} · Finalized weeks only</p>
+          </div>
+          {remaining.length > 3 && (
+            <button
+              type="button"
+              className={styles.textAction}
+              aria-expanded={expanded}
+              aria-controls="overview-standings-rows"
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? 'Show fewer' : 'Show all standings'}
+            </button>
+          )}
+        </div>
+        {preview.length ? (
+          <table
+            className={styles.standings}
+            aria-label={
+              expanded
+                ? 'Full standings below podium'
+                : 'Season standings preview'
+            }
+          >
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Member</th>
+                <th scope="col">
+                  <abbr title="Podium Points">PP</abbr>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="overview-standings-rows">
+              {preview.map((standing) => (
+                <tr
+                  key={standing.id}
+                  className={
+                    standing.id === viewerId ? styles.viewerRow : undefined
+                  }
+                >
+                  <td>#{standing.rank}</td>
+                  <th scope="row">
+                    <span className={styles.standingName}>{standing.name}</span>
+                    {standing.id === viewerId && (
+                      <span className={styles.you}>You</span>
+                    )}
+                    <span
+                      className={styles.standingFantasy}
+                      aria-label={`${standing.fantasyPoints.toFixed(2)} fantasy points`}
+                    >
+                      {standing.fantasyPoints.toFixed(2)} FP
+                    </span>
+                  </th>
+                  <td>{standing.points}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className={styles.empty}>
+            {standings.length
+              ? 'All ranked members are shown on the podium above.'
+              : 'Season standings will appear as league members join.'}
           </p>
         )}
       </section>
+      {ownStanding && (
+        <p className={styles.seasonPosition}>
+          Your season position: #{ownStanding.rank} · {ownStanding.points}{' '}
+          <abbr title="Podium Points">PP</abbr>
+        </p>
+      )}
 
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
@@ -255,59 +320,6 @@ export function LeagueOverview({
               )}
             </div>
           </section>
-
-          <section
-            className={styles.section}
-            aria-labelledby="overview-standings-title"
-          >
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2 id="overview-standings-title">The chasing pack</h2>
-                <p>{season} · Finalized weeks only</p>
-              </div>
-            </div>
-            {preview.length ? (
-              <table
-                className={styles.standings}
-                aria-label="Season standings preview"
-              >
-                <thead>
-                  <tr>
-                    <th scope="col">Rank</th>
-                    <th scope="col">Member</th>
-                    <th scope="col">
-                      <abbr title="Podium Points">PP</abbr>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.map((standing) => (
-                    <tr
-                      key={standing.id}
-                      className={
-                        standing.id === viewerId ? styles.viewerRow : undefined
-                      }
-                    >
-                      <td>#{standing.rank}</td>
-                      <th scope="row">
-                        {standing.name}
-                        {standing.id === viewerId && (
-                          <span className={styles.you}>You</span>
-                        )}
-                      </th>
-                      <td>{standing.points}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className={styles.empty}>
-                {standings.length
-                  ? 'All ranked members are shown on the podium above.'
-                  : 'Season standings will appear as league members join.'}
-              </p>
-            )}
-          </section>
         </div>
 
         <aside
@@ -380,7 +392,7 @@ export function LeagueOverview({
             </p>
             <div className={styles.linkRows}>
               <button type="button" onClick={() => onNavigate('history')}>
-                Results &amp; history <span aria-hidden="true">→</span>
+                Finished weeks <span aria-hidden="true">→</span>
               </button>
               <button type="button" onClick={() => onNavigate('members')}>
                 League members <span aria-hidden="true">→</span>

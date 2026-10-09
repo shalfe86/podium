@@ -10,7 +10,7 @@ export interface WeekResultsProps {
   members: readonly { userId: string; name: string }[];
   results: readonly ContestResult[];
   loaded: boolean;
-  onBack: () => void;
+  onBack?: () => void;
   onCompare: (userId: string) => void;
 }
 
@@ -36,9 +36,11 @@ export function WeekResults({
         <h2 id="week-results-title">Week {week} Results</h2>
         <span className={styles.final}>Final</span>
       </div>
-      <button className={styles.back} type="button" onClick={onBack}>
-        ← Back to weekly history
-      </button>
+      {onBack && (
+        <button className={styles.back} type="button" onClick={onBack}>
+          ← Back to weekly history
+        </button>
+      )}
       {!loaded ? (
         <output className={styles.empty}>Loading Week {week} results…</output>
       ) : (

@@ -5,6 +5,10 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import {
   createLeagueNavigation,
+  createLeagueAccountNavigation,
+  resolveLeagueDestination,
+  leagueDestinationHref,
+  selectFinishedWeek,
   groupLeagueNavigation,
   isLeagueDestinationActive,
   resolveLeagueView,
@@ -22,31 +26,17 @@ void test('mobile primaries are Overview, Lineup and Game Day; secondary destina
   );
   assert.deepEqual(
     groups.more.map((item) => item.id),
-    [
-      'standings',
-      'history',
-      'members',
-      'profile',
-      'schedule',
-      'switch',
-      'signout',
-    ],
+    ['members', 'schedule'],
   );
   assert.deepEqual(
     groups.desktop.map((item) => item.label),
-    ['Overview', 'Lineup', 'Game Day', 'Standings', 'Results', 'Members'],
+    ['Overview', 'Lineup', 'Game Day'],
   );
   assert.equal(new Set(items.map((item) => item.id)).size, items.length);
 });
 
 void test('existing destination and account links retain their query meanings', () => {
-  for (const view of [
-    'live',
-    'lineup',
-    'standings',
-    'history',
-    'members',
-  ] as const) {
+  for (const view of ['live', 'lineup', 'members'] as const) {
     assert.equal(resolveLeagueView(view), view);
     assert.equal(
       items.find((item) => item.view === view)?.href,
@@ -54,15 +44,26 @@ void test('existing destination and account links retain their query meanings', 
     );
   }
   assert.equal(
-    items.find((item) => item.id === 'profile')?.href,
+    createLeagueAccountNavigation('league').find(
+      (item) => item.id === 'profile',
+    )?.href,
     '/profile?league=league',
   );
   assert.equal(
     items.find((item) => item.id === 'schedule')?.href,
     '/schedule?league=league',
   );
-  assert.equal(items.find((item) => item.id === 'switch')?.href, '/leagues');
-  assert.equal(items.find((item) => item.id === 'signout')?.action, 'signout');
+  assert.equal(
+    createLeagueAccountNavigation('league').find((item) => item.id === 'switch')
+      ?.href,
+    '/leagues',
+  );
+  assert.equal(
+    createLeagueAccountNavigation('league').find(
+      (item) => item.id === 'signout',
+    )?.action,
+    'signout',
+  );
 });
 
 void test('Overview is the default independent destination; Game Day keeps the live view mapping', () => {
@@ -112,8 +113,6 @@ void test('each view has one active destination; commissioner shortcut never pro
     'overview',
     'lineup',
     'live',
-    'standings',
-    'history',
     'members',
   ] as LeagueView[]) {
     assert.deepEqual(
@@ -132,7 +131,9 @@ void test('link construction keeps identifiers encoded without changing their va
     '/leagues/league%2Fwith%20spaces?view=overview',
   );
   assert.equal(
-    encoded.find((item) => item.id === 'profile')?.href,
+    createLeagueAccountNavigation('league/with spaces').find(
+      (item) => item.id === 'profile',
+    )?.href,
     '/profile?league=league%2Fwith%20spaces',
   );
 });
@@ -167,11 +168,18 @@ function presentation(path: string): Record<string, Component> {
       return { jsx, jsxs: jsx, Fragment: fragment };
     if (name === 'react')
       return {
+        useEffect: () => {},
         useState: (value: boolean) => [
           value,
           (next: boolean) => stateChanges.push(next),
         ],
       };
+    if (name === 'next/image') return { __esModule: true, default: 'img' };
+    if (name === '@/lib/supabase/browser') return { browserClient: () => ({}) };
+    if (name === '@/lib/features/profile/profile-settings')
+      return { loadProfileAvatar: () => Promise.resolve('') };
+    if (name === './league-account-control')
+      return presentation('components/league/league-account-control.tsx');
     if (name === 'next/link') return { __esModule: true, default: 'a' };
     if (name.endsWith('.module.css'))
       return {
@@ -184,7 +192,11 @@ function presentation(path: string): Record<string, Component> {
         { get: () => (props: Record<string, unknown>) => jsx('svg', props) },
       );
     if (name === '@/lib/features/leagues/league-navigation')
-      return { groupLeagueNavigation, isLeagueDestinationActive };
+      return {
+        groupLeagueNavigation,
+        isLeagueDestinationActive,
+        createLeagueAccountNavigation,
+      };
     if (name === './league-navigation')
       return presentation('components/league/league-navigation.tsx');
     if (name === '@/components/ui/page-header')
@@ -245,7 +257,7 @@ void test('navigation output uses labeled landmarks, active semantics, and hidde
     tree
       .filter((node) => node.type === 'nav')
       .map((node) => node.props['aria-label']),
-    ['Sunday League destinations', 'League and account options'],
+    ['Sunday League destinations', 'More league options'],
   );
   const selected = tree.filter(
     (node) => node.type === 'a' && node.props['aria-current'] === 'page',
@@ -264,7 +276,7 @@ void test('More indicates a secondary active view and closes after destination s
   const tree = elements(
     navigation.LeagueMobileNavigation({
       items,
-      active: 'history',
+      active: 'members',
       leagueName: 'Sunday League',
       onSignOut: () => {},
     }),
@@ -280,7 +292,7 @@ void test('More indicates a secondary active view and closes after destination s
   );
   const link = tree.find(
     (node) =>
-      node.type === 'a' && node.props.href === '/leagues/league?view=history',
+      node.type === 'a' && node.props.href === '/leagues/league?view=members',
   );
   assert.ok(link);
   (link.props.onClick as () => void)();
@@ -304,7 +316,9 @@ void test('More indicates a secondary active view and closes after destination s
 });
 
 void test('sign-out stays an explicit callback and remains disabled during a pending mutation', () => {
-  const item = items.find((item) => item.id === 'signout')!;
+  const item = createLeagueAccountNavigation('league').find(
+    (item) => item.id === 'signout',
+  )!;
   let calls = 0;
   const props = {
     item,
@@ -333,7 +347,8 @@ void test('shell frames children and feedback with one main, destination title a
       name: 'Sunday League',
       active: 'overview',
       items,
-      connection: 'Connected',
+      leagueId: 'league',
+      account: { userId: 'viewer', name: 'Sunday Member', avatarPath: null },
       header: {
         title: 'Overview',
         eyebrow: 'Sunday League · 2026',
@@ -410,5 +425,71 @@ void test('shared feedback retains status versus error announcements and caller-
   assert.equal(
     elements(feedback.FeedbackState({ children: 'Loading' }))[0].props.role,
     'status',
+  );
+});
+
+void test('legacy standings/history aliases and deep finished identity preserve intent without visible destinations', () => {
+  assert.equal(resolveLeagueView('standings'), 'standings');
+  assert.equal(resolveLeagueView('history'), 'history');
+  assert.equal(resolveLeagueDestination('standings').view, 'overview');
+  assert.equal(resolveLeagueDestination('standings').expandedStandings, true);
+  assert.equal(resolveLeagueDestination('history').view, 'live');
+  assert.equal(resolveLeagueDestination('history').gameDayMode, 'finished');
+  assert.equal(
+    leagueDestinationHref('league', 'standings'),
+    '/leagues/league?view=overview&standings=all',
+  );
+  assert.equal(
+    leagueDestinationHref('league', 'history', 'week-3'),
+    '/leagues/league?view=live&mode=finished&slate=week-3',
+  );
+  const weeks = [
+    { id: 'first', status: 'final', week: 1 },
+    { id: 'fourth', status: 'final', week: 4 },
+    { id: 'fifth', status: 'upcoming', week: 5 },
+  ];
+  assert.equal(selectFinishedWeek(weeks, 'first')?.id, 'first');
+  assert.equal(selectFinishedWeek(weeks, 'fifth')?.id, 'fourth');
+  assert.equal(selectFinishedWeek(weeks, 'missing')?.id, 'fourth');
+  assert.equal(selectFinishedWeek([], ''), null);
+  assert.deepEqual(
+    items.map((item) => item.id),
+    ['overview', 'lineup', 'live', 'members', 'schedule'],
+  );
+});
+void test('healthy shell exposes account control instead of Connected and account owns switch/sign-out', () => {
+  const shell = presentation('components/league/league-shell.tsx');
+  const tree = elements(
+    shell.LeagueShell({
+      leagueId: 'league',
+      name: 'League',
+      active: 'overview',
+      items,
+      header: { title: 'Overview' },
+      account: { userId: 'viewer', name: 'Sunday Member', avatarPath: null },
+      onSignOut: () => {},
+    }),
+  );
+  assert.equal(text(tree).includes('Connected'), false);
+  const trigger = tree.find(
+    (node) =>
+      node.props['aria-label'] === 'Open account menu for Sunday Member',
+  );
+  assert.ok(trigger);
+  assert.equal(text(trigger), 'SM');
+  assert.ok(
+    tree.some(
+      (node) =>
+        node.type === 'a' && node.props.href === '/profile?league=league',
+    ),
+  );
+  assert.equal(
+    createLeagueAccountNavigation('league').filter(
+      (item) => item.id === 'signout',
+    ).length,
+    1,
+  );
+  assert.ok(
+    !items.some((item) => ['profile', 'signout', 'switch'].includes(item.id)),
   );
 });

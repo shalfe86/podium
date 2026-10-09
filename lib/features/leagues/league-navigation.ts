@@ -1,3 +1,5 @@
+import { resolveFinalizedHistorySlates } from './period-selection';
+
 /** Presentation destinations only. Selected contest/period ownership stays separate. */
 export type LeagueView =
   | 'overview'
@@ -79,25 +81,6 @@ export function createLeagueNavigation(
       href: `${base}?view=live`,
     },
     {
-      id: 'standings',
-      view: 'standings',
-      label: 'Standings',
-      icon: 'standings',
-      group: 'destination',
-      mobile: 'more',
-      href: `${base}?view=standings`,
-    },
-    // Results remains the existing finalized weekly-history destination.
-    {
-      id: 'history',
-      view: 'history',
-      label: 'Results',
-      icon: 'history',
-      group: 'destination',
-      mobile: 'more',
-      href: `${base}?view=history`,
-    },
-    {
       id: 'members',
       view: 'members',
       label: 'Members',
@@ -119,20 +102,70 @@ export function createLeagueNavigation(
         ]
       : []),
     {
-      id: 'profile',
-      label: 'Your profile',
-      icon: 'profile',
-      group: 'utility',
-      mobile: 'more',
-      href: `/profile?league=${encodeURIComponent(leagueId)}`,
-    },
-    {
       id: 'schedule',
       label: 'NFL schedule',
       icon: 'schedule',
       group: 'utility',
       mobile: 'more',
       href: `/schedule?league=${encodeURIComponent(leagueId)}`,
+    },
+  ];
+}
+
+export function groupLeagueNavigation(items: readonly LeagueNavigationItem[]) {
+  return {
+    desktop: items.filter((item) => item.mobile === 'primary'),
+    utility: items.filter((item) => item.mobile === 'more'),
+    primary: items.filter((item) => item.mobile === 'primary'),
+    more: items.filter((item) => item.mobile === 'more'),
+  };
+}
+
+export function isLeagueDestinationActive(
+  item: LeagueNavigationItem,
+  active: LeagueView,
+) {
+  return item.view === active;
+}
+
+export type GameDayMode = 'current' | 'finished';
+
+/** Old query destinations remain aliases; they do not create competing data scopes. */
+export function resolveLeagueDestination(view: LeagueView) {
+  return {
+    view: (view === 'standings'
+      ? 'overview'
+      : view === 'history'
+        ? 'live'
+        : view) as LeagueView,
+    expandedStandings: view === 'standings',
+    gameDayMode: (view === 'history' ? 'finished' : 'current') as GameDayMode,
+  };
+}
+
+export function leagueDestinationHref(
+  leagueId: string,
+  view: LeagueView,
+  slateId?: string,
+) {
+  const base = `/leagues/${encodeURIComponent(leagueId)}`;
+  if (view === 'standings') return `${base}?view=overview&standings=all`;
+  if (view === 'history')
+    return `${base}?view=live&mode=finished${slateId ? `&slate=${encodeURIComponent(slateId)}` : ''}`;
+  return `${base}?view=${view}`;
+}
+
+export function createLeagueAccountNavigation(
+  leagueId: string,
+): LeagueNavigationItem[] {
+  return [
+    {
+      id: 'profile',
+      label: 'Profile / Account',
+      icon: 'profile',
+      group: 'utility',
+      mobile: 'more',
+      href: `/profile?league=${encodeURIComponent(leagueId)}`,
     },
     {
       id: 'switch',
@@ -153,18 +186,12 @@ export function createLeagueNavigation(
   ];
 }
 
-export function groupLeagueNavigation(items: readonly LeagueNavigationItem[]) {
-  return {
-    desktop: items.filter((item) => item.group === 'destination'),
-    utility: items.filter((item) => item.group === 'utility'),
-    primary: items.filter((item) => item.mobile === 'primary'),
-    more: items.filter((item) => item.mobile === 'more'),
-  };
-}
-
-export function isLeagueDestinationActive(
-  item: LeagueNavigationItem,
-  active: LeagueView,
-) {
-  return item.view === active;
+/** Keep finalized ordering; explicit historical identity wins only when it is final. */
+export function selectFinishedWeek<
+  T extends { id: string; status: string; week: number },
+>(weeks: readonly T[], requestedId: string) {
+  const finished = resolveFinalizedHistorySlates(weeks);
+  return (
+    finished.find((week) => week.id === requestedId) ?? finished[0] ?? null
+  );
 }

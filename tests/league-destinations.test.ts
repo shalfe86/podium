@@ -82,6 +82,7 @@ const names = [
   'active',
   'selectedLineup',
   'comparingOpponent',
+  'finishedWeeks',
   'ownLineup',
   'ownScore',
   'selectedScore',
@@ -232,6 +233,7 @@ function render(view: string, overrides: Record<string, unknown> = {}) {
     active: { week: 4 },
     selectedLineup: null,
     comparingOpponent: false,
+    finishedWeeks: false,
     ownLineup: null,
     ownScore: 0,
     selectedScore: 0,
@@ -496,4 +498,17 @@ void test('Results drill-in keeps selected final week and Back inside the histor
       'Weekly history',
     ),
   );
+});
+
+void test('Finished Weeks comparison uses final context without changing authorized roster access', () => {
+  const tree = render('comparison', { finishedWeeks: true });
+  assert.ok(content(tree).includes('My final roster'));
+  assert.ok(content(tree).includes('Final fantasy points'));
+  assert.equal(content(tree).includes('Live fantasy points'), false);
+  const opponent = render('comparison', {
+    finishedWeeks: true,
+    comparingOpponent: true,
+    selectedLineup: { name: 'Member', playerIds: [] },
+  });
+  assert.ok(content(opponent).includes('Final matchup · Member'));
 });

@@ -15,12 +15,17 @@ import { LeagueOverview } from '@/components/league/league-overview';
 import destinationStyles from '@/components/league/league-destinations.module.css';
 import dialogStyles from '@/components/league/league-dialogs.module.css';
 import { WeekResults } from '@/components/league/week-results';
+import { GameDayModeSelector } from '@/components/game-day/game-day-mode-selector';
 import { GameDay } from '@/components/game-day/game-day';
 import { toGameDayViewModel } from '@/lib/features/game-day/game-day-view-model';
 import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
 import { FeedbackState } from '@/components/ui/feedback-state';
 import {
   createLeagueNavigation,
+  resolveLeagueDestination,
+  leagueDestinationHref,
+  selectFinishedWeek,
+  type GameDayMode,
   isGameDayDestination,
   type LeagueView,
 } from '@/lib/features/leagues/league-navigation';
@@ -142,6 +147,9 @@ const playerStatLabels: Partial<Record<keyof Player['stats'], string>> = {
 export function ConnectedLeague(props: {
   leagueId: string;
   initialTab?: LeagueTab;
+  initialGameDayMode?: GameDayMode;
+  initialSlateId?: string;
+  initiallyExpandedStandings?: boolean;
 }) {
   return <ConnectedLeagueView key={props.leagueId} {...props} />;
 }
@@ -149,17 +157,29 @@ export function ConnectedLeague(props: {
 function ConnectedLeagueView({
   leagueId,
   initialTab = 'overview',
+  initialGameDayMode = 'current',
+  initialSlateId = '',
+  initiallyExpandedStandings = false,
 }: {
   leagueId: string;
   initialTab?: LeagueTab;
+  initialGameDayMode?: GameDayMode;
+  initialSlateId?: string;
+  initiallyExpandedStandings?: boolean;
 }) {
   const router = useRouter();
-  const tab = initialTab;
+  const destination = resolveLeagueDestination(initialTab);
+  const tab = destination.view;
+  const finishedWeeks = tab === 'live' && (
+    destination.gameDayMode === 'finished' || initialGameDayMode === 'finished'
+  );
+  const expandStandings = destination.expandedStandings || initiallyExpandedStandings;
   const gameDay = isGameDayDestination(tab);
   const setTab = (next: LeagueTab) =>
-    router.push(`/leagues/${encodeURIComponent(leagueId)}?view=${next}`, {
-      scroll: false,
-    });
+    router.push(
+      leagueDestinationHref(leagueId, next, next === 'history' && active?.status === 'final' ? slate : undefined),
+      { scroll: false },
+    );
   const {
     data,
     refresh: load,
@@ -169,12 +189,13 @@ function ConnectedLeagueView({
     `/api/league?id=${encodeURIComponent(leagueId)}`,
   );
   const [chosenSlate, setSlate] = useState('');
+  const finishedSelection = selectFinishedWeek(data?.slates ?? [], initialSlateId || chosenSlate);
   const viewContexts = resolveLeagueViewContexts(
     data ? { leagueId, season: data.league.current_season } : null,
     data?.slates.map(item => ({
       slateId: item.id, week: item.week, status: item.status, firstKickoff: item.lock_at,
     })) ?? [],
-    chosenSlate,
+    finishedWeeks ? (finishedSelection?.id ?? '') : chosenSlate,
     data?.activeSlateId ?? null,
   );
   const slate = viewContexts.selected?.slateId ?? '';
@@ -562,14 +583,21 @@ function ConnectedLeagueView({
       )
     : null;
   const navigation = createLeagueNavigation(leagueId, commissioner);
-  const pageTitle = navigation.find((item) => item.view === tab)?.label ?? 'Overview';
+  const pageTitle = tab === 'live' ? 'Game Day' : navigation.find((item) => item.view === tab)?.label ?? 'Overview';
+  const ownProfile = data?.members.find(member => member.user_id === data.userId)?.profiles;
+  const account = data ? {
+    userId: data.userId,
+    name: ownProfile?.display_name ?? 'Your account',
+    avatarPath: ownProfile?.avatar_url ?? null,
+  } : undefined;
   if (!data)
     return (
       <LeagueShell
         name="Your league"
         active={tab}
         items={navigation}
-        connection={connection}
+        leagueId={leagueId}
+        account={account}
         header={{ title: pageTitle, subtitle: 'Your private league' }}
         busy
         onSignOut={onSignOut}
@@ -599,7 +627,8 @@ function ConnectedLeagueView({
       name={data.league.name}
       active={tab}
       items={navigation}
-      connection={connection}
+      leagueId={leagueId}
+      account={account}
       busy={busy}
       onSignOut={onSignOut}
       header={{
@@ -607,27 +636,29 @@ function ConnectedLeagueView({
         eyebrow: tab === 'overview' || tab === 'lineup'
           ? `${data.league.current_season} SEASON`
           : `${data.league.name} · ${data.league.current_season} SEASON`,
-        status: (tab === 'overview' || gameDay) && active ? (
+        status: finishedWeeks ? undefined : (tab === 'overview' || gameDay) && active ? (
           phase === 'final' ? 'Final' : phase === 'live' ? 'Live' : 'Upcoming'
         ) : undefined,
-        subtitle: gameDay
+        subtitle: finishedWeeks ? 'Completed competitions · Final results' : gameDay
           ? active
             ? `Week ${active.week} · ${active.status === 'final' ? 'Historical contest' : 'Selected contest'} · ${data.members.length} members`
             : 'No slate has been published for this season yet.'
           : active
             ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET`
             : 'No slate has been published for this season yet.',
-        actions: data.slates.length ? (
+        actions: (finishedWeeks ? completedWeeks?.length : data.slates.length) ? (
           <div className="week-controls">
             <label className={destinationStyles.weekControl}>
-              <span className={destinationStyles.srOnly}>Week</span>
+              <span className={destinationStyles.srOnly}>{finishedWeeks ? 'Finished week' : 'Week'}</span>
               <select
                 className="input"
                 value={slate}
                 disabled={busy}
-                onChange={(e) => setSlate(e.target.value)}
+                onChange={(e) => finishedWeeks
+                  ? router.push(leagueDestinationHref(leagueId, 'history', e.target.value), { scroll: false })
+                  : setSlate(e.target.value)}
               >
-                {data.slates.map((weekOption) => (
+                {(finishedWeeks ? completedWeeks ?? [] : data.slates).map((weekOption) => (
                   <option key={weekOption.id} value={weekOption.id}>
                     Week {weekOption.week} · {weekOption.status}
                   </option>
@@ -666,7 +697,7 @@ function ConnectedLeagueView({
               Showing the last available update. {leagueError || contestError}
             </FeedbackState>
           )}
-          {connection !== 'Connected' && (
+          {!finishedWeeks && connection !== 'Connected' && (
             <FeedbackState tone="warning">
               {connection}. Scores may be behind; automatic checks continue every
               minute.
@@ -753,6 +784,8 @@ function ConnectedLeagueView({
         ))}
       {tab === 'overview' && (
         <LeagueOverview
+          key={`overview-${expandStandings}`}
+          initiallyExpanded={expandStandings}
           season={data.league.current_season}
           week={active?.week ?? null}
           phase={phase}
@@ -770,14 +803,31 @@ function ConnectedLeagueView({
           onNavigate={setTab}
         />
       )}
-      {gameDay && gameDayModel && (
+      {gameDay && (
+        <GameDayModeSelector
+          mode={finishedWeeks ? 'finished' : 'current'}
+          onChange={mode => setTab(mode === 'finished' ? 'history' : 'live')}
+        />
+      )}
+      {gameDay && finishedWeeks && (finishedSelection ? (
+        <WeekResults
+          week={finishedSelection.week}
+          slateId={finishedSelection.id}
+          viewerId={data.userId}
+          members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name }))}
+          results={contestResponse?.results ?? []}
+          loaded={contestResponse?.context.slateId === finishedSelection.id}
+          onCompare={setMember}
+        />
+      ) : <FeedbackState>No finished weeks yet. Final results will appear here.</FeedbackState>)}
+      {gameDay && !finishedWeeks && gameDayModel && (
         <GameDay
           model={gameDayModel}
           live={liveResource.data}
           connection={connection}
           refreshing={liveResource.refreshing}
           onLineup={() => setTab('lineup')}
-          onResults={() => { setHistoryDetailId(slate); setTab('history'); }}
+          onResults={() => setTab('history')}
           onStandings={() => setTab('standings')}
           onMember={setMember}
           onPlayer={setStatPlayerId}
@@ -1245,11 +1295,11 @@ function ConnectedLeagueView({
         <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>
             {comparingOpponent
-              ? `Live matchup · ${selectedLineup?.name ?? 'Opponent'}`
-              : 'My live roster'}
+              ? `${finishedWeeks ? 'Final' : 'Live'} matchup · ${selectedLineup?.name ?? 'Opponent'}`
+              : finishedWeeks ? 'My final roster' : 'My live roster'}
           </DialogTitle>
           <DialogDescription>
-            Week {active?.week} · Live fantasy points
+            Week {active?.week} · {finishedWeeks ? 'Final' : 'Live'} fantasy points
           </DialogDescription>
           <div className="modal-roster live-comparison">
             {(!selectedLineup || (comparingOpponent && !ownLineup)) && (

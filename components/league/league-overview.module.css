@@ -198,6 +198,19 @@
 .standings tbody th {
   font-weight: 600;
 }
+.standingName { vertical-align: middle; }
+.standingFantasy {
+  display: block;
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+  margin-top: var(--podium-space-1);
+}
+.overview > .section { margin-bottom: var(--podium-space-3); }
+.overview > .seasonPosition {
+  margin-bottom: var(--podium-space-4);
+  color: var(--podium-text-primary);
+}
 .viewerRow {
   background: var(--podium-surface-raised);
 }

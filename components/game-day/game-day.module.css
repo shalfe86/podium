@@ -451,6 +451,35 @@
 }
 
 /* The fantasy race leads; supporting game context stays compact. */
+.modeSelector {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  display: inline-flex;
+  gap: var(--podium-space-1);
+  border-bottom: 1px solid var(--podium-divider);
+  margin: 0 0 var(--podium-space-3);
+  max-width: 100%;
+}
+.modeSelector button {
+  min-height: var(--podium-control-height);
+  padding: var(--podium-space-2) var(--podium-space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--podium-text-secondary);
+  font: inherit;
+  font-size: var(--podium-type-navigation);
+  cursor: pointer;
+}
+.modeSelector button[aria-pressed='true'] {
+  border-bottom-color: var(--podium-accent);
+  color: var(--podium-text-primary);
+}
+.modeSelector button:focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 2px;
+}
 .leaderboard thead th {
   white-space: nowrap;
 }
