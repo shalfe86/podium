@@ -74,6 +74,12 @@ create policy leagues_read on public.leagues for select to authenticated using(p
 create policy members_read on public.league_members for select to authenticated using(private.is_member(league_id));
 create policy invites_read on public.league_invites for select to authenticated using(exists(select 1 from public.leagues l where l.id=league_id and l.commissioner_id=(select auth.uid())));
 do $$declare t text;begin foreach t in array array['nfl_teams','nfl_players','fantasy_scoring_rules','slates','games','weekly_player_salaries','player_game_stats','live_events'] loop execute format('create policy sports_read on public.%I for select to authenticated using ((select auth.uid()) is not null)',t);end loop;foreach t in array array['weekly_point_distributions','weekly_participants','weekly_results','scoring_audit'] loop execute format('create policy league_read on public.%I for select to authenticated using (private.is_member(league_id))',t);end loop;end$$;
+-- Audit history includes unrevealed and previously replaced submission picks.
+-- Match the forward scoring_audit_server_only migration without changing server writes.
+drop policy if exists league_read on public.scoring_audit;
+revoke all privileges on table public.scoring_audit from public, anon, authenticated;
+revoke select (id, league_id, slate_id, actor_id, action, revision, detail, created_at)
+  on table public.scoring_audit from public, anon, authenticated;
 create policy lineup_read on public.lineups for select to authenticated using(private.is_member(league_id) and (user_id=(select auth.uid()) or exists(select 1 from public.slates s where s.id=slate_id and s.lock_at<=now())));
 create policy picks_read
 on public.lineup_players

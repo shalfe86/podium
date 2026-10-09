@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import type { PGlite } from '@electric-sql/pglite';
 import { testDatabase } from './helpers/database';
 import type { Position } from '../lib/domain/types';
@@ -901,31 +902,152 @@ for (const mode of ['canonical', 'migrations'] as const) {
     );
 
     await t.test(
-      'opponent cannot read pre-reveal submission identities from audit detail',
-      {
-        todo: 'Unresolved scoring_audit grant/RLS exposes hidden submission detail; requires a separate privacy fix',
-      },
+      'audit detail is server-only for owners, opponents, nonmembers, and anonymous clients',
       async () => {
         const f = await fixture(db);
         await f.submit();
+        const replacement = [...f.picks];
+        replacement[3] = f.replacements.WR;
+        await f.submit(replacement);
+        const saved = await savedSubmission(db, f.slate);
+        assert.equal(
+          saved.audits.length,
+          2,
+          'Old submission history remains stored',
+        );
+        const readAudit = () =>
+          db.query(
+            `select detail from scoring_audit where league_id=$1 and slate_id=$2`,
+            [f.league, f.slate],
+          );
+        await db.exec('set role authenticated');
+        try {
+          for (const actor of [owner, member, outsider]) {
+            await db.query(
+              "select set_config('request.jwt.claim.sub',$1,false)",
+              [actor],
+            );
+            await assert.rejects(
+              readAudit(),
+              /permission denied for table scoring_audit/,
+            );
+          }
+        } finally {
+          await db.exec('reset role');
+        }
+        await f.startEarly();
         await db.exec('set role authenticated');
         try {
           await db.query(
             "select set_config('request.jwt.claim.sub',$1,false)",
             [member],
           );
-          const audits = await db.query(
-            `select id from scoring_audit where league_id=$1 and slate_id=$2
-              and action='lineup_submitted' and detail ? 'player_ids'`,
-            [f.league, f.slate],
-          );
-          assert.equal(
-            audits.rows.length,
-            0,
-            'Hidden player identities must not be readable through audit detail',
+          await assert.rejects(
+            readAudit(),
+            /permission denied for table scoring_audit/,
           );
         } finally {
           await db.exec('reset role');
+        }
+        await db.exec('set role anon');
+        try {
+          await assert.rejects(
+            readAudit(),
+            /permission denied for table scoring_audit/,
+          );
+        } finally {
+          await db.exec('reset role');
+        }
+        assert.deepEqual(
+          (await savedSubmission(db, f.slate)).audits,
+          saved.audits,
+        );
+      },
+    );
+
+    await t.test(
+      'service-role submission, settings, finalization, and correction still persist audit history',
+      async () => {
+        const f = await fixture(db);
+        await db.exec('set role service_role');
+        try {
+          await f.submit();
+          await db.query('select configure_league($1,$2,$3,0.25,10)', [
+            owner,
+            f.league,
+            'Verified settings',
+          ]);
+          await f.startEarly();
+          await f.backdateSubmission();
+          await db.query('select lock_slate($1)', [f.slate]);
+          await db.query("update games set status='final' where slate_id=$1", [
+            f.slate,
+          ]);
+          await db.query('select persist_results($1,$2,0,$3,true,$4)', [
+            f.league,
+            f.slate,
+            JSON.stringify([{ id: owner, score: 110, tied: false }]),
+            owner,
+          ]);
+          await db.query('select adjust_score($1,$2,$3,$4,5,$5)', [
+            owner,
+            f.league,
+            f.slate,
+            owner,
+            'Verified commissioner correction',
+          ]);
+          const audits = (
+            await db.query<{ action: string }>(
+              'select action from scoring_audit where league_id=$1 order by id',
+              [f.league],
+            )
+          ).rows;
+          assert.deepEqual(
+            audits.map(({ action }) => action),
+            [
+              'lineup_submitted',
+              'settings_updated',
+              'week_finalized',
+              'score_adjusted',
+            ],
+          );
+        } finally {
+          await db.exec('reset role');
+        }
+      },
+    );
+
+    await t.test(
+      'audit lockdown removes PUBLIC and column grants and safely reapplies',
+      async () => {
+        // Model older hosted default grants, including a separate column grant
+        // that a table-level REVOKE alone would leave reachable through PUBLIC.
+        await db.exec(`
+        grant all on public.scoring_audit to anon, authenticated;
+        grant select(detail) on public.scoring_audit to public;
+        create policy league_read on public.scoring_audit for select to authenticated
+          using (private.is_member(league_id));
+      `);
+        const migration = await readFile(
+          new URL(
+            '../supabase/migrations/20261009194159_scoring_audit_server_only.sql',
+            import.meta.url,
+          ),
+          'utf8',
+        );
+        await db.exec(migration);
+        await db.exec(migration);
+        for (const role of ['anon', 'authenticated']) {
+          const access = (
+            await db.query<{ table_read: boolean; column_read: boolean }>(
+              `
+          select has_table_privilege($1,'public.scoring_audit','SELECT') table_read,
+            has_any_column_privilege($1,'public.scoring_audit','SELECT') column_read
+        `,
+              [role],
+            )
+          ).rows[0];
+          assert.deepEqual(access, { table_read: false, column_read: false });
         }
       },
     );
@@ -991,6 +1113,49 @@ void test('fresh schema and ordered migrations agree on lineup tables, reveal po
     assert.equal(row.authenticated_execute, false);
     assert.equal(row.service_execute, true);
   }
-  // Audit-detail exposure remains an explicitly unresolved privacy contract above.
-  // Lineup reveal parity does not claim that every other table or policy is secure.
+  const auditGrants = `select role,
+    has_table_privilege(role,'public.scoring_audit','SELECT') can_select,
+    has_any_column_privilege(role,'public.scoring_audit','SELECT') can_select_column,
+    has_table_privilege(role,'public.scoring_audit','INSERT') can_insert
+    from unnest(array['anon','authenticated','service_role']) role order by role`;
+  const auditAccess = (
+    await canonical.query<{
+      role: string;
+      can_select: boolean;
+      can_select_column: boolean;
+      can_insert: boolean;
+    }>(auditGrants)
+  ).rows;
+  assert.deepEqual(auditAccess, (await migrated.query(auditGrants)).rows);
+  for (const row of auditAccess) {
+    assert.equal(row.can_select, row.role === 'service_role');
+    assert.equal(row.can_select_column, row.role === 'service_role');
+    assert.equal(row.can_insert, row.role === 'service_role');
+  }
+  const auditPolicies =
+    "select policyname from pg_policies where schemaname='public' and tablename='scoring_audit'";
+  assert.deepEqual((await canonical.query(auditPolicies)).rows, []);
+  assert.deepEqual((await migrated.query(auditPolicies)).rows, []);
+  const auditFunctions = `select p.proname,
+    has_function_privilege('anon',p.oid,'EXECUTE') anon_execute,
+    has_function_privilege('authenticated',p.oid,'EXECUTE') authenticated_execute
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosrc ilike '%scoring_audit%' order by p.proname`;
+  const auditRpcAccess = (
+    await canonical.query<{
+      proname: string;
+      anon_execute: boolean;
+      authenticated_execute: boolean;
+    }>(auditFunctions)
+  ).rows;
+  assert.ok(auditRpcAccess.length > 0);
+  assert.deepEqual(auditRpcAccess, (await migrated.query(auditFunctions)).rows);
+  for (const row of auditRpcAccess) {
+    assert.equal(row.anon_execute, false, row.proname);
+    assert.equal(row.authenticated_execute, false, row.proname);
+  }
+  const auditViews = `select viewname from pg_views where schemaname='public'
+    and definition ilike '%scoring_audit%'`;
+  assert.deepEqual((await canonical.query(auditViews)).rows, []);
+  assert.deepEqual((await migrated.query(auditViews)).rows, []);
 });
