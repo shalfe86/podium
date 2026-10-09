@@ -304,7 +304,7 @@
   .standingsTable tbody td:first-child::before {
     display: none;
   }
-  .standingsTable tbody th:nth-child(2) {
+  .standingsTable tbody th {
     grid-column: 2 / -1;
   }
   .resultsTable tbody tr {
@@ -366,7 +366,7 @@
     gap: var(--podium-space-2);
     padding-block: var(--podium-space-3);
   }
-  .standingsTable tbody th {
+  .standingsTable tbody th:nth-child(2) {
     width: auto;
     grid-column: 2;
     grid-row: 1;
