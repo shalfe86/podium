@@ -71,9 +71,10 @@
   color: var(--podium-text-secondary);
   font-size: var(--podium-type-meta);
   font-weight: 400;
+  white-space: nowrap;
 }
 .leaderboard th:first-child {
-  width: 2.5rem;
+  width: 2.75rem;
 }
 .leaderboard th:nth-child(3) {
   width: 4.75rem;

@@ -304,7 +304,7 @@
   .standingsTable tbody td:first-child::before {
     display: none;
   }
-  .standingsTable tbody th {
+  .standingsTable tbody th:nth-child(2) {
     grid-column: 2 / -1;
   }
   .resultsTable tbody tr {
@@ -352,7 +352,7 @@
   width: 10rem;
   min-height: var(--podium-control-height);
   margin: 0;
-  font-size: var(--podium-type-navigation);
+  font-size: var(--podium-type-meta);
   padding-block: var(--podium-space-2);
 }
 @media (max-width: 899px) {
@@ -367,6 +367,7 @@
     padding-block: var(--podium-space-3);
   }
   .standingsTable tbody th {
+    width: auto;
     grid-column: 2;
     grid-row: 1;
   }

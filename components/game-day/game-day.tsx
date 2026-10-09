@@ -231,7 +231,9 @@ export function GameDay({
             </dd>
           </div>
           <div>
-            <dt>Podium Points</dt>
+            <dt aria-label="Podium Points">
+              <abbr title="Podium Points">PP</abbr>
+            </dt>
             <dd>{result?.leaguePoints ?? '—'}</dd>
           </div>
         </dl>
@@ -250,35 +252,36 @@ export function GameDay({
             </span>
           )}
         </div>
-        <div className={styles.actions}>
-          {model.phase === 'final' && (
-            <button
-              type="button"
-              className={styles.textAction}
-              onClick={onResults}
-            >
-              Results
-            </button>
-          )}
-          {model.allGamesFinal && (
-            <button
-              type="button"
-              className={styles.textAction}
-              onClick={onBestLineup}
-            >
-              Best Lineup
-            </button>
-          )}
-          <span className={styles.connection}>
-            {connection !== 'Connected'
-              ? connection
-              : refreshing
-                ? 'Updating scores…'
-                : model.phase === 'live'
-                  ? 'Live updates connected'
-                  : 'Updates connected'}
-          </span>
-        </div>
+        {(model.phase === 'final' ||
+          model.allGamesFinal ||
+          connection !== 'Connected' ||
+          refreshing) && (
+          <div className={styles.actions}>
+            {model.phase === 'final' && (
+              <button
+                type="button"
+                className={styles.textAction}
+                onClick={onResults}
+              >
+                Results
+              </button>
+            )}
+            {model.allGamesFinal && (
+              <button
+                type="button"
+                className={styles.textAction}
+                onClick={onBestLineup}
+              >
+                Best Lineup
+              </button>
+            )}
+            {(connection !== 'Connected' || refreshing) && (
+              <span className={styles.connection}>
+                {connection !== 'Connected' ? connection : 'Updating scores…'}
+              </span>
+            )}
+          </div>
+        )}
       </section>
 
       <section

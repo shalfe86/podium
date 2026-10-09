@@ -372,11 +372,12 @@
   }
   .table tbody .logWeek {
     order: 0;
-    flex: 0 0 40px;
+    flex: 0 0 48px;
+    white-space: nowrap;
   }
   .table tbody .logMatchup {
     order: 1;
-    flex: 1 0 calc(100% - 144px);
+    flex: 1 0 calc(100% - 152px);
     font-weight: 600;
   }
   .table tbody .fpts {

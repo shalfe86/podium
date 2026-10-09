@@ -533,7 +533,10 @@ void test('connection states and live refresh use existing controller values wit
       'Updating scores…',
     ),
   );
-  assert.ok(content(harness().render()).includes('Live updates connected'));
+  assert.equal(
+    content(harness().render()).includes('Live updates connected'),
+    false,
+  );
   const source = readFileSync(
     new URL('../components/game-day/game-day.tsx', import.meta.url),
     'utf8',

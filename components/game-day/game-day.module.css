@@ -451,6 +451,9 @@
 }
 
 /* The fantasy race leads; supporting game context stays compact. */
+.leaderboard thead th {
+  white-space: nowrap;
+}
 .scoreboard {
   padding: var(--podium-space-3) var(--podium-space-4);
   margin-bottom: var(--podium-space-4);
@@ -508,7 +511,7 @@
   padding-block: var(--podium-space-1);
 }
 .leaderboard th:first-child {
-  width: 2rem;
+  width: 2.5rem;
 }
 .leaderboard th:last-child {
   width: 2.5rem;
