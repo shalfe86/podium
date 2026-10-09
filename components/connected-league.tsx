@@ -1,22 +1,8 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  Activity,
-  LayoutDashboard,
-  Trophy,
-  History,
-  Users,
-  UserRound,
-  CalendarDays,
-  ArrowLeftRight,
-  LogOut,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  Crown,
-} from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { navigateLeagueQuery } from '@/lib/client/league-local-navigation';
 import { browserClient } from '@/lib/supabase/browser';
 import {
   Dialog,
@@ -25,12 +11,38 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Builder } from '@/components/lineup/lineup-builder';
+import { LiveScoreTicker } from '@/components/league/live-score-ticker';
+import { toLiveScoreTicker } from '@/lib/features/live-score-ticker/ticker-model';
 import { LeagueShell } from '@/components/league/league-shell';
-import type { NavigationItem } from '@/components/mobile/mobile-nav';
-import type { AvailabilityStatus, DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import { LeagueOverview } from '@/components/league/league-overview';
+import destinationStyles from '@/components/league/league-destinations.module.css';
+import dialogStyles from '@/components/league/league-dialogs.module.css';
+import { WeekResults } from '@/components/league/week-results';
+import { GameDayModeSelector } from '@/components/game-day/game-day-mode-selector';
+import { GameDay } from '@/components/game-day/game-day';
+import { toGameDayViewModel } from '@/lib/features/game-day/game-day-view-model';
+import { gameCenterHref } from '@/lib/features/game-center/game-center-navigation';
+import { summarizeOverviewEntry } from '@/lib/features/leagues/overview-entry';
+import { FeedbackState } from '@/components/ui/feedback-state';
+import {
+  createLeagueNavigation,
+  resolveLeagueDestination,
+  leagueDestinationHref,
+  selectFinishedWeek,
+  type GameDayMode,
+  isGameDayDestination,
+  resolveLeagueView,
+  type LeagueView,
+} from '@/lib/features/leagues/league-navigation';
+import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
+import { useRefreshResource } from '@/lib/client/use-refresh-resource';
+import { useContestResource } from '@/lib/features/contest/use-contest-resource';
+import { toLegacyContest } from '@/lib/adapters/legacy-contest';
+import { toLineupViewModel } from '@/lib/features/lineup/contest-lineup-mapper';
+import { resolveLeagueViewContexts, resolveSelectedSlatePhase, resolveFinalizedHistorySlates } from '@/lib/features/leagues/period-selection';
 import { ROSTER } from '@/lib/domain/scoring';
 import { optimizeLineup } from '@/lib/domain/lineup-optimizer';
-export type LeagueTab = 'live' | 'lineup' | 'standings' | 'history' | 'members';
+export type LeagueTab = LeagueView;
 type Result = {
   user_id: string;
   slate_id: string;
@@ -64,78 +76,6 @@ type LeagueData = {
   }[];
   activeSlateId: string | null;
   lineupStatuses: { user_id: string; submitted_at: string }[];
-};
-type Contest = {
-  userId: string;
-  season: number | null;
-  pool: {
-    player_id: string;
-    salary: number;
-    expected_fantasy_points: number | null;
-    current_season_fppg: number | null;
-    opponent_rank: number | null;
-    projection_confidence?: number | null;
-    projection_summary?: string | null;
-    current_availability?: {
-      status: AvailabilityStatus;
-      injury_status: string | null;
-      captured_at: string;
-      practice_squad?: boolean;
-    } | null;
-    game_id: string;
-    nfl_players: {
-      name: string;
-      position: Player['position'];
-      team_id: string;
-      injury_status: string | null;
-      jersey_number: number | null;
-      active: boolean;
-    };
-    games: {
-      id: string;
-      home_team: string;
-      away_team: string;
-      kickoff: string;
-      status: Game['status'];
-      clock: string;
-      home_score: number;
-      away_score: number;
-    };
-  }[];
-  lineups: {
-    id: string;
-    user_id: string;
-    submitted_at: string;
-    locked_at: string | null;
-    lineup_players: { slot: number; player_id: string }[];
-  }[];
-  results: Result[];
-  stats: {
-    player_id: string;
-    fantasy_points: number;
-    stats: Player['stats'];
-  }[];
-  distribution: {
-    participant_count: number;
-    scoring_positions: number;
-    scoring_percentage: number;
-    maximum_scoring_positions: number;
-  } | null;
-  events: {
-    id: number;
-    player_id: string;
-    delta: number;
-    stats_before: Player['stats'];
-    stats_after: Player['stats'];
-  }[];
-  availability?: {
-    player_id: string;
-    game_id: string;
-    availability_status: string;
-    available_for_game: boolean;
-    catalog_snapshot_at: string;
-    locked_at: string | null;
-  }[];
 };
 
 const playerStatFields: Record<Player['position'], (keyof Player['stats'])[]> = {
@@ -208,112 +148,52 @@ const playerStatLabels: Partial<Record<keyof Player['stats'], string>> = {
   blockedKicks: 'Blocked kicks',
   pointsAllowed: 'Points allowed',
 };
-// Each resource shares its in-flight request. Its key and generation prevent a
-// late response from showing the previous week or overwriting a post-save refresh.
-function useRefreshResource<T>(url: string | null) {
-  const [snapshot, setSnapshot] = useState<{ url: string; data: T } | null>(
-    null,
-  );
-  const [failure, setFailure] = useState<{
-    url: string;
-    message: string;
-  } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const request = useRef<{
-    url: string;
-    controller: AbortController;
-    promise: Promise<T | undefined>;
-  } | null>(null);
-  const generation = useRef(0);
-  const scope = useRef(url);
-  const refresh = useCallback(
-    (force = false): Promise<T | undefined> => {
-      if (!url || scope.current !== url) return Promise.resolve(undefined);
-      if (!force && request.current?.url === url)
-        return request.current.promise;
-      request.current?.controller.abort();
-      const version = ++generation.current;
-      const controller = new AbortController();
-      setRefreshing(true);
-      const promise = (async () => {
-        try {
-          const response = await fetch(url, {
-            signal: controller.signal,
-            cache: 'no-store',
-          });
-          const result = await response.json();
-          if (!response.ok)
-            throw new Error(result.error || 'Unable to refresh your league.');
-          if (!controller.signal.aborted && version === generation.current) {
-            setSnapshot({ url, data: result as T });
-            setFailure(null);
-            return result as T;
-          }
-        } catch (error) {
-          if (!controller.signal.aborted && version === generation.current)
-            setFailure({
-              url,
-              message:
-                error instanceof Error ? error.message : 'Unable to refresh.',
-            });
-        } finally {
-          if (version === generation.current) {
-            request.current = null;
-            setRefreshing(false);
-          }
-        }
-        return undefined;
-      })();
-      request.current = { url, controller, promise };
-      return promise;
-    },
-    [url],
-  );
-  useEffect(() => {
-    scope.current = url;
-    const cancel = () => {
-      scope.current = null;
-      ++generation.current;
-      request.current?.controller.abort();
-      request.current = null;
-    };
-    let alive = true;
-    void Promise.resolve().then(() => {
-      if (alive) return refresh();
-    });
-    return () => {
-      alive = false;
-      cancel();
-    };
-  }, [refresh, url]);
-  return {
-    data: snapshot?.url === url ? snapshot.data : null,
-    error: failure?.url === url ? failure.message : '',
-    refreshing,
-    refresh,
-  };
-}
 
 export function ConnectedLeague(props: {
   leagueId: string;
   initialTab?: LeagueTab;
+  initialGameDayMode?: GameDayMode;
+  initialSlateId?: string;
+  initiallyExpandedStandings?: boolean;
 }) {
   return <ConnectedLeagueView key={props.leagueId} {...props} />;
 }
 
 function ConnectedLeagueView({
   leagueId,
-  initialTab = 'live',
+  initialTab = 'overview',
+  initialGameDayMode = 'current',
+  initialSlateId = '',
+  initiallyExpandedStandings = false,
 }: {
   leagueId: string;
   initialTab?: LeagueTab;
+  initialGameDayMode?: GameDayMode;
+  initialSlateId?: string;
+  initiallyExpandedStandings?: boolean;
 }) {
   const router = useRouter();
-  const tab = initialTab;
+  const query = useSearchParams();
+  const queryString = query.toString();
+  useEffect(() => {
+    // Query navigation may mount a destination containing the requested anchor.
+    const hash = window.location.hash;
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [queryString]);
+  const destination = resolveLeagueDestination(resolveLeagueView(query.get('view') ?? initialTab));
+  const requestedMode = query.has('view') || query.has('mode')
+    ? query.get('mode') === 'finished' ? 'finished' : 'current'
+    : initialGameDayMode;
+  const requestedSlate = query.has('view') ? query.get('slate') ?? '' : initialSlateId;
+  const tab = destination.view;
+  const finishedWeeks = tab === 'live' && (
+    destination.gameDayMode === 'finished' || requestedMode === 'finished'
+  );
+  const expandStandings = destination.expandedStandings || (query.has('view')
+    ? query.get('standings') === 'all' : initiallyExpandedStandings);
+  const gameDay = isGameDayDestination(tab);
   const setTab = (next: LeagueTab) =>
-    router.push(`/leagues/${encodeURIComponent(leagueId)}?view=${next}`, {
-      scroll: false,
-    });
+    navigateLeagueQuery(leagueDestinationHref(leagueId, next, next === 'history' && active?.status === 'final' ? slate : undefined));
   const {
     data,
     refresh: load,
@@ -323,22 +203,36 @@ function ConnectedLeagueView({
     `/api/league?id=${encodeURIComponent(leagueId)}`,
   );
   const [chosenSlate, setSlate] = useState('');
-  const slate = data?.slates.some((s) => s.id === chosenSlate)
-    ? chosenSlate
-    : data?.activeSlateId ||
-      data?.slates.find((s) => s.status !== 'final')?.id ||
-      data?.slates[0]?.id ||
-      '';
+  const finishedSelection = selectFinishedWeek(data?.slates ?? [], requestedSlate || chosenSlate);
+  const viewContexts = resolveLeagueViewContexts(
+    data ? { leagueId, season: data.league.current_season } : null,
+    data?.slates.map(item => ({
+      slateId: item.id, week: item.week, status: item.status, firstKickoff: item.lock_at,
+    })) ?? [],
+    finishedWeeks ? (finishedSelection?.id ?? '') : chosenSlate,
+    data?.activeSlateId ?? null,
+  );
+  const slate = viewContexts.selected?.slateId ?? '';
+  const tickerSlate = viewContexts.playing?.slateId ?? data?.activeSlateId ?? '';
   const {
-    data: contest,
-    refresh: loadContest,
+    contest: contestResponse,
     error: contestError,
     refreshing: contestRefreshing,
-  } = useRefreshResource<Contest>(
-    slate
-      ? `/api/contest?league=${encodeURIComponent(leagueId)}&slate=${encodeURIComponent(slate)}`
-      : null,
+    connection,
+    live: liveResource,
+    stable: stableResource,
+    scoreboard,
+    scoreboardError,
+    refreshAll: loadContest,
+  } = useContestResource({ leagueId, slateId: slate, activeSlateId: tickerSlate, userId: data?.userId,
+    stableIsFinal: data?.slates.some(item => item.id === slate && item.status === 'final'),
+  }, load);
+  const ticker = toLiveScoreTicker(
+    { leagueId, slateId: tickerSlate, userId: data?.userId ?? '' },
+    stableResource.data, liveResource.data, scoreboard,
   );
+  // Temporary bridge retains the legacy UI assumption of arrays on successful reads.
+  const contest = useMemo(() => contestResponse ? toLegacyContest(contestResponse) : null, [contestResponse]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const mutationPending = useRef(false);
@@ -351,99 +245,11 @@ function ConnectedLeagueView({
   const [member, setMember] = useState<string | null>(null);
   const [statPlayerId, setStatPlayerId] = useState<string | null>(null);
   const [bestOpen, setBestOpen] = useState(false);
-  const [connection, setConnection] = useState('Connecting');
+  const [historyDetailId, setHistoryDetailId] = useState<string | null>(null);
   const [settingsName, setSettingsName] = useState<string | null>(null);
   const [pct, setPct] = useState<number | null>(null);
   const [cap, setCap] = useState<number | null>(null);
-  useEffect(() => {
-    let alive = true;
-    let cleanupChannel = () => {};
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let refreshLeague = false;
-    let refreshWeek = false;
-    const scheduleRefresh = (league: boolean, week: boolean) => {
-      refreshLeague ||= league;
-      refreshWeek ||= week;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        if (!alive) return;
-        if (refreshLeague) void load();
-        if (refreshWeek) void loadContest();
-        refreshLeague = false;
-        refreshWeek = false;
-      }, 250);
-    };
-    const refreshVisible = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine)
-        scheduleRefresh(true, true);
-    };
-    const offline = () => setConnection('Offline · showing last update');
-    const online = () => {
-      setConnection('Reconnecting…');
-      refreshVisible();
-    };
-    // Polling remains available even if realtime cannot initialize.
-    const timer = setInterval(refreshVisible, 60000);
-    document.addEventListener('visibilitychange', refreshVisible);
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    try {
-      const db = browserClient();
-      let channel = db.channel(`league:${leagueId}:${slate}`).on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'weekly_results',
-          filter: `league_id=eq.${leagueId}`,
-        },
-        (payload) => {
-          const row = payload.new as { slate_id?: string };
-          scheduleRefresh(true, row.slate_id === slate || !row.slate_id);
-        },
-      );
-      if (slate) {
-        channel = channel.on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'games',
-            filter: `slate_id=eq.${slate}`,
-          },
-          () => scheduleRefresh(false, true),
-        );
-      }
-      channel.subscribe((status) => {
-        if (!alive) return;
-        setConnection(
-          !navigator.onLine
-            ? 'Offline · showing last update'
-            : status === 'SUBSCRIBED'
-              ? 'Connected'
-              : 'Reconnecting…',
-        );
-        if (status === 'SUBSCRIBED') scheduleRefresh(true, true);
-      });
-      cleanupChannel = () => {
-        void db.removeChannel(channel);
-      };
-    } catch {
-      queueMicrotask(() => {
-        if (alive)
-          setConnection('Live updates unavailable · checking every minute');
-      });
-    }
-    return () => {
-      alive = false;
-      clearInterval(timer);
-      clearTimeout(refreshTimer);
-      document.removeEventListener('visibilitychange', refreshVisible);
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-      cleanupChannel();
-    };
-  }, [leagueId, slate, load, loadContest]);
+
   async function mutation(
     url: string,
     body: unknown,
@@ -479,10 +285,17 @@ function ConnectedLeagueView({
     }
   }
   const active = data?.slates.find((s) => s.id === slate);
-  const phase =
-    active?.status === 'upcoming' && new Date(active.lock_at) <= new Date()
-      ? 'live'
-      : (active?.status ?? 'upcoming');
+  const selectedDisplayTime = new Date();
+  const phase = resolveSelectedSlatePhase(
+    active ? { status: active.status, firstKickoff: active.lock_at } : undefined,
+    selectedDisplayTime,
+  );
+  const lineupModel = contestResponse && data ? toLineupViewModel(contestResponse, {
+    leagueName: data.league.name,
+    week: viewContexts.selected?.week ?? 1,
+    season: contestResponse.context.season ?? data.league.current_season,
+    phase,
+  }) : null;
   const players: Player[] =
     contest?.pool.map((p) => {
       const availability = contest.availability?.find(
@@ -519,7 +332,7 @@ function ConnectedLeagueView({
         available:
           p.nfl_players.active && (availability?.available_for_game ?? true),
         stats:
-          contest.stats.find((s) => s.player_id === p.player_id)?.stats ?? {},
+          contest.stats!.find((s) => s.player_id === p.player_id)?.stats ?? {},
       };
     }) ?? [];
   const games: Game[] = Array.from(
@@ -540,7 +353,7 @@ function ConnectedLeagueView({
     ).values(),
   );
   const entries =
-    contest?.lineups.map((l) => ({
+    contest?.lineups!.map((l) => ({
       id: l.user_id,
       name:
         data?.members.find((m) => m.user_id === l.user_id)?.profiles
@@ -584,10 +397,10 @@ function ConnectedLeagueView({
     state,
     positions: contest?.distribution?.scoring_positions ?? 0,
     playerScores: Object.fromEntries(
-      contest?.stats.map((s) => [s.player_id, Number(s.fantasy_points)]) ?? [],
+      contest?.stats!.map((s) => [s.player_id, Number(s.fantasy_points)]) ?? [],
     ),
     results:
-      contest?.results.map((r) => ({
+      contest?.results!.map((r) => ({
         id: r.user_id,
         rank: r.finish,
         score: Number(r.fantasy_score),
@@ -685,6 +498,8 @@ function ConnectedLeagueView({
         : game?.status === 'live' || game?.status === 'halftime'
           ? 'LIVE'
           : null;
+    const canonicalGame = player ? contestResponse?.games.find((item) => item.gameId === player.gameId) : null;
+    const gameHref = player ? gameCenterHref(canonicalGame, player.id, leagueId, { finished: finishedWeeks, slateId: slate }) : null;
     return (
       <div className="live-player">
         {player ? (
@@ -710,12 +525,16 @@ function ConnectedLeagueView({
             {gameStatus}
           </span>
         )}
+        {gameHref && canonicalGame && (
+          <Link className={dialogStyles.gameLink} href={gameHref}
+            aria-label={`View NFL game: ${canonicalGame.awayTeam} at ${canonicalGame.homeTeam} for ${player?.name}`}>
+            {canonicalGame.awayTeam} @ {canonicalGame.homeTeam}
+          </Link>
+        )}
       </div>
     );
   };
-  const completedWeeks = data?.slates
-    .filter((item) => item.status === 'final')
-    .sort((a, b) => b.week - a.week);
+  const completedWeeks = data ? resolveFinalizedHistorySlates(data.slates) : undefined;
   const userSeasonPoints =
     data?.results
       .filter((result) => !result.provisional && result.user_id === data.userId)
@@ -746,14 +565,6 @@ function ConnectedLeagueView({
         a.name.localeCompare(b.name),
     )
     .map((standing, index) => ({ ...standing, rank: index + 1 }));
-  const podiumMembers = [2, 1, 3]
-    .map((rank) => seasonStandings.find((standing) => standing.rank === rank))
-    .filter((standing): standing is (typeof seasonStandings)[number] =>
-      Boolean(standing),
-    );
-  const currentUser = data?.members.find(
-    (leagueMember) => leagueMember.user_id === data?.userId,
-  );
   const currentWeekSubmissions = new Map(
     (data?.lineupStatuses ?? []).map((submission) => [
       submission.user_id,
@@ -768,240 +579,178 @@ function ConnectedLeagueView({
       total + (players.find((player) => player.id === playerId)?.salary ?? 0),
     0,
   );
-  const lineupStatus = state.saved
-    ? phase === 'upcoming'
-      ? 'Submitted'
-      : 'Locked'
-    : 'Not submitted';
 
-  const navigation: NavigationItem[] = [
-    {
-      id: 'live',
-      label: 'Game day',
-      icon: Activity,
-      href: `/leagues/${leagueId}?view=live`,
-    },
-    {
-      id: 'lineup',
-      label: 'Lineup',
-      icon: LayoutDashboard,
-      href: `/leagues/${leagueId}?view=lineup`,
-    },
-    {
-      id: 'standings',
-      label: 'Standings',
-      icon: Trophy,
-      href: `/leagues/${leagueId}?view=standings`,
-    },
-    {
-      id: 'history',
-      label: 'Weekly history',
-      icon: History,
-      href: `/leagues/${leagueId}?view=history`,
-    },
-    {
-      id: 'members',
-      label: commissioner ? 'Members & settings' : 'Members',
-      icon: Users,
-      href: `/leagues/${leagueId}?view=members`,
-    },
-    { id: 'profile', label: 'Your profile', icon: UserRound, href: `/profile?league=${leagueId}` },
-    {
-      id: 'schedule',
-      label: 'NFL schedule',
-      icon: CalendarDays,
-      href: `/schedule?league=${leagueId}`,
-    },
-    {
-      id: 'switch',
-      label: 'Switch league',
-      icon: ArrowLeftRight,
-      href: '/leagues',
-    },
-    {
-      id: 'signout',
-      label: 'Sign out',
-      icon: LogOut,
-      disabled: busy,
-      onSelect: () => {
-        if (mutationPending.current) return;
-        mutationPending.current = true;
-        setBusy(true);
-        void browserClient()
-          .auth.signOut()
-          .then(({ error }) => {
-            if (error) throw error;
-            router.push('/auth');
-            router.refresh();
-          })
-          .catch((error) => {
-            setMessage(
-              error instanceof Error ? error.message : 'Unable to sign out.',
-            );
-            setMessageError(true);
-          })
-          .finally(() => {
-            mutationPending.current = false;
-            setBusy(false);
-          });
-      },
-    },
-  ];
-  const leagueSectionTabs: { view: LeagueTab; label: string }[] = [
-    { view: 'live', label: 'Overview' },
-    { view: 'lineup', label: 'Lineup' },
-    { view: 'standings', label: 'Standings' },
-    { view: 'history', label: 'Results' },
-    { view: 'members', label: 'Members' },
-  ];
+  const onSignOut = () => {
+    if (mutationPending.current) return;
+    mutationPending.current = true;
+    setBusy(true);
+    void browserClient()
+      .auth.signOut()
+      .then(({ error }) => {
+        if (error) throw error;
+        router.push('/auth');
+        router.refresh();
+      })
+      .catch((error) => {
+        setMessage(
+          error instanceof Error ? error.message : 'Unable to sign out.',
+        );
+        setMessageError(true);
+      })
+      .finally(() => {
+        mutationPending.current = false;
+        setBusy(false);
+      });
+  };
+  const gameDayModel = gameDay && data && contestResponse && viewContexts.selected
+    ? toGameDayViewModel(
+        contestResponse,
+        viewContexts.selected,
+        phase,
+        data.userId,
+        data.members.map(member => ({
+          userId: member.user_id,
+          name: member.profiles.display_name,
+        })),
+      )
+    : null;
+  const navigation = createLeagueNavigation(leagueId, commissioner);
+  const pageTitle = tab === 'live' ? 'Game Day' : navigation.find((item) => item.view === tab)?.label ?? 'Overview';
+  const ownProfile = data?.members.find(member => member.user_id === data.userId)?.profiles;
+  const account = data ? {
+    userId: data.userId,
+    name: ownProfile?.display_name ?? 'Your account',
+    avatarPath: ownProfile?.avatar_url ?? null,
+  } : undefined;
   if (!data)
     return (
-      <main className="page">
-        <Link className="brand" href="/leagues">
-          podium<span className="gold">.</span>
-        </Link>
-        {leagueError ? (
-          <div className="notice error" role="alert">
-            {leagueError}
-            <button className="btn" onClick={() => void load()}>
-              Try again
-            </button>
-            <Link className="btn" href="/leagues">
-              Back to your leagues
-            </Link>
-          </div>
-        ) : (
-          <output className="panel dashboard-loading">
-            Loading your league…
-          </output>
-        )}
-      </main>
+      <LeagueShell
+        name="Your league"
+        active={tab}
+        items={navigation}
+        leagueId={leagueId}
+        account={account}
+        header={{ title: pageTitle, subtitle: 'Your private league' }}
+        busy
+        onSignOut={onSignOut}
+        feedback={
+          leagueError ? (
+            <FeedbackState
+              tone="error"
+              actions={
+                <>
+                  <button type="button" onClick={() => void load()}>
+                    Try again
+                  </button>
+                  <Link href="/leagues">Back to your leagues</Link>
+                </>
+              }
+            >
+              {leagueError}
+            </FeedbackState>
+          ) : (
+            <FeedbackState>Loading your league…</FeedbackState>
+          )
+        }
+      />
     );
   return (
     <LeagueShell
       name={data.league.name}
+      scoreTicker={<LiveScoreTicker model={ticker} returnView={tab} finishedSlateId={finishedWeeks ? slate : undefined} />}
       active={tab}
       items={navigation}
-      connection={connection}
-      pageClassName={
-        tab === 'live'
-          ? 'game-day-view'
-          : tab === 'standings'
-            ? 'standings-view-page'
-          : tab === 'lineup'
-            ? 'lineup-view-page'
-            : undefined
-      }
-    >
-      {tab === 'live' ? (
-        <header className="league-overview-header">
-          <Link
-            className="league-back-button"
-            href="/leagues"
-            aria-label="Back to your leagues"
-          >
-            <ChevronLeft size={24} />
-          </Link>
-          <span className="league-icon" aria-hidden="true">
-            <Trophy size={25} />
-          </span>
-          <div className="league-overview-title">
-            <h1>{data.league.name}</h1>
-            <p>
-              {data.members.length}{' '}
-              {data.members.length === 1 ? 'member' : 'members'}
-              {commissioner ? ' · Commissioner' : ''}
-            </p>
+      leagueId={leagueId}
+      account={account}
+      busy={busy}
+      onSignOut={onSignOut}
+      header={{
+        title: pageTitle,
+        eyebrow: tab === 'overview' || tab === 'lineup'
+          ? `${data.league.current_season} SEASON`
+          : `${data.league.name} · ${data.league.current_season} SEASON`,
+        status: finishedWeeks ? undefined : (tab === 'overview' || gameDay) && active ? (
+          phase === 'final' ? 'Final' : phase === 'live' ? 'Live' : 'Upcoming'
+        ) : undefined,
+        subtitle: finishedWeeks ? 'Completed competitions · Final results' : gameDay
+          ? active
+            ? `Week ${active.week} · ${active.status === 'final' ? 'Historical contest' : 'Selected contest'} · ${data.members.length} members`
+            : 'No slate has been published for this season yet.'
+          : active
+            ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET`
+            : 'No slate has been published for this season yet.',
+        actions: (finishedWeeks ? completedWeeks?.length : data.slates.length) ? (
+          <div className="week-controls">
+            <label className={destinationStyles.weekControl}>
+              <span className={destinationStyles.srOnly}>{finishedWeeks ? 'Finished week' : 'Week'}</span>
+              <select
+                className="input"
+                value={slate}
+                disabled={busy}
+                onChange={(e) => finishedWeeks
+                  ? navigateLeagueQuery(leagueDestinationHref(leagueId, 'history', e.target.value))
+                  : setSlate(e.target.value)}
+              >
+                {(finishedWeeks ? completedWeeks ?? [] : data.slates).map((weekOption) => (
+                  <option key={weekOption.id} value={weekOption.id}>
+                    Week {weekOption.week} · {weekOption.status}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <Link
-            className="league-settings-button"
-            href={`/leagues/${leagueId}?view=members`}
-            aria-label="League settings"
-          >
-            <Settings size={23} />
-          </Link>
-        </header>
-      ) : (
-        <div className="page-heading">
-          <div>
-            <span className="eyebrow">
-              {data.league.current_season} SEASON · PRIVATE LEAGUE
-            </span>
-            <h1 style={{ marginTop: 12 }}>{data.league.name}</h1>
-            <p className="heading-sub">
-              {active
-                ? `Week ${active.week} · First kickoff ${new Date(active.lock_at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET`
-                : 'No slate has been published for this season yet.'}
-            </p>
-          </div>
-          {data.slates.length ? (
-            <div className="week-controls">
-              <label className="muted" style={{ fontSize: 13 }}>
-                Week{' '}
-                <select
-                  className="input"
-                  value={slate}
-                  disabled={busy}
-                  onChange={(e) => setSlate(e.target.value)}
+        ) : undefined,
+      }}
+      feedback={
+        <>
+          {message && tab !== 'lineup' && (
+            <FeedbackState tone={messageError ? 'error' : 'info'}>
+              {message}
+            </FeedbackState>
+          )}
+          {busy && tab !== 'lineup' && (
+            <FeedbackState>Saving your changes…</FeedbackState>
+          )}
+          {(leagueError || contestError) && (
+            <FeedbackState
+              tone="error"
+              actions={
+                <button
+                  type="button"
+                  disabled={leagueRefreshing || contestRefreshing}
+                  onClick={() => {
+                    void load();
+                    void loadContest();
+                  }}
                 >
-                  {data.slates.map((weekOption) => (
-                    <option key={weekOption.id} value={weekOption.id}>
-                      Week {weekOption.week} · {weekOption.status}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          ) : null}
-        </div>
-      )}
-      <nav className="league-section-tabs" aria-label="League sections">
-        {leagueSectionTabs.map(({ view, label }) => (
-          <Link
-            key={view}
-            className={tab === view ? 'active' : undefined}
-            href={`/leagues/${leagueId}?view=${view}`}
-            aria-current={tab === view ? 'page' : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {message && tab !== 'lineup' && (
-        <output
-          className={messageError ? 'notice error' : 'notice'}
-          aria-live={messageError ? 'assertive' : 'polite'}
-        >
-          {message}
-        </output>
-      )}
-      {busy && tab !== 'lineup' && <output className="notice">Saving your changes…</output>}
-      {(leagueError || contestError) && (
-        <div className="notice error" role="alert">
-          Showing the last available update. {leagueError || contestError}
-          <button
-            className="btn"
-            disabled={leagueRefreshing || contestRefreshing}
-            onClick={() => {
-              void load();
-              void loadContest();
-            }}
-          >
-            Retry refresh
-          </button>
-        </div>
-      )}
-      {connection !== 'Connected' && (
-        <output className="connection-notice">
-          {connection}. Scores may be behind; automatic checks continue every
-          minute.
-        </output>
-      )}
-      {active && tab !== 'live' && tab !== 'lineup' && (
-        <p className="contest-state">
-          <span className="pill">
+                  Retry refresh
+                </button>
+              }
+            >
+              Showing the last available update. {leagueError || contestError}
+            </FeedbackState>
+          )}
+          {scoreboardError && <FeedbackState tone="warning">NFL scores may be behind. Automatic checks continue every minute.</FeedbackState>}
+          {!finishedWeeks && connection !== 'Connected' && (
+            <FeedbackState tone="warning">
+              {connection}. Scores may be behind; automatic checks continue every
+              minute.
+            </FeedbackState>
+          )}
+          {slate && !contest && !contestError && (
+            <FeedbackState>
+              Loading Week {active?.week} players and results…
+            </FeedbackState>
+          )}
+        </>
+      }
+      pageClassName={tab === 'lineup' ? 'lineup-view-page' : undefined}
+    >
+      {active && tab === 'members' && (
+        <p className={destinationStyles.contestNote}>
+          <strong>
             {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
-          </span>
+          </strong>
           {phase === 'final'
             ? 'This week is final. Any corrections are recorded.'
             : phase === 'live'
@@ -1011,11 +760,6 @@ function ConnectedLeagueView({
                 : 'Build your starting nine before the slate locks.'}
         </p>
       )}
-      {slate && !contest && !contestError && (
-        <output className="notice">
-          Loading Week {active?.week} players and results…
-        </output>
-      )}
       {phase === 'live' &&
         contest &&
         games.length > 0 &&
@@ -1024,42 +768,34 @@ function ConnectedLeagueView({
             Kickoff has passed. Waiting for the provider’s first game update.
           </output>
         )}
-      {tab !== 'live' && tab !== 'lineup' && (
-        <section
-          className={`league-summary ${tab === 'standings' ? 'standings-summary' : ''}`}
-          aria-label="League overview"
-        >
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><Users size={15} /></span>}
-            <span>Members</span>
-            <strong>{data.members.length}</strong>
-          </article>
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><Trophy size={15} /></span>}
-            <span>Your Podium Points</span>
-            <strong>{userSeasonPoints}</strong>
-          </article>
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><CalendarDays size={15} /></span>}
-            <span>Current week</span>
-            <strong>{active ? `Week ${active.week}` : 'Not published'}</strong>
-          </article>
-          <article>
-            {tab === 'standings' && <span className="standings-summary-icon"><Activity size={15} /></span>}
-            <span>Contest status</span>
-            <strong>{active ? phase : 'Preparing'}</strong>
-          </article>
-        </section>
+      {tab === 'members' && (
+        <dl className={destinationStyles.summary} aria-label="League overview">
+          <div>
+            <dt>Members</dt>
+            <dd>{data.members.length}</dd>
+          </div>
+          <div>
+            <dt>Your Podium Points</dt>
+            <dd>{userSeasonPoints}</dd>
+          </div>
+          <div>
+            <dt>Current week</dt>
+            <dd>{active ? `Week ${active.week}` : 'Not published'}</dd>
+          </div>
+          <div>
+            <dt>Contest status</dt>
+            <dd>{active ? phase : 'Preparing'}</dd>
+          </div>
+        </dl>
       )}
       {tab === 'lineup' &&
-        (contest && players.length ? (
+        (lineupModel && lineupModel.players.length ? (
           <Builder
             key={slate}
-            data={adapted}
-            season={contest.season ?? data.league.current_season}
+            model={lineupModel}
             busy={busy}
             gameDayHref={`/leagues/${leagueId}?view=live`}
-            action={async (_, ids) => {
+            onSubmit={async (ids) => {
               const saved = await mutation('/api/lineups', {
                 leagueId,
                 slateId: slate,
@@ -1080,406 +816,70 @@ function ConnectedLeagueView({
             </p>
           </div>
         ))}
-      {tab === 'live' && (
-        <>
-          <div className="league-overview-layout">
-            <section
-              className="current-podium-card"
-              aria-labelledby="current-podium-title"
-            >
-              <div className="current-podium-heading">
-                <h2 id="current-podium-title">
-                  <Trophy size={22} aria-hidden="true" />
-                  Current Podium
-                </h2>
-                {phase === 'live' && (
-                  <span className="live-standings-badge">
-                    <i aria-hidden="true" /> Live Standings
-                  </span>
-                )}
-              </div>
-              <div className="podium-stage">
-                {podiumMembers.map((standing) => (
-                  <article
-                    className={`podium-place place-${standing.rank}`}
-                    key={standing.id}
-                  >
-                    <span className="podium-place-marker">
-                      {standing.rank === 1 && (
-                        <Crown
-                          className="podium-crown"
-                          size={28}
-                          strokeWidth={2.4}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="podium-rank">
-                        {standing.rank === 1
-                          ? '1st'
-                          : standing.rank === 2
-                            ? '2nd'
-                            : '3rd'}
-                      </span>
-                    </span>
-                    <svg
-                      className="podium-shell"
-                      viewBox="0 0 100 100"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <defs>
-                        <linearGradient
-                          id={`podium-front-${standing.rank}`}
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0"
-                            stopColor="var(--podium-front-top)"
-                          />
-                          <stop
-                            offset="0.3"
-                            stopColor="var(--podium-front-mid)"
-                          />
-                          <stop
-                            offset="1"
-                            stopColor="var(--podium-front-bottom)"
-                          />
-                        </linearGradient>
-                        <linearGradient
-                          id={`podium-top-${standing.rank}`}
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0"
-                            stopColor="var(--podium-top-highlight)"
-                          />
-                          <stop
-                            offset="1"
-                            stopColor="var(--podium-top-shadow)"
-                          />
-                        </linearGradient>
-                        <linearGradient
-                          id={`podium-reflection-${standing.rank}`}
-                          x1="0"
-                          y1="0"
-                          x2="1"
-                          y2="1"
-                        >
-                          <stop offset="0" stopColor="#ffffff20" />
-                          <stop offset="0.42" stopColor="#ffffff05" />
-                          <stop offset="0.72" stopColor="#ffffff00" />
-                        </linearGradient>
-                      </defs>
-                      <path
-                        className="podium-shell-front"
-                        d="M4 8 H96 Q98 8 98 12 V96 Q98 99 95 99 H5 Q2 99 2 96 V12 Q2 8 4 8 Z"
-                        fill={`url(#podium-front-${standing.rank})`}
-                      />
-                      <path
-                        className="podium-shell-reflection"
-                        d="M5 9 H34 L21 99 H5 Q2 99 2 96 V12 Q2 9 5 9 Z"
-                        fill={`url(#podium-reflection-${standing.rank})`}
-                      />
-                      <path
-                        className="podium-shell-top"
-                        d="M7 1 H93 Q97 1 98 4 L99 7 Q99 9 96 9 H4 Q1 9 1 7 L2 4 Q3 1 7 1 Z"
-                        fill={`url(#podium-top-${standing.rank})`}
-                      />
-                      <path
-                        className="podium-shell-top-edge"
-                        d="M4 8 H96"
-                      />
-                      <path
-                        className="podium-shell-side-edge"
-                        d="M98 12 V95"
-                      />
-                    </svg>
-                    <span className="podium-content">
-                      <span className="podium-avatar" aria-hidden="true">
-                        {standing.name.trim().charAt(0).toUpperCase() || '?'}
-                      </span>
-                      <strong title={standing.name}>{standing.name}</strong>
-                      <span className="podium-points">
-                        {standing.points}{' '}
-                        {standing.points === 1 ? 'pt' : 'pts'}
-                      </span>
-                    </span>
-                  </article>
-                ))}
-                <span className="podium-base" aria-hidden="true" />
-              </div>
-              <p className="podium-explainer">
-                League leaders · Ties broken by total fantasy points.
-              </p>
-              <Link
-                className="btn primary podium-lineup-action"
-                href={`/leagues/${leagueId}?view=lineup`}
-              >
-                Build / Edit Lineup
-              </Link>
-            </section>
-
-            <section
-              className="overview-quick-actions"
-              aria-label="League shortcuts"
-            >
-              <Link href={`/leagues/${leagueId}?view=standings`}>
-                <span className="quick-action-icon">
-                  <Trophy size={22} />
-                </span>
-                <span>
-                  <strong>Standings</strong>
-                  <small>View current rankings</small>
-                </span>
-                <ChevronRight size={20} aria-hidden="true" />
-              </Link>
-              <Link href={`/leagues/${leagueId}?view=history`}>
-                <span className="quick-action-icon">
-                  <History size={22} />
-                </span>
-                <span>
-                  <strong>Results</strong>
-                  <small>Past weeks &amp; history</small>
-                </span>
-                <ChevronRight size={20} aria-hidden="true" />
-              </Link>
-              <Link href={`/leagues/${leagueId}?view=members`}>
-                <span className="quick-action-icon">
-                  <Users size={22} />
-                </span>
-                <span>
-                  <strong>League</strong>
-                  <small>View members &amp; lineup status</small>
-                </span>
-                <ChevronRight size={20} aria-hidden="true" />
-              </Link>
-              <Link href={`/leagues/${leagueId}?view=members`}>
-                <span className="quick-action-icon">
-                  <Settings size={22} />
-                </span>
-                <span>
-                  <strong>League Settings</strong>
-                  <small>Rules, scoring &amp; preferences</small>
-                </span>
-                <ChevronRight size={20} aria-hidden="true" />
-              </Link>
-            </section>
-
-            <section className="your-team-card" aria-labelledby="your-team-title">
-              <div className="your-team-heading">
-                <h2 id="your-team-title">Your Team</h2>
-                <Link href={`/leagues/${leagueId}?view=lineup`}>
-                  View Lineup <ChevronRight size={18} aria-hidden="true" />
-                </Link>
-              </div>
-              <div className="your-team-content">
-                <span className="your-team-avatar" aria-hidden="true">
-                  {(currentUser?.profiles.display_name ?? '')
-                    .trim()
-                    .charAt(0)
-                    .toUpperCase() || '?'}
-                </span>
-                <div className="your-team-identity">
-                  <strong>{currentUser?.profiles.display_name ?? 'You'}</strong>
-                  <span className={state.saved ? 'submitted' : 'not-submitted'}>
-                    {lineupStatus}
-                  </span>
-                </div>
-                <div className="your-team-stat">
-                  <strong>
-                    $
-                    {Math.max(0, 50000 - currentLineupSalary).toLocaleString()}
-                  </strong>
-                  <span>Remaining</span>
-                </div>
-                <div className="your-team-stat">
-                  <strong>
-                    {currentLineupIds.length} / {ROSTER.length}
-                  </strong>
-                  <span>Players</span>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <section className="overview-weekly-section" aria-labelledby="current-week-title">
-            <div className="overview-weekly-heading">
-              <div>
-                <span className="eyebrow">CURRENT WEEK</span>
-                <h2 id="current-week-title">
-                  {active ? `Week ${active.week}` : 'Preparing next slate'}
-                </h2>
-                {active && <span className="pill">{phase.toUpperCase()}</span>}
-              </div>
-              {data.slates.length ? (
-                <div className="week-controls">
-                  <select
-                    className="input"
-                    aria-label="Select week"
-                    value={slate}
-                    disabled={busy}
-                    onChange={(event) => setSlate(event.target.value)}
-                  >
-                    {data.slates.map((weekOption) => (
-                      <option key={weekOption.id} value={weekOption.id}>
-                        Week {weekOption.week} · {weekOption.status}
-                      </option>
-                    ))}
-                  </select>
-                  {allGamesFinal && (
-                    <button className="btn ghost" onClick={() => setBestOpen(true)}>
-                      Best Lineup
-                    </button>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          </section>
-          <div className="main-grid overview-live-grid">
-            <section className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>
-                  {phase === 'final' ? 'Final results' : 'Weekly leaderboard'}
-                </h2>
-                <p>
-                  {contest?.distribution
-                    ? `${contest.distribution.participant_count} participants · Top ${contest.distribution.scoring_positions} earn points`
-                    : 'Participation freezes at kickoff'}
-                </p>
-              </div>
-              <span className="pill">{phase.toUpperCase()}</span>
-            </div>
-            {adapted.results.length ? (
-              <div className="table-wrap">
-                <table
-                  className="standings-table responsive-table weekly-leaderboard-table"
-                  aria-label="Weekly leaderboard"
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">RANK</th>
-                      <th scope="col">MEMBER</th>
-                      <th scope="col">FPTS</th>
-                      <th scope="col">GAP</th>
-                      <th scope="col">PTS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {adapted.results.map((r) => (
-                      <tr key={r.id}>
-                        <td data-label="Rank">
-                          #{r.rank}
-                          {r.tied ? ' · TIE' : ''}
-                        </td>
-                        <td data-label="Member" data-primary="true">
-                          <button
-                            className="btn ghost"
-                            onClick={() => setMember(r.id)}
-                          >
-                            {entries.find((e) => e.id === r.id)?.name ??
-                              'Member'}
-                          </button>
-                        </td>
-                        <td data-label="Fantasy points">
-                          <button
-                            className="btn ghost live-score-button"
-                            aria-label={`View live roster matchup with ${entries.find((entry) => entry.id === r.id)?.name ?? 'member'}`}
-                            onClick={() => setMember(r.id)}
-                          >
-                            {r.score.toFixed(2)}
-                          </button>
-                        </td>
-                        <td data-label="From lead">
-                          {(adapted.results[0].score - r.score).toFixed(2)}
-                        </td>
-                        <td data-label="League points" className="gold">
-                          <span className="league-points-value">+{r.points}</span>
-                          <small className="result-certainty">
-                            {contest?.results.find(
-                              (result) => result.user_id === r.id,
-                            )?.provisional
-                              ? 'Provisional'
-                              : 'Final'}
-                          </small>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="rules-list">
-                {!contest && slate
-                  ? 'Loading this week’s field…'
-                  : phase !== 'upcoming'
-                    ? 'No results have been recorded for this week yet.'
-                    : state.saved
-                      ? 'Your lineup is submitted. The leaderboard opens at kickoff.'
-                      : 'Submit a lineup to join this week’s points race.'}
-              </p>
-            )}
-            <div className="panel-footer">
-              {phase === 'final'
-                ? 'Finalized results. Corrections are versioned.'
-                : 'League points are provisional until all games are final.'}
-            </div>
-            </section>
-            <section className="panel">
-            <div className="panel-heading">
-              <h2>Stat changes</h2>
-            </div>
-            <div className="activity">
-              {contest?.events.length ? (
-                contest.events.map((e) => (
-                  <div className="event" key={e.id}>
-                    <div>
-                      <strong>
-                        {players.find((p) => p.id === e.player_id)?.name}{' '}
-                        {Number(e.delta) >= 0 ? '+' : ''}
-                        {Number(e.delta).toFixed(2)} FPTS
-                      </strong>
-                      <p className="muted">
-                        {Object.entries(e.stats_after)
-                          .filter(
-                            ([k, v]) =>
-                              v !== e.stats_before[k as keyof Player['stats']],
-                          )
-                          .map(
-                            ([k, v]) =>
-                              `${k}: ${e.stats_before[k as keyof Player['stats']] ?? 0} → ${v}`,
-                          )
-                          .join(' · ')}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="empty-feed">
-                  No stat changes recorded for this slate yet.
-                </p>
-              )}
-            </div>
-            </section>
-          </div>
-        </>
+      {tab === 'overview' && (
+        <LeagueOverview
+          key={`overview-${expandStandings}`}
+          initiallyExpanded={expandStandings}
+          season={data.league.current_season}
+          week={active?.week ?? null}
+          phase={phase}
+          memberCount={data.members.length}
+          participantCount={contestResponse?.distribution?.participantCount ?? null}
+          viewerId={data.userId}
+          entry={summarizeOverviewEntry(
+            lineupModel,
+            currentLineupSalary,
+            contestResponse?.results?.find(result => result.userId === data.userId),
+            selectedDisplayTime.getTime(),
+          )}
+          standings={seasonStandings}
+          games={contestResponse?.games ?? []}
+          onNavigate={setTab}
+        />
+      )}
+      {gameDay && (
+        <GameDayModeSelector
+          mode={finishedWeeks ? 'finished' : 'current'}
+          onChange={mode => setTab(mode === 'finished' ? 'history' : 'live')}
+        />
+      )}
+      {gameDay && finishedWeeks && (finishedSelection ? (
+        <WeekResults
+          week={finishedSelection.week}
+          slateId={finishedSelection.id}
+          viewerId={data.userId}
+          members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name }))}
+          results={contestResponse?.results ?? []}
+          loaded={contestResponse?.context.slateId === finishedSelection.id}
+          onCompare={setMember}
+        />
+      ) : <FeedbackState>No finished weeks yet. Final results will appear here.</FeedbackState>)}
+      {gameDay && !finishedWeeks && gameDayModel && (
+        <GameDay
+          model={gameDayModel}
+          showNflScoreboard={!ticker.visible || gameDayModel.historical || gameDayModel.phase === 'final'}
+          live={liveResource.data}
+          connection={connection}
+          refreshing={liveResource.refreshing}
+          onLineup={() => setTab('lineup')}
+          onResults={() => setTab('history')}
+          onStandings={() => setTab('standings')}
+          onMember={setMember}
+          onPlayer={setStatPlayerId}
+          onBestLineup={() => setBestOpen(true)}
+        />
       )}
       {tab === 'standings' && (
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Season Standings</h2>
-            <span className="muted">Finalized weeks only</span>
+        <section className={destinationStyles.section}>
+          <div className={destinationStyles.sectionHeading}>
+            <h2>Season rankings</h2>
+            <span className={destinationStyles.secondary}>
+              Finalized weeks only
+            </span>
           </div>
-          <div className="table-wrap">
+          <div className={destinationStyles.tableWrap}>
             <table
-              className="standings-table responsive-table season-standings-table"
+              className={`${destinationStyles.table} ${destinationStyles.standingsTable}`}
               aria-label="Season standings"
             >
               <thead>
@@ -1514,17 +914,45 @@ function ConnectedLeagueView({
                   })
                   .sort((a, b) => b.points - a.points || b.total - a.total)
                   .map((m, index) => (
-                    <tr key={m.id}>
+                    <tr
+                      key={m.id}
+                      className={
+                        m.id === data.userId
+                          ? destinationStyles.viewerRow
+                          : undefined
+                      }
+                    >
                       <td data-label="#">#{index + 1}</td>
-                      <td data-label="Member" data-primary="true">
-                        <span className="standings-member">
-                          <span className="standings-member-avatar" aria-hidden="true">
+                      <th
+                        scope="row"
+                        data-label="Member"
+                        data-primary="true"
+                        aria-label={`${m.name}${m.id === data.userId ? ', You' : ''}`}
+                      >
+                        <span className={destinationStyles.memberIdentity}>
+                          <span
+                            className={destinationStyles.avatar}
+                            aria-hidden="true"
+                          >
                             {m.name.trim().charAt(0).toUpperCase() || '?'}
                           </span>
-                          <span className="standings-member-name">{m.name}</span>
+                          <span className={destinationStyles.memberName}>
+                            {m.name}
+                            {m.id === data.userId && (
+                              <small className={destinationStyles.you}>
+                                You
+                              </small>
+                            )}
+                            <span className={destinationStyles.standingMeta} aria-hidden="true">
+                              {m.total.toFixed(2)} FP · {m.weeks} weeks · {m.wins} wins · {m.finishes} finishes
+                            </span>
+                          </span>
                         </span>
-                      </td>
-                      <td data-label="Points" className="gold">
+                      </th>
+                      <td
+                        data-label="Points"
+                        className={destinationStyles.points}
+                      >
                         {m.points}
                       </td>
                       <td data-label="Wins">{m.wins}</td>
@@ -1539,18 +967,29 @@ function ConnectedLeagueView({
         </section>
       )}
       {tab === 'history' && (
-        <section className="panel">
-          <div className="panel-heading">
+        historyDetailId === slate && active?.status === 'final' ? (
+          <WeekResults
+            week={active.week} slateId={slate} viewerId={data.userId}
+            members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name }))}
+            results={contestResponse?.results ?? []}
+            loaded={!!contestResponse}
+            onBack={() => setHistoryDetailId(null)}
+            onCompare={setMember}
+          />
+        ) : <section className={destinationStyles.section}>
+          <div className={destinationStyles.sectionHeading}>
             <div>
               <h2>Weekly history</h2>
               <p>Only finalized weeks count toward season standings.</p>
             </div>
-            <span className="pill">{completedWeeks?.length ?? 0} FINAL</span>
+            <span className={destinationStyles.finalStatus}>
+              {completedWeeks?.length ?? 0} FINAL
+            </span>
           </div>
           {completedWeeks?.length ? (
-            <div className="table-wrap">
+            <div className={destinationStyles.tableWrap}>
               <table
-                className="standings-table responsive-table"
+                className={`${destinationStyles.table} ${destinationStyles.resultsTable}`}
                 aria-label="Weekly history"
               >
                 <thead>
@@ -1574,32 +1013,45 @@ function ConnectedLeagueView({
                       (item) => item.slate_id === week.id && !item.provisional,
                     ).length;
                     return (
-                      <tr key={week.id}>
+                      <tr
+                        key={week.id}
+                        className={
+                          week.id === slate
+                            ? destinationStyles.selectedWeek
+                            : undefined
+                        }
+                      >
                         <td data-label="Week" data-primary="true">
                           <button
-                            className="btn ghost"
+                            className={destinationStyles.textAction}
+                            aria-current={
+                              week.id === slate ? 'true' : undefined
+                            }
                             disabled={busy}
                             onClick={() => {
                               setSlate(week.id);
                               setMember(null);
-                              setTab('live');
+                              setHistoryDetailId(week.id);
                             }}
                           >
-                            Week {week.week} · View results →
+                            Week {week.week}<span aria-hidden="true"> ›</span>
                           </button>
                         </td>
                         <td data-label="Your finish">
-                          {result ? `#${result.finish}` : 'Did not enter'}
+                          {result ? `#${result.finish}` : <span aria-label="Did not enter">—</span>}
                         </td>
                         <td data-label="Fantasy points">
                           {result
                             ? Number(result.fantasy_score).toFixed(2)
-                            : '—'}
+                            : '—'}<span className={destinationStyles.mobileUnit} aria-hidden="true"> FP</span>
                         </td>
-                        <td data-label="Podium points" className="gold">
-                          {result ? `+${result.league_points}` : '—'}
+                        <td
+                          data-label="Podium points"
+                          className={destinationStyles.points}
+                        >
+                          {result ? `+${result.league_points}` : '—'}<span className={destinationStyles.mobileUnit} aria-hidden="true"> PP</span>
                         </td>
-                        <td data-label="Participants">{participants}</td>
+                        <td data-label="Participants">{participants}<span className={destinationStyles.mobileUnit} aria-hidden="true"> participants</span></td>
                       </tr>
                     );
                   })}
@@ -1607,7 +1059,7 @@ function ConnectedLeagueView({
               </table>
             </div>
           ) : (
-            <div className="dashboard-empty">
+            <div className={destinationStyles.empty}>
               <strong>Your season history will build here.</strong>
               <p>The first finalized Sunday will appear automatically.</p>
             </div>
@@ -1615,39 +1067,53 @@ function ConnectedLeagueView({
         </section>
       )}
       {tab === 'members' && (
-        <div className="settings-grid">
-          <section className="panel">
-            <div className="panel-heading">
+        <div className={destinationStyles.membersLayout}>
+          <section className={destinationStyles.section}>
+            <div className={destinationStyles.sectionHeading}>
               <div>
                 <h2>Your crew</h2>
                 <p>Current week lineup status</p>
               </div>
             </div>
             {!data.members.length && (
-              <p className="rules-list">No members to display.</p>
+              <p className={destinationStyles.empty}>No members to display.</p>
             )}
             {data?.members.map((m) => (
-              <div className="slot-row member-status-row" key={m.user_id}>
-                <span className="member-status-avatar" aria-hidden="true">
-                  {m.profiles.display_name.trim().charAt(0).toUpperCase() || '?'}
+              <div
+                className={destinationStyles.memberRow}
+                key={m.user_id}
+                data-viewer={m.user_id === data.userId ? 'true' : undefined}
+              >
+                <span className={destinationStyles.avatar} aria-hidden="true">
+                  {m.profiles.display_name.trim().charAt(0).toUpperCase() ||
+                    '?'}
                 </span>
-                <div className="member-status-identity">
-                  <strong>{m.profiles.display_name}</strong>
-                  <p className="member-sub">
+                <div className={destinationStyles.memberInfo}>
+                  <strong>
+                    {m.profiles.display_name}
+                    {m.user_id === data.userId && (
+                      <small className={destinationStyles.you}>You</small>
+                    )}
+                  </strong>
+                  <p className={destinationStyles.secondary}>
                     {m.role === 'commissioner' ? 'Commissioner' : 'Member'}
                   </p>
                 </div>
                 <span
-                  className={`member-submission-status ${currentWeekSubmissions.has(m.user_id) ? 'submitted' : 'not-submitted'}`}
+                  className={
+                    currentWeekSubmissions.has(m.user_id)
+                      ? destinationStyles.submitted
+                      : destinationStyles.notSubmitted
+                  }
                 >
-                  <i aria-hidden="true" />
                   {currentWeekSubmissions.has(m.user_id)
                     ? 'Submitted'
                     : 'Not Submitted'}
                 </span>
                 {commissioner && m.user_id !== data.userId && (
                   <button
-                    className="btn"
+                    className={destinationStyles.removeAction}
+                    aria-label={`Remove ${m.profiles.display_name}`}
                     disabled={busy}
                     onClick={() => {
                       if (
@@ -1669,12 +1135,15 @@ function ConnectedLeagueView({
             ))}
           </section>
           {commissioner && (
-            <section className="panel">
-              <div className="panel-heading">
+            <section
+              className={destinationStyles.section}
+              id="commissioner-tools"
+            >
+              <div className={destinationStyles.sectionHeading}>
                 <h2>Commissioner tools</h2>
               </div>
               <form
-                className="form-stack"
+                className={destinationStyles.form}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void mutation(
@@ -1695,7 +1164,7 @@ function ConnectedLeagueView({
                   League name
                   <input
                     disabled={busy}
-                    className="input"
+                    className={destinationStyles.control}
                     value={settingsName ?? data.league.name}
                     onChange={(e) => setSettingsName(e.target.value)}
                     required
@@ -1705,7 +1174,7 @@ function ConnectedLeagueView({
                   Scoring percentage
                   <input
                     disabled={busy}
-                    className="input"
+                    className={destinationStyles.control}
                     type="number"
                     min={0}
                     max={100}
@@ -1717,7 +1186,7 @@ function ConnectedLeagueView({
                   Maximum positions
                   <input
                     disabled={busy}
-                    className="input"
+                    className={destinationStyles.control}
                     type="number"
                     min={1}
                     max={100}
@@ -1725,15 +1194,18 @@ function ConnectedLeagueView({
                     onChange={(e) => setCap(Number(e.target.value))}
                   />
                 </label>
-                <p className="member-sub">
+                <p className={destinationStyles.secondary}>
                   Changes apply to future unlocked weeks.
                 </p>
-                <button className="btn primary" disabled={busy}>
+                <button
+                  className={destinationStyles.primaryAction}
+                  disabled={busy}
+                >
                   Save settings
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className={destinationStyles.secondaryAction}
                   disabled={busy}
                   onClick={async () => {
                     const d = await mutation('/api/commissioner', {
@@ -1750,13 +1222,13 @@ function ConnectedLeagueView({
                   Generate invitation
                 </button>
                 {invite && (
-                  <div className="notice invite-code">
+                  <div className={destinationStyles.inviteCode}>
                     <span>
                       Invite code: <strong>{invite}</strong>
                     </span>
                     <button
                       type="button"
-                      className="btn"
+                      className={destinationStyles.secondaryAction}
                       onClick={async () => {
                         await navigator.clipboard.writeText(invite);
                         setInviteCopied(true);
@@ -1768,7 +1240,7 @@ function ConnectedLeagueView({
                 )}
                 <button
                   type="button"
-                  className="btn"
+                  className={destinationStyles.secondaryAction}
                   disabled={busy || phase !== 'final'}
                   onClick={() =>
                     mutation('/api/commissioner', {
@@ -1786,13 +1258,13 @@ function ConnectedLeagueView({
                     <label>
                       Member
                       <select
-                        className="input"
+                        className={destinationStyles.control}
                         disabled={busy}
                         value={adjustMember}
                         onChange={(e) => setAdjustMember(e.target.value)}
                       >
                         <option value="">Choose a participant</option>
-                        {contest?.results.map((r) => (
+                        {contest?.results!.map((r) => (
                           <option key={r.user_id} value={r.user_id}>
                             {data?.members.find((m) => m.user_id === r.user_id)
                               ?.profiles.display_name ?? r.user_id}
@@ -1804,7 +1276,7 @@ function ConnectedLeagueView({
                       Fantasy point adjustment
                       <input
                         disabled={busy}
-                        className="input"
+                        className={destinationStyles.control}
                         type="number"
                         step=".01"
                         min={-1000}
@@ -1817,20 +1289,20 @@ function ConnectedLeagueView({
                       Reason (visible in the audit history)
                       <input
                         disabled={busy}
-                        className="input"
+                        className={destinationStyles.control}
                         minLength={10}
                         maxLength={500}
                         value={adjustReason}
                         onChange={(e) => setAdjustReason(e.target.value)}
                       />
                     </label>
-                    <p className="member-sub">
+                    <p className={destinationStyles.secondary}>
                       Replaces this member’s prior adjustment. Raw statistics
                       are preserved.
                     </p>
                     <button
                       type="button"
-                      className="btn"
+                      className={destinationStyles.secondaryAction}
                       disabled={
                         busy || !adjustMember || adjustReason.length < 10
                       }
@@ -1855,14 +1327,14 @@ function ConnectedLeagueView({
         </div>
       )}
       <Dialog open={!!member} onOpenChange={(open) => !open && setMember(null)}>
-        <DialogContent className="live-comparison-dialog">
+        <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>
             {comparingOpponent
-              ? `Live matchup · ${selectedLineup?.name ?? 'Opponent'}`
-              : 'My live roster'}
+              ? `${finishedWeeks ? 'Final' : 'Live'} matchup · ${selectedLineup?.name ?? 'Opponent'}`
+              : finishedWeeks ? 'My final roster' : 'My live roster'}
           </DialogTitle>
           <DialogDescription>
-            Week {active?.week} · Live fantasy points
+            Week {active?.week} · {finishedWeeks ? 'Final' : 'Live'} fantasy points
           </DialogDescription>
           <div className="modal-roster live-comparison">
             {(!selectedLineup || (comparingOpponent && !ownLineup)) && (
@@ -1910,7 +1382,10 @@ function ConnectedLeagueView({
               </>
             )}
           </div>
-          <button className="btn" onClick={() => setMember(null)}>
+          <button
+            className={dialogStyles.returnAction}
+            onClick={() => setMember(null)}
+          >
             Back to leaderboard
           </button>
         </DialogContent>
@@ -1919,7 +1394,7 @@ function ConnectedLeagueView({
         open={!!statPlayer}
         onOpenChange={(open) => !open && setStatPlayerId(null)}
       >
-        <DialogContent className="live-stat-dialog">
+        <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>{statPlayer?.name ?? 'Player statistics'}</DialogTitle>
           <DialogDescription>
             {statPlayer?.position} · {statPlayer?.team}
@@ -1949,7 +1424,11 @@ function ConnectedLeagueView({
               )}
             </>
           )}
-          <button className="btn" type="button" onClick={() => setStatPlayerId(null)}>
+          <button
+            className={dialogStyles.returnAction}
+            type="button"
+            onClick={() => setStatPlayerId(null)}
+          >
             Back to matchup
           </button>
         </DialogContent>
@@ -1958,7 +1437,7 @@ function ConnectedLeagueView({
         open={bestOpen && allGamesFinal}
         onOpenChange={(open) => setBestOpen(open)}
       >
-        <DialogContent className="live-comparison-dialog">
+        <DialogContent className={dialogStyles.dialog}>
           <DialogTitle>Best Lineup · Week {active?.week}</DialogTitle>
           <DialogDescription>
             Your submitted lineup compared with the highest-scoring valid
@@ -2016,7 +1495,10 @@ function ConnectedLeagueView({
               </>
             )}
           </div>
-          <button className="btn" onClick={() => setBestOpen(false)}>
+          <button
+            className={dialogStyles.returnAction}
+            onClick={() => setBestOpen(false)}
+          >
             Back to Game Day
           </button>
         </DialogContent>

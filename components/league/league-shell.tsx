@@ -2,82 +2,99 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { PageHeader, type PageHeaderProps } from '@/components/ui/page-header';
+import type {
+  LeagueNavigationItem,
+  LeagueView,
+} from '@/lib/features/leagues/league-navigation';
 import {
-  MobileNav,
-  NavigationDestination,
-  type NavigationItem,
-} from '@/components/mobile/mobile-nav';
+  LeagueDesktopNavigation,
+  LeagueMobileNavigation,
+} from './league-navigation';
+import styles from './league-shell.module.css';
+import {
+  LeagueAccountControl,
+  type LeagueAccount,
+} from './league-account-control';
 
+/** Persistent presentation frame. No contest data, transport or feature policy belongs here. */
 export function LeagueShell({
   name,
   active,
   items,
-  connection,
+  leagueId,
+  account,
+  header,
+  feedback,
+  scoreTicker,
+  busy,
+  onSignOut,
   pageClassName,
   children,
 }: {
   name: string;
-  active: string;
-  items: NavigationItem[];
-  connection: string;
+  active: LeagueView;
+  items: readonly LeagueNavigationItem[];
+  leagueId: string;
+  account?: LeagueAccount;
+  header: PageHeaderProps;
+  feedback?: ReactNode;
+  scoreTicker?: ReactNode;
+  busy?: boolean;
+  onSignOut: () => void;
   pageClassName?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
+  const navigation = { items, active, leagueName: name, busy, onSignOut };
   return (
-    <div className="shell connected-shell">
-      <aside className="rail connected-rail">
+    <div className={styles.shell}>
+      <a className={styles.skipLink} href="#league-content">
+        Skip to league content
+      </a>
+      <aside className={styles.rail}>
         <Link
-          className="brand"
+          className={styles.brand}
           href="/leagues"
           aria-label="Podium — your leagues"
         >
-          <span className="brand-mark">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="brand-text">
-            podium<span className="gold">.</span>
-          </span>
+          podium<span aria-hidden="true">.</span>
         </Link>
-        <p className="rail-league-name">{name}</p>
-        <nav className="nav" aria-label="League navigation">
-          {items.map((item) => (
-            <NavigationDestination
-              key={item.id}
-              item={item}
-              active={item.id === active}
-            />
-          ))}
-        </nav>
+        <div className={styles.leagueIdentity}>
+          <span>Your league</span>
+          <strong>{name}</strong>
+        </div>
+        <LeagueDesktopNavigation {...navigation} />
       </aside>
-      <div className="content">
-        <header className="topbar">
-          <Link
-            className="brand mobile-brand"
-            href="/leagues"
-            aria-label="Podium — your leagues"
-          >
-            podium<span className="gold">.</span>
-          </Link>
-          <div className="desktop-crumb">
-            Your league / <strong>{name}</strong>
+      <div className={styles.content}>
+        {scoreTicker}
+        <header className={styles.topbar}>
+          <div className={styles.context}>
+            <Link href="/leagues" className={styles.contextLink}>
+              Your leagues
+            </Link>
+            <span aria-hidden="true">/</span>
+            <strong>{name}</strong>
           </div>
-          <output className="connection-status">{connection}</output>
+          <LeagueAccountControl
+            leagueId={leagueId}
+            account={account}
+            busy={busy}
+            onSignOut={onSignOut}
+          />
         </header>
-        <main
-          className={`page connected-page${pageClassName ? ` ${pageClassName}` : ''}`}
-          id="league-content"
-        >
-          {children}
+        <main className={styles.main} id="league-content" tabIndex={-1}>
+          <PageHeader {...header} />
+          {feedback != null && (
+            <div className={styles.feedback}>{feedback}</div>
+          )}
+          <div
+            className={`${styles.featureContent} connected-page${pageClassName ? ` ${pageClassName}` : ''}`}
+          >
+            {children}
+          </div>
         </main>
       </div>
-      <MobileNav
-        active={active}
-        items={items}
-        title={name}
-        description="Your league, account, and weekly history."
-      />
+      <LeagueMobileNavigation {...navigation} />
     </div>
   );
 }

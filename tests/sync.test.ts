@@ -336,6 +336,9 @@ void test('competing syncs share the 55-second lease and only one fetches or ing
 void test('one slate failure is sanitized, retains prior stats, and does not skip another slate', async () => {
   const f = new Fixture();
   f.addSlate(otherSlateId, otherGameId);
+  f.rows.weekly_player_salaries.push({
+    slate_id: otherSlateId, game_id: otherGameId, player_id: playerId,
+  });
   f.storeStats({ passingYards: 100 }, 4);
   f.deps.provider = () => ({
     statistics: async (ids) => {
@@ -1075,6 +1078,7 @@ void test('runtime dependency wiring disables ESPN fetch-audit writes during ope
         provider_players: (url.searchParams.get('external_id') ?? '').includes(':dst') ? [] : [{ external_id: '3052587', player_id: '${playerId}' }],
         fantasy_scoring_rules: [{ rules: {} }],
         nfl_players: [{ id: '${playerId}', position: 'QB' }],
+        weekly_player_salaries: [{ slate_id: '${slateId}', game_id: '${gameId}', player_id: '${playerId}' }],
         player_game_stats: [],
       }[table];
       assert.ok(rows, table);

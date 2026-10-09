@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Builder } from '@/components/lineup/lineup-builder';
+import { toDemoLineupViewModel } from '@/lib/demo/lineup-adapter';
 import { MobileNav } from '@/components/mobile/mobile-nav';
 export { Builder } from '@/components/lineup/lineup-builder';
 import {
@@ -537,10 +538,9 @@ export function Podium({ view }: { view: View }) {
           {view === 'lineup' && data && (
             <Builder
               key={data.state.week}
-              data={data}
-              season={2025}
+              model={toDemoLineupViewModel(data.state, 2025)}
               demo
-              action={action}
+              onSubmit={(ids) => action('draft', ids)}
               busy={busy}
             />
           )}

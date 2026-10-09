@@ -26,9 +26,12 @@ export function LineupSummary({
   onSelectSlot: (index: number) => void;
 }) {
   return (
-    <section className={styles.roster} aria-label="Your starting nine">
-      <h2>Your starting nine</h2>
-      <div className={styles.rosterRows}>
+    <section className={styles.roster} aria-labelledby="lineup-roster-title">
+      <div className={styles.rosterHeading}>
+        <h2 id="lineup-roster-title">Your starting nine</h2>
+        <p>Select a player’s name for details.</p>
+      </div>
+      <ol className={styles.rosterRows}>
         {ROSTER.map((slot, index) => {
           const id = ids[index];
           const player = players.find((item) => item.id === id);
@@ -36,6 +39,7 @@ export function LineupSummary({
             <RosterSlotRow
               key={`${slot}-${index}`}
               slot={slot}
+              slotIndex={index}
               player={player}
               missingPlayer={Boolean(id && !player)}
               game={games.find((game) => game.id === player?.gameId)}
@@ -47,7 +51,7 @@ export function LineupSummary({
             />
           );
         })}
-      </div>
+      </ol>
     </section>
   );
 }

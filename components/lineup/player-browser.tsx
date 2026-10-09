@@ -6,6 +6,7 @@ import type { Game, Position, Slot } from '@/lib/domain/types';
 import { PlayerCard } from './player-card';
 import { resolveAvailability } from '@/lib/domain/availability';
 import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
+import styles from './player-select.module.css';
 
 const positionSubtitles: Record<Position | 'FLEX', string> = {
   QB: 'Choose your quarterback',
@@ -13,7 +14,7 @@ const positionSubtitles: Record<Position | 'FLEX', string> = {
   WR: 'Choose your wide receiver',
   TE: 'Choose your tight end',
   DST: 'Choose your defense',
-  FLEX: 'Choose an eligible flex player',
+  FLEX: 'RB · WR · TE eligible',
 };
 
 export function PlayerBrowser({
@@ -145,41 +146,55 @@ export function PlayerBrowser({
   }, [position, ids, pool, sort, excessSalary]);
 
   return (
-    <section className="player-browser player-select" aria-label="Player pool">
-      <header className="player-select-hero">
+    <section className={styles.browser} aria-label="Player pool">
+      <header className={styles.header}>
         <div>
-          <span>{season} season</span>
-          <h2>Select Players</h2>
+          <span className={styles.eyebrow}>{season} season</span>
+          <h2>Select {position}</h2>
           <p>{positionSubtitles[position]}</p>
         </div>
         {onBack && (
-          <button className="btn player-select-back" type="button" onClick={onBack}>
+          <button className={styles.back} type="button" onClick={onBack}>
             Back to lineup
           </button>
         )}
       </header>
 
-      <div className="player-select-summary" aria-label="Lineup summary">
-        <div>
-          <span>Salary Remaining</span>
-          <strong>${salaryRemaining.toLocaleString()}</strong>
-        </div>
-        <div>
-          <span>Avg Salary</span>
-          <strong>${averageSalary.toLocaleString()}</strong>
-        </div>
-        <div>
-          <span>Roster</span>
-          <strong>{rosterCount} <small>/ {rosterSize}</small></strong>
-        </div>
+      <div
+        className={styles.utility}
+        aria-label="Selection context and lineup budget"
+      >
+        <fieldset
+          className={styles.positionContext}
+          aria-label="Active player pool"
+        >
+          <strong>{position}</strong>
+          <span>{position === 'FLEX' ? 'RB · WR · TE' : 'Player pool'}</span>
+        </fieldset>
+        <dl className={styles.budget}>
+          <div>
+            <dt>Salary left</dt>
+            <dd className={salaryRemaining < 0 ? styles.overBudget : undefined}>
+              ${salaryRemaining.toLocaleString()}
+            </dd>
+          </div>
+          <div>
+            <dt aria-label="Average salary per open slot">Avg / slot</dt>
+            <dd>${averageSalary.toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt aria-label="Roster filled">Filled</dt>
+            <dd>{rosterCount} <small>/ {rosterSize}</small></dd>
+          </div>
+        </dl>
       </div>
 
-      <div className="lineup-filters">
-        <label className="filter-input">
+      <div className={styles.filters}>
+        <label className={styles.search}>
           <span className="sr-only">Search players</span>
           <Search size={18} aria-hidden="true" />
           <input
-            className="input"
+            className={styles.control}
             type="search"
             placeholder="Find a player..."
             value={query}
@@ -189,7 +204,7 @@ export function PlayerBrowser({
         <label>
           Team
           <select
-            className="input"
+            className={styles.control}
             value={team}
             onChange={(e) => setTeam(e.target.value)}
           >
@@ -201,10 +216,10 @@ export function PlayerBrowser({
             ))}
           </select>
         </label>
-        <label className="sort-filter">
+        <label>
           Sort by
           <select
-            className="input"
+            className={styles.control}
             value={sort}
             onChange={(e) => setSort(e.target.value)}
           >
@@ -217,13 +232,16 @@ export function PlayerBrowser({
           </select>
         </label>
       </div>
+      <p className={styles.resultCount} aria-live="polite">
+        {pool.length} {pool.length === 1 ? 'player' : 'players'} shown
+      </p>
       {!pool.length && (
-        <div className="dashboard-empty">
+        <div className={styles.empty}>
           <strong>No players found.</strong>
           <p>Try another name or clear your filters.</p>
           <button
             type="button"
-            className="btn"
+            className={styles.back}
             onClick={() => {
               setQuery('');
               setTeam('ALL');
@@ -233,7 +251,7 @@ export function PlayerBrowser({
           </button>
         </div>
       )}
-      <div className="player-select-list mobile-player-list">
+      <div className={styles.list}>
         {pool.map((p) => (
           <PlayerCard
             key={p.id}

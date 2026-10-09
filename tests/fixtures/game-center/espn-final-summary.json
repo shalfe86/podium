@@ -1,0 +1,2263 @@
+{
+  "header": {
+    "id": "401772830",
+    "competitions": [
+      {
+        "id": "401772830",
+        "date": "2025-09-07T17:00Z",
+        "competitors": [
+          {
+            "id": "1",
+            "homeAway": "home",
+            "team": {
+              "id": "1",
+              "abbreviation": "ATL",
+              "displayName": "Atlanta Falcons"
+            },
+            "score": "20"
+          },
+          {
+            "id": "27",
+            "homeAway": "away",
+            "team": {
+              "id": "27",
+              "abbreviation": "TB",
+              "displayName": "Tampa Bay Buccaneers"
+            },
+            "score": "23"
+          }
+        ],
+        "status": {
+          "type": {
+            "id": "3",
+            "name": "STATUS_FINAL",
+            "state": "post",
+            "completed": true,
+            "description": "Final",
+            "detail": "Final",
+            "shortDetail": "Final"
+          },
+          "isTBDFlex": false
+        }
+      }
+    ]
+  },
+  "drives": {
+    "previous": [
+      {
+        "id": "4017728301",
+        "description": "3 plays, 65 yards, 1:46",
+        "team": {
+          "id": "1",
+          "abbreviation": "ATL",
+          "displayName": "Atlanta Falcons"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 1
+          },
+          "clock": {
+            "displayValue": "15:00"
+          },
+          "yardLine": 35,
+          "text": "ATL 35"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 1
+          },
+          "clock": {
+            "displayValue": "13:14"
+          },
+          "yardLine": 100,
+          "text": "TB 0"
+        },
+        "timeElapsed": {
+          "displayValue": "1:46"
+        },
+        "yards": 65,
+        "offensivePlays": 3,
+        "result": "TD",
+        "displayResult": "Touchdown",
+        "plays": [
+          {
+            "id": "40177283040",
+            "sequenceNumber": "4000",
+            "type": {
+              "id": "53",
+              "text": "Kickoff",
+              "abbreviation": "K"
+            },
+            "text": "C.McLaughlin kicks 59 yards from TB 35 to ATL 6. J.Agnew to ATL 35 for 29 yards (R.Miller).",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "15:00"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 0,
+              "distance": 0,
+              "yardLine": 65,
+              "yardsToEndzone": 65,
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 35,
+              "yardsToEndzone": 65,
+              "downDistanceText": "1st & 10 at ATL 35",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 35",
+              "team": {
+                "id": "1"
+              }
+            }
+          },
+          {
+            "id": "40177283063",
+            "sequenceNumber": "6300",
+            "type": {
+              "id": "24",
+              "text": "Pass Reception",
+              "abbreviation": "REC"
+            },
+            "text": "(Shotgun) M.Penix pass short right to B.Robinson to ATL 46 for 11 yards (Z.McCollum).",
+            "awayScore": 0,
+            "homeScore": 0,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "14:54"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 35,
+              "yardsToEndzone": 65,
+              "downDistanceText": "1st & 10 at ATL 35",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 35",
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 46,
+              "yardsToEndzone": 54,
+              "downDistanceText": "1st & 10 at ATL 46",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 46",
+              "team": {
+                "id": "1"
+              }
+            }
+          },
+          {
+            "id": "401772830110",
+            "sequenceNumber": "11000",
+            "type": {
+              "id": "67",
+              "text": "Passing Touchdown",
+              "abbreviation": "TD"
+            },
+            "text": "(Shotgun) M.Penix pass short right to B.Robinson for 50 yards, TOUCHDOWN. Y.Koo extra point is GOOD, Center-L.McCullough, Holder-B.Pinion.",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "13:14"
+            },
+            "scoringPlay": true,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 6,
+              "yardLine": 50,
+              "yardsToEndzone": 50,
+              "downDistanceText": "2nd & 6 at 50",
+              "shortDownDistanceText": "2nd & 6",
+              "possessionText": "50",
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 10,
+              "yardLine": 100,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "1"
+              }
+            }
+          },
+          {
+            "id": "401772830144",
+            "sequenceNumber": "14400",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 13:14.",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "13:14"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 85,
+              "yardsToEndzone": 0,
+              "downDistanceText": " & Goal at TB 15",
+              "shortDownDistanceText": " & Goal",
+              "possessionText": "TB 15",
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 85,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "1"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "4017728306",
+        "description": "16 plays, 61 yards, 8:07",
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 1
+          },
+          "clock": {
+            "displayValue": "3:24"
+          },
+          "yardLine": 91,
+          "text": "TB 9"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 2
+          },
+          "clock": {
+            "displayValue": "10:17"
+          },
+          "yardLine": 30,
+          "text": "ATL 30"
+        },
+        "timeElapsed": {
+          "displayValue": "8:07"
+        },
+        "yards": 61,
+        "offensivePlays": 16,
+        "result": "FG",
+        "displayResult": "Field Goal",
+        "plays": [
+          {
+            "id": "401772830745",
+            "sequenceNumber": "74500",
+            "type": {
+              "id": "3",
+              "text": "Pass Incompletion"
+            },
+            "text": "B.Mayfield pass incomplete deep left to E.Egbuka (X.Watts).",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "3:24"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 91,
+              "yardsToEndzone": 91,
+              "downDistanceText": "1st & 10 at TB 9",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 9",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 10,
+              "yardLine": 91,
+              "yardsToEndzone": 91,
+              "downDistanceText": "2nd & 10 at TB 9",
+              "shortDownDistanceText": "2nd & 10",
+              "possessionText": "TB 9",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "401772830768",
+            "sequenceNumber": "76800",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "(Shotgun) B.Irving right end to TB 17 for 8 yards (J.Bates).",
+            "awayScore": 0,
+            "homeScore": 7,
+            "period": {
+              "number": 1
+            },
+            "clock": {
+              "displayValue": "3:18"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 10,
+              "yardLine": 91,
+              "yardsToEndzone": 91,
+              "downDistanceText": "2nd & 10 at TB 9",
+              "shortDownDistanceText": "2nd & 10",
+              "possessionText": "TB 9",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 3,
+              "distance": 2,
+              "yardLine": 83,
+              "yardsToEndzone": 83,
+              "downDistanceText": "3rd & 2 at TB 17",
+              "shortDownDistanceText": "3rd & 2",
+              "possessionText": "TB 17",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728301161",
+            "sequenceNumber": "116100",
+            "type": {
+              "id": "59",
+              "text": "Field Goal Good",
+              "abbreviation": "FG"
+            },
+            "text": "C.McLaughlin 48 yard field goal is GOOD, Center-E.Deckers, Holder-R.Dixon.",
+            "awayScore": 3,
+            "homeScore": 7,
+            "period": {
+              "number": 2
+            },
+            "clock": {
+              "displayValue": "10:17"
+            },
+            "scoringPlay": true,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 4,
+              "distance": 6,
+              "yardLine": 30,
+              "yardsToEndzone": 30,
+              "downDistanceText": "4th & 6 at ATL 30",
+              "shortDownDistanceText": "4th & 6",
+              "possessionText": "ATL 30",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 10,
+              "yardLine": 0,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728301171",
+            "sequenceNumber": "117100",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 10:17.",
+            "awayScore": 3,
+            "homeScore": 7,
+            "period": {
+              "number": 2
+            },
+            "clock": {
+              "displayValue": "10:17"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 65,
+              "yardsToEndzone": 0,
+              "downDistanceText": " & Goal at TB 35",
+              "shortDownDistanceText": " & Goal",
+              "possessionText": "TB 35",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 65,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "27"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "40177283012",
+        "description": "8 plays, 39 yards, 3:18",
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 3
+          },
+          "clock": {
+            "displayValue": "15:00"
+          },
+          "yardLine": 65,
+          "text": "TB 35"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 3
+          },
+          "clock": {
+            "displayValue": "11:42"
+          },
+          "yardLine": 26,
+          "text": "ATL 26"
+        },
+        "timeElapsed": {
+          "displayValue": "3:18"
+        },
+        "yards": 39,
+        "offensivePlays": 8,
+        "result": "MISSED FG",
+        "displayResult": "Missed FG",
+        "plays": [
+          {
+            "id": "4017728302059",
+            "sequenceNumber": "205900",
+            "type": {
+              "id": "53",
+              "text": "Kickoff",
+              "abbreviation": "K"
+            },
+            "text": "Y.Koo kicks 65 yards from ATL 35 to end zone, Touchback to the TB 35.",
+            "awayScore": 10,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "15:00"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 0,
+              "distance": 0,
+              "yardLine": 35,
+              "yardsToEndzone": 65,
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 65,
+              "yardsToEndzone": 65,
+              "downDistanceText": "1st & 10 at TB 35",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 35",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302076",
+            "sequenceNumber": "207600",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "B.Irving right end to TB 37 for 2 yards (D.Deablo; J.Bates).",
+            "awayScore": 10,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "15:00"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 65,
+              "yardsToEndzone": 65,
+              "downDistanceText": "1st & 10 at TB 35",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 35",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 8,
+              "yardLine": 63,
+              "yardsToEndzone": 63,
+              "downDistanceText": "2nd & 8 at TB 37",
+              "shortDownDistanceText": "2nd & 8",
+              "possessionText": "TB 37",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302311",
+            "sequenceNumber": "231100",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 11:42.",
+            "awayScore": 10,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "11:42"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 34,
+              "yardsToEndzone": 0,
+              "downDistanceText": "1st & 10 at ATL 34",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 34",
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 34,
+              "yardsToEndzone": 66,
+              "downDistanceText": "1st & 10 at ATL 34",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 34",
+              "team": {
+                "id": "1"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "40177283014",
+        "description": "5 plays, 32 yards, 2:13",
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 3
+          },
+          "clock": {
+            "displayValue": "9:39"
+          },
+          "yardLine": 32,
+          "text": "ATL 32"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 3
+          },
+          "clock": {
+            "displayValue": "7:26"
+          },
+          "yardLine": 0,
+          "text": "ATL 0"
+        },
+        "timeElapsed": {
+          "displayValue": "2:13"
+        },
+        "yards": 32,
+        "offensivePlays": 5,
+        "result": "TD",
+        "displayResult": "Touchdown",
+        "plays": [
+          {
+            "id": "4017728302500",
+            "sequenceNumber": "250000",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "(Shotgun) B.Irving right tackle to ATL 28 for 4 yards (Z.Harrison; J.Bates).",
+            "awayScore": 10,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "9:39"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 32,
+              "yardsToEndzone": 32,
+              "downDistanceText": "1st & 10 at ATL 32",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 32",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 6,
+              "yardLine": 28,
+              "yardsToEndzone": 28,
+              "downDistanceText": "2nd & 6 at ATL 28",
+              "shortDownDistanceText": "2nd & 6",
+              "possessionText": "ATL 28",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302522",
+            "sequenceNumber": "252200",
+            "type": {
+              "id": "3",
+              "text": "Pass Incompletion"
+            },
+            "text": "(Shotgun) B.Mayfield pass incomplete short middle to S.Shepard (X.Watts).",
+            "awayScore": 10,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "8:57"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 6,
+              "yardLine": 28,
+              "yardsToEndzone": 28,
+              "downDistanceText": "2nd & 6 at ATL 28",
+              "shortDownDistanceText": "2nd & 6",
+              "possessionText": "ATL 28",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 3,
+              "distance": 6,
+              "yardLine": 28,
+              "yardsToEndzone": 28,
+              "downDistanceText": "3rd & 6 at ATL 28",
+              "shortDownDistanceText": "3rd & 6",
+              "possessionText": "ATL 28",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302567",
+            "sequenceNumber": "256700",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "(No Huddle) B.Irving right tackle to ATL 9 for -1 yards (A.Ebiketie).",
+            "awayScore": 10,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "8:17"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 8,
+              "yardLine": 8,
+              "yardsToEndzone": 8,
+              "downDistanceText": "1st & Goal at ATL 8",
+              "shortDownDistanceText": "1st & Goal",
+              "possessionText": "ATL 8",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 9,
+              "yardLine": 9,
+              "yardsToEndzone": 9,
+              "downDistanceText": "2nd & Goal at ATL 9",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "ATL 9",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302589",
+            "sequenceNumber": "258900",
+            "type": {
+              "id": "67",
+              "text": "Passing Touchdown",
+              "abbreviation": "TD"
+            },
+            "text": "(Shotgun) B.Mayfield pass short right to B.Irving for 9 yards, TOUCHDOWN. C.McLaughlin extra point is GOOD, Center-E.Deckers, Holder-R.Dixon.",
+            "awayScore": 17,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "7:26"
+            },
+            "scoringPlay": true,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 2,
+              "distance": 9,
+              "yardLine": 9,
+              "yardsToEndzone": 9,
+              "downDistanceText": "2nd & Goal at ATL 9",
+              "shortDownDistanceText": "2nd & Goal",
+              "possessionText": "ATL 9",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 10,
+              "yardLine": 0,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302623",
+            "sequenceNumber": "262300",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 07:26.",
+            "awayScore": 17,
+            "homeScore": 10,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "7:26"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 15,
+              "yardsToEndzone": 0,
+              "downDistanceText": " & Goal at ATL 15",
+              "shortDownDistanceText": " & Goal",
+              "possessionText": "ATL 15",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": -1,
+              "distance": 0,
+              "yardLine": 15,
+              "yardsToEndzone": 0,
+              "team": {
+                "id": "27"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "40177283016",
+        "description": "9 plays, 22 yards, 4:17",
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 3
+          },
+          "clock": {
+            "displayValue": "0:20"
+          },
+          "yardLine": 73,
+          "text": "TB 27"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 4
+          },
+          "clock": {
+            "displayValue": "11:03"
+          },
+          "yardLine": 51,
+          "text": "TB 49"
+        },
+        "timeElapsed": {
+          "displayValue": "4:17"
+        },
+        "yards": 22,
+        "offensivePlays": 9,
+        "result": "PUNT",
+        "displayResult": "Punt",
+        "plays": [
+          {
+            "id": "4017728302974",
+            "sequenceNumber": "297400",
+            "type": {
+              "id": "53",
+              "text": "Kickoff",
+              "abbreviation": "K"
+            },
+            "text": "Y.Koo kicks 66 yards from ATL 35 to TB -1. S.Tucker to TB 27 for 28 yards (J.Walker).",
+            "awayScore": 17,
+            "homeScore": 13,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "0:20"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 0,
+              "distance": 0,
+              "yardLine": 35,
+              "yardsToEndzone": 65,
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 73,
+              "yardsToEndzone": 73,
+              "downDistanceText": "1st & 10 at TB 27",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 27",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728302997",
+            "sequenceNumber": "299700",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": "B.Irving right tackle to TB 28 for 1 yard (A.Terrell).",
+            "awayScore": 17,
+            "homeScore": 13,
+            "period": {
+              "number": 3
+            },
+            "clock": {
+              "displayValue": "0:14"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 73,
+              "yardsToEndzone": 73,
+              "downDistanceText": "1st & 10 at TB 27",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 27",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 9,
+              "yardLine": 72,
+              "yardsToEndzone": 72,
+              "downDistanceText": "2nd & 9 at TB 28",
+              "shortDownDistanceText": "2nd & 9",
+              "possessionText": "TB 28",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728303234",
+            "sequenceNumber": "323400",
+            "type": {
+              "id": "74",
+              "text": "Official Timeout",
+              "abbreviation": "Off TO"
+            },
+            "text": "Official Timeout at 11:03.",
+            "awayScore": 17,
+            "homeScore": 13,
+            "period": {
+              "number": 4
+            },
+            "clock": {
+              "displayValue": "11:03"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 10,
+              "yardsToEndzone": 0,
+              "downDistanceText": "1st & 10 at ATL 10",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 10",
+              "team": {
+                "id": "1"
+              }
+            },
+            "end": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 10,
+              "yardsToEndzone": 90,
+              "downDistanceText": "1st & 10 at ATL 10",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "ATL 10",
+              "team": {
+                "id": "1"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "40177283020",
+        "description": "1 play, -1 yard, 0:02",
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "start": {
+          "period": {
+            "type": "quarter",
+            "number": 4
+          },
+          "clock": {
+            "displayValue": "0:02"
+          },
+          "yardLine": 66,
+          "text": "TB 34"
+        },
+        "end": {
+          "period": {
+            "type": "quarter",
+            "number": 4
+          },
+          "yardLine": 66,
+          "text": "TB 34"
+        },
+        "timeElapsed": {
+          "displayValue": "0:02"
+        },
+        "yards": -1,
+        "offensivePlays": 1,
+        "result": "END OF GAME",
+        "displayResult": "End of Game",
+        "plays": [
+          {
+            "id": "4017728304422",
+            "sequenceNumber": "442200",
+            "type": {
+              "id": "5",
+              "text": "Rush",
+              "abbreviation": "RUSH"
+            },
+            "text": " B.Mayfield kneels to TB 33 for -1 yards.",
+            "awayScore": 23,
+            "homeScore": 20,
+            "period": {
+              "number": 4
+            },
+            "clock": {
+              "displayValue": "0:02"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1,
+                "type": "offense"
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2,
+                "type": "defense"
+              }
+            ],
+            "start": {
+              "down": 1,
+              "distance": 10,
+              "yardLine": 66,
+              "yardsToEndzone": 66,
+              "downDistanceText": "1st & 10 at TB 34",
+              "shortDownDistanceText": "1st & 10",
+              "possessionText": "TB 34",
+              "team": {
+                "id": "27"
+              }
+            },
+            "end": {
+              "down": 2,
+              "distance": 11,
+              "yardLine": 67,
+              "yardsToEndzone": 67,
+              "downDistanceText": "2nd & 11 at TB 33",
+              "shortDownDistanceText": "2nd & 11",
+              "possessionText": "TB 33",
+              "team": {
+                "id": "27"
+              }
+            }
+          },
+          {
+            "id": "4017728304444",
+            "sequenceNumber": "444400",
+            "type": {
+              "id": "66",
+              "text": "End of Game",
+              "abbreviation": "EG"
+            },
+            "text": "END GAME",
+            "awayScore": 23,
+            "homeScore": 20,
+            "period": {
+              "number": 4
+            },
+            "clock": {
+              "displayValue": "0:00"
+            },
+            "scoringPlay": false,
+            "modified": "2025-09-10T21:19Z",
+            "teamParticipants": [
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+                },
+                "id": "27",
+                "order": 1
+              },
+              {
+                "team": {
+                  "$ref": "http://sports.core.api.espn.pvt/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+                },
+                "id": "1",
+                "order": 2
+              }
+            ],
+            "start": {
+              "down": 0,
+              "distance": 0,
+              "yardLine": 67,
+              "yardsToEndzone": 0
+            },
+            "end": {
+              "down": 0,
+              "distance": 11,
+              "yardLine": 67,
+              "yardsToEndzone": 67,
+              "team": {
+                "id": "27"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "boxscore": {
+    "teams": [
+      {
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "statistics": [
+          {
+            "name": "firstDowns",
+            "displayValue": "16",
+            "value": 16.0,
+            "label": "1st Downs"
+          },
+          {
+            "name": "totalYards",
+            "displayValue": "260",
+            "value": "-",
+            "label": "Total Yards"
+          },
+          {
+            "name": "turnovers",
+            "displayValue": "0",
+            "value": "-",
+            "label": "Turnovers"
+          }
+        ]
+      },
+      {
+        "team": {
+          "id": "1",
+          "abbreviation": "ATL",
+          "displayName": "Atlanta Falcons"
+        },
+        "statistics": [
+          {
+            "name": "firstDowns",
+            "displayValue": "23",
+            "value": 23.0,
+            "label": "1st Downs"
+          },
+          {
+            "name": "totalYards",
+            "displayValue": "358",
+            "value": "-",
+            "label": "Total Yards"
+          },
+          {
+            "name": "turnovers",
+            "displayValue": "0",
+            "value": "-",
+            "label": "Turnovers"
+          }
+        ]
+      }
+    ],
+    "players": [
+      {
+        "team": {
+          "id": "27",
+          "abbreviation": "TB",
+          "displayName": "Tampa Bay Buccaneers"
+        },
+        "statistics": [
+          {
+            "name": "passing",
+            "keys": [
+              "completions/passingAttempts",
+              "passingYards",
+              "yardsPerPassAttempt",
+              "passingTouchdowns",
+              "interceptions",
+              "sacks-sackYardsLost",
+              "adjQBR",
+              "QBRating"
+            ],
+            "text": "Tampa Bay Passing",
+            "labels": [
+              "C/ATT",
+              "YDS",
+              "AVG",
+              "TD",
+              "INT",
+              "SACKS",
+              "QBR",
+              "RTG"
+            ],
+            "descriptions": [
+              "Completions/Attempts",
+              "Yards",
+              "Yards Per Pass Attempt",
+              "Touchdowns",
+              "Interceptions",
+              "Sacks",
+              "Adjusted QBR",
+              "Passer Rating"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "3052587",
+                  "displayName": "Baker Mayfield"
+                },
+                "stats": [
+                  "17/32",
+                  "167",
+                  "5.2",
+                  "3",
+                  "0",
+                  "1-8",
+                  "88.3",
+                  "99.3"
+                ]
+              }
+            ],
+            "totals": [
+              "17/32",
+              "159",
+              "5.2",
+              "3",
+              "0",
+              "1-8",
+              "--",
+              "99.3"
+            ]
+          },
+          {
+            "name": "rushing",
+            "keys": [
+              "rushingAttempts",
+              "rushingYards",
+              "yardsPerRushAttempt",
+              "rushingTouchdowns",
+              "longRushing"
+            ],
+            "text": "Tampa Bay Rushing",
+            "labels": [
+              "CAR",
+              "YDS",
+              "AVG",
+              "TD",
+              "LONG"
+            ],
+            "descriptions": [
+              "Rushing Attempts",
+              "Yards",
+              "Yards Per Rushing Attempt",
+              "Touchdowns",
+              "Longest Run"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "3052587",
+                  "displayName": "Baker Mayfield"
+                },
+                "stats": [
+                  "5",
+                  "39",
+                  "7.8",
+                  "0",
+                  "20"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4596448",
+                  "displayName": "Bucky Irving"
+                },
+                "stats": [
+                  "14",
+                  "37",
+                  "2.6",
+                  "0",
+                  "9"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4697815",
+                  "displayName": "Rachaad White"
+                },
+                "stats": [
+                  "2",
+                  "14",
+                  "7.0",
+                  "0",
+                  "11"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4567750",
+                  "displayName": "Emeka Egbuka"
+                },
+                "stats": [
+                  "1",
+                  "9",
+                  "9.0",
+                  "0",
+                  "9"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4430871",
+                  "displayName": "Sean Tucker"
+                },
+                "stats": [
+                  "1",
+                  "2",
+                  "2.0",
+                  "0",
+                  "2"
+                ]
+              }
+            ],
+            "totals": [
+              "23",
+              "101",
+              "4.4",
+              "0",
+              "20"
+            ]
+          },
+          {
+            "name": "receiving",
+            "keys": [
+              "receptions",
+              "receivingYards",
+              "yardsPerReception",
+              "receivingTouchdowns",
+              "longReception",
+              "receivingTargets"
+            ],
+            "text": "Tampa Bay Receiving",
+            "labels": [
+              "REC",
+              "YDS",
+              "AVG",
+              "TD",
+              "LONG",
+              "TGTS"
+            ],
+            "descriptions": [
+              "Receptions",
+              "Yards",
+              "Yards Per Reception",
+              "Touchdowns",
+              "Longest Reception",
+              "Receiving Targets"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4567750",
+                  "displayName": "Emeka Egbuka"
+                },
+                "stats": [
+                  "4",
+                  "67",
+                  "16.8",
+                  "2",
+                  "30",
+                  "6"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "16737",
+                  "displayName": "Mike Evans"
+                },
+                "stats": [
+                  "5",
+                  "51",
+                  "10.2",
+                  "0",
+                  "14",
+                  "8"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "2976592",
+                  "displayName": "Sterling Shepard"
+                },
+                "stats": [
+                  "3",
+                  "39",
+                  "13.0",
+                  "0",
+                  "19",
+                  "6"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4596448",
+                  "displayName": "Bucky Irving"
+                },
+                "stats": [
+                  "4",
+                  "8",
+                  "2.0",
+                  "1",
+                  "9",
+                  "4"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4697815",
+                  "displayName": "Rachaad White"
+                },
+                "stats": [
+                  "1",
+                  "2",
+                  "2.0",
+                  "0",
+                  "2",
+                  "1"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4243331",
+                  "displayName": "Cade Otton"
+                },
+                "stats": [
+                  "0",
+                  "0",
+                  "0.0",
+                  "0",
+                  "0",
+                  "3"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4369466",
+                  "displayName": "Ryan Miller"
+                },
+                "stats": [
+                  "0",
+                  "0",
+                  "0.0",
+                  "0",
+                  "0",
+                  "1"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4608810",
+                  "displayName": "Tez Johnson"
+                },
+                "stats": [
+                  "0",
+                  "0",
+                  "0.0",
+                  "0",
+                  "0",
+                  "1"
+                ]
+              }
+            ],
+            "totals": [
+              "17",
+              "167",
+              "9.8",
+              "3",
+              "30",
+              "30"
+            ]
+          },
+          {
+            "name": "fumbles",
+            "keys": [
+              "fumbles",
+              "fumblesLost",
+              "fumblesRecovered"
+            ],
+            "text": "Tampa Bay Fumbles",
+            "labels": [
+              "FUM",
+              "LOST",
+              "REC"
+            ],
+            "descriptions": [
+              "Fumbles",
+              "Fumbles Lost",
+              "Fumbles Recovered"
+            ],
+            "athletes": [],
+            "totals": []
+          }
+        ]
+      },
+      {
+        "team": {
+          "id": "1",
+          "abbreviation": "ATL",
+          "displayName": "Atlanta Falcons"
+        },
+        "statistics": [
+          {
+            "name": "passing",
+            "keys": [
+              "completions/passingAttempts",
+              "passingYards",
+              "yardsPerPassAttempt",
+              "passingTouchdowns",
+              "interceptions",
+              "sacks-sackYardsLost",
+              "adjQBR",
+              "QBRating"
+            ],
+            "text": "Atlanta Passing",
+            "labels": [
+              "C/ATT",
+              "YDS",
+              "AVG",
+              "TD",
+              "INT",
+              "SACKS",
+              "QBR",
+              "RTG"
+            ],
+            "descriptions": [
+              "Completions/Attempts",
+              "Yards",
+              "Yards Per Pass Attempt",
+              "Touchdowns",
+              "Interceptions",
+              "Sacks",
+              "Adjusted QBR",
+              "Passer Rating"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4360423",
+                  "displayName": "Michael Penix Jr."
+                },
+                "stats": [
+                  "27/42",
+                  "298",
+                  "7.1",
+                  "1",
+                  "0",
+                  "1-9",
+                  "83.1",
+                  "93.2"
+                ]
+              }
+            ],
+            "totals": [
+              "27/42",
+              "289",
+              "7.1",
+              "1",
+              "0",
+              "1-9",
+              "--",
+              "93.2"
+            ]
+          },
+          {
+            "name": "rushing",
+            "keys": [
+              "rushingAttempts",
+              "rushingYards",
+              "yardsPerRushAttempt",
+              "rushingTouchdowns",
+              "longRushing"
+            ],
+            "text": "Atlanta Rushing",
+            "labels": [
+              "CAR",
+              "YDS",
+              "AVG",
+              "TD",
+              "LONG"
+            ],
+            "descriptions": [
+              "Rushing Attempts",
+              "Yards",
+              "Yards Per Rushing Attempt",
+              "Touchdowns",
+              "Longest Run"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4373626",
+                  "displayName": "Tyler Allgeier"
+                },
+                "stats": [
+                  "10",
+                  "24",
+                  "2.4",
+                  "0",
+                  "5"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4430807",
+                  "displayName": "Bijan Robinson"
+                },
+                "stats": [
+                  "12",
+                  "24",
+                  "2.0",
+                  "0",
+                  "6"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4360423",
+                  "displayName": "Michael Penix Jr."
+                },
+                "stats": [
+                  "6",
+                  "21",
+                  "3.5",
+                  "1",
+                  "12"
+                ]
+              }
+            ],
+            "totals": [
+              "28",
+              "69",
+              "2.5",
+              "1",
+              "12"
+            ]
+          },
+          {
+            "name": "receiving",
+            "keys": [
+              "receptions",
+              "receivingYards",
+              "yardsPerReception",
+              "receivingTouchdowns",
+              "longReception",
+              "receivingTargets"
+            ],
+            "text": "Atlanta Receiving",
+            "labels": [
+              "REC",
+              "YDS",
+              "AVG",
+              "TD",
+              "LONG",
+              "TGTS"
+            ],
+            "descriptions": [
+              "Receptions",
+              "Yards",
+              "Yards Per Reception",
+              "Touchdowns",
+              "Longest Reception",
+              "Receiving Targets"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4430807",
+                  "displayName": "Bijan Robinson"
+                },
+                "stats": [
+                  "6",
+                  "100",
+                  "16.7",
+                  "1",
+                  "50",
+                  "7"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4360248",
+                  "displayName": "Kyle Pitts Sr."
+                },
+                "stats": [
+                  "7",
+                  "59",
+                  "8.4",
+                  "0",
+                  "14",
+                  "8"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4426502",
+                  "displayName": "Drake London"
+                },
+                "stats": [
+                  "8",
+                  "55",
+                  "6.9",
+                  "0",
+                  "12",
+                  "15"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "3728262",
+                  "displayName": "Ray-Ray McCloud III"
+                },
+                "stats": [
+                  "3",
+                  "51",
+                  "17.0",
+                  "0",
+                  "24",
+                  "5"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4428796",
+                  "displayName": "Casey Washington"
+                },
+                "stats": [
+                  "3",
+                  "33",
+                  "11.0",
+                  "0",
+                  "19",
+                  "6"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "3047876",
+                  "displayName": "KhaDarel Hodge"
+                },
+                "stats": [
+                  "0",
+                  "0",
+                  "0.0",
+                  "0",
+                  "0",
+                  "1"
+                ]
+              }
+            ],
+            "totals": [
+              "27",
+              "298",
+              "11.0",
+              "1",
+              "50",
+              "42"
+            ]
+          },
+          {
+            "name": "fumbles",
+            "keys": [
+              "fumbles",
+              "fumblesLost",
+              "fumblesRecovered"
+            ],
+            "text": "Atlanta Fumbles",
+            "labels": [
+              "FUM",
+              "LOST",
+              "REC"
+            ],
+            "descriptions": [
+              "Fumbles",
+              "Fumbles Lost",
+              "Fumbles Recovered"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4360423",
+                  "displayName": "Michael Penix Jr."
+                },
+                "stats": [
+                  "1",
+                  "0",
+                  "0"
+                ]
+              },
+              {
+                "athlete": {
+                  "id": "4430807",
+                  "displayName": "Bijan Robinson"
+                },
+                "stats": [
+                  "0",
+                  "0",
+                  "1"
+                ]
+              }
+            ],
+            "totals": [
+              "1",
+              "0",
+              "1"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

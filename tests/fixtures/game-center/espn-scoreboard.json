@@ -1,0 +1,126 @@
+{
+  "events": [
+    {
+      "id": "401872980",
+      "date": "2026-10-09T00:15Z",
+      "status": {
+        "clock": 0.0,
+        "displayClock": "0:00",
+        "period": 4,
+        "type": {
+          "id": "3",
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "description": "Final",
+          "detail": "Final",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "id": "401872980",
+          "date": "2026-10-09T00:15Z",
+          "competitors": [
+            {
+              "id": "6",
+              "homeAway": "home",
+              "team": {
+                "id": "6",
+                "abbreviation": "DAL",
+                "displayName": "Dallas Cowboys"
+              },
+              "score": "16"
+            },
+            {
+              "id": "27",
+              "homeAway": "away",
+              "team": {
+                "id": "27",
+                "abbreviation": "TB",
+                "displayName": "Tampa Bay Buccaneers"
+              },
+              "score": "24"
+            }
+          ],
+          "status": {
+            "clock": 0.0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            },
+            "isTBDFlex": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "401872981",
+      "date": "2026-10-11T13:30Z",
+      "status": {
+        "clock": 0.0,
+        "displayClock": "0:00",
+        "period": 0,
+        "type": {
+          "id": "1",
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "description": "Scheduled",
+          "detail": "Sun, October 11th at 9:30 AM EDT",
+          "shortDetail": "10/11 - 9:30 AM EDT"
+        }
+      },
+      "competitions": [
+        {
+          "id": "401872981",
+          "date": "2026-10-11T13:30Z",
+          "competitors": [
+            {
+              "id": "30",
+              "homeAway": "home",
+              "team": {
+                "id": "30",
+                "abbreviation": "JAX",
+                "displayName": "Jacksonville Jaguars"
+              },
+              "score": "0"
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "team": {
+                "id": "21",
+                "abbreviation": "PHI",
+                "displayName": "Philadelphia Eagles"
+              },
+              "score": "0"
+            }
+          ],
+          "status": {
+            "clock": 0.0,
+            "displayClock": "0:00",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Sun, October 11th at 9:30 AM EDT",
+              "shortDetail": "10/11 - 9:30 AM EDT"
+            },
+            "isTBDFlex": false
+          }
+        }
+      ]
+    }
+  ]
+}

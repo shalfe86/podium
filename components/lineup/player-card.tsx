@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Lock, Plus, X } from 'lucide-react';
+import { Lock, Plus, X } from 'lucide-react';
 import type { Game } from '@/lib/domain/types';
 import { resolveAvailability } from '@/lib/domain/availability';
 import { AvailabilityBadge } from './availability-badge';
@@ -9,6 +9,7 @@ import {
   kickoffLabel,
   type LineupPlayer,
 } from '@/components/player-detail/player-profile-format';
+import styles from './player-select.module.css';
 
 export function opponentRankClass(rank: number | null | undefined) {
   if (rank === null || rank === undefined) return 'opponent-rank neutral';
@@ -56,16 +57,13 @@ export function PlayerCard({
   return (
     <article
       id={id}
-      className={`player-card ${selected ? 'is-selected' : ''} ${
-        playerLocked ? 'is-player-locked' : ''
-      } ${tone === 'questionable' ? 'has-amber-warning' : ''} ${tone === 'doubtful' ? 'has-doubtful' : ''} ${
-        tone === 'out' ? 'has-out' : ''
-      }`}
+      aria-label={`${player.name}, ${player.position}, ${player.team}`}
+      className={`${styles.row} ${selected ? styles.selected : ''} ${playerLocked ? styles.locked : ''} ${tone ? styles.availabilityWarning : ''}`}
     >
-      <div className="player-card-main">
+      <div className={styles.identity}>
         <button
           type="button"
-          className="player-avatar-placeholder"
+          className={styles.avatar}
           onClick={onDetails}
           aria-label={`View details for ${player.name}`}
         >
@@ -74,7 +72,7 @@ export function PlayerCard({
         </button>
         <button
           type="button"
-          className="player-detail-button"
+          className={styles.details}
           onClick={onDetails}
           aria-label={`Details for ${player.name}`}
         >
@@ -84,28 +82,28 @@ export function PlayerCard({
           </span>
           <span>{kickoffLabel(game)}</span>
           <AvailabilityBadge status={player.availabilityStatus} rawStatus={player.availabilityRawStatus} />
-          <span className={opponentRankClass(player.opponentRank)}>
-            OPRK {player.opponentRank ?? '—'}
-          </span>
         </button>
       </div>
-      <div className="player-card-values">
-        <div>
-          <strong>${player.salary.toLocaleString()}</strong>
-          <span>Salary</span>
+      <dl className={styles.values}>
+        <div className={styles.salary}>
+          <dt>Salary</dt>
+          <dd>${player.salary.toLocaleString()}</dd>
         </div>
         <div>
-          <strong>{currentSeasonFppg(player)}</strong>
-          <span>FPPG</span>
+          <dt>FPPG</dt>
+          <dd>{currentSeasonFppg(player)}</dd>
         </div>
-      </div>
-      <div className="player-card-actions">
+      </dl>
+      <div className={styles.actions}>
         <button
           type="button"
-          className={`player-toggle ${selected ? 'selected' : ''}`}
+          className={`${styles.toggle} ${selected ? styles.remove : ''}`}
           disabled={locked || playerLocked || busy || (!selected && !!reason)}
           onClick={onToggle}
           aria-pressed={selected}
+          aria-describedby={
+            id && (showStatus || playerLocked) ? `${id}-status` : undefined
+          }
           aria-label={`${playerLocked ? 'Locked' : selected ? 'Remove' : 'Add'} ${player.name}${reason ? `: ${reason}` : ''}`}
         >
           {playerLocked ? (
@@ -117,18 +115,22 @@ export function PlayerCard({
           )}
           {playerLocked ? 'Locked' : selected ? 'Remove' : 'Add'}
         </button>
-        <button
-          type="button"
-          className="player-view-details"
-          onClick={onDetails}
-        >
-          View details <ChevronRight size={15} aria-hidden="true" />
-        </button>
+        <dl className={styles.oprk}>
+          <div>
+            <dt>OPRK</dt>
+            <dd className={opponentRankClass(player.opponentRank)}>
+              {player.opponentRank ?? '—'}
+            </dd>
+          </div>
+        </dl>
       </div>
       {(showStatus || playerLocked) && (
-        <div className="player-card-status">
+        <div
+          className={styles.status}
+          id={id ? `${id}-status` : undefined}
+        >
           <span
-            className={player.available === false ? 'unavailable' : undefined}
+            className={player.available === false ? styles.unavailable : undefined}
           >
             {playerLocked
               ? 'Locked'

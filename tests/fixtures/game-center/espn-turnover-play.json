@@ -1,0 +1,38 @@
+{
+  "id": "4018729802466",
+  "sequenceNumber": "246600",
+  "period": {
+    "number": 3
+  },
+  "clock": {
+    "displayValue": "10:51"
+  },
+  "text": "(Shotgun) D.Prescott pass short middle intended for R.Flournoy INTERCEPTED by Y.Diaby at TB 24. Y.Diaby to TB 25 for 1 yard (C.Beebe; T.Booker).",
+  "scoringPlay": false,
+  "homeScore": 10,
+  "awayScore": 14,
+  "start": {
+    "down": 3,
+    "distance": 3,
+    "yardLine": 73,
+    "yardsToEndzone": 27,
+    "downDistanceText": "3rd & 3 at TB 27",
+    "shortDownDistanceText": "3rd & 3",
+    "possessionText": "TB 27",
+    "team": {
+      "id": "6"
+    }
+  },
+  "end": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 75,
+    "yardsToEndzone": 75,
+    "downDistanceText": "1st & 10 at TB 25",
+    "shortDownDistanceText": "1st & 10",
+    "possessionText": "TB 25",
+    "team": {
+      "id": "27"
+    }
+  }
+}

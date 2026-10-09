@@ -29,6 +29,31 @@
   --sidebar-accent-foreground: #82c3fa;
   --sidebar-border: #27303d;
   --sidebar-ring: #559ef8;
+  /* V2 shell semantics. Existing feature/dashboard tokens remain unchanged. */
+  --podium-page: #0b1420;
+  --podium-surface: #101d2c;
+  --podium-surface-raised: #17283b;
+  --podium-divider: #2b3d52;
+  --podium-text-primary: var(--foreground);
+  --podium-text-secondary: #a6b7ca;
+  --podium-accent: var(--primary);
+  --podium-success: #81d6ac;
+  --podium-warning: #edc47a;
+  --podium-danger: var(--destructive);
+  --podium-space-1: .25rem;
+  --podium-space-2: .5rem;
+  --podium-space-3: .75rem;
+  --podium-space-4: 1rem;
+  --podium-space-5: 1.5rem;
+  --podium-space-6: 2rem;
+  --podium-radius-control: .375rem;
+  --podium-radius-sheet: .75rem;
+  --podium-control-height: 44px;
+  --podium-page-gutter: clamp(1rem, 2.5vw, 2rem);
+  --podium-content-width: 1320px;
+  --podium-type-meta: .8125rem;
+  --podium-type-navigation: .875rem;
+  --podium-type-section: 1.125rem;
 }
 @theme inline {
   --color-background: var(--background);

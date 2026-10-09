@@ -1,9 +1,7 @@
 import type { Game, Player } from '@/lib/domain/types';
 
-export type LineupPlayer = Player & {
-  projectionConfidence?: number | null;
-  projectionSummary?: string | null;
-};
+// Compatibility name; the data type belongs to the domain, not formatting code.
+export type { Player as LineupPlayer } from '@/lib/domain/types';
 
 export function kickoffLabel(game?: Game) {
   if (!game || !Number.isFinite(Date.parse(game.kickoff)))

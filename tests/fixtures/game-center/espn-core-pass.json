@@ -1,0 +1,149 @@
+{
+  "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063?lang=en&region=us",
+  "id": "40177283063",
+  "sequenceNumber": "6300",
+  "type": {
+    "id": "24",
+    "text": "Pass Reception",
+    "abbreviation": "REC"
+  },
+  "text": "(Shotgun) M.Penix pass short right to B.Robinson to ATL 46 for 11 yards (Z.McCollum).",
+  "shortText": "Michael Penix Jr. Pass Complete for 11 Yds to Bijan Robinson",
+  "alternativeText": "(Shotgun) M.Penix pass short right to B.Robinson to ATL 46 for 11 yards (Z.McCollum).",
+  "shortAlternativeText": "Michael Penix Jr. Pass Complete for 11 Yds to Bijan Robinson",
+  "awayScore": 0,
+  "homeScore": 0,
+  "period": {
+    "number": 1
+  },
+  "clock": {
+    "value": 894.0,
+    "displayValue": "14:54"
+  },
+  "scoringPlay": false,
+  "priority": false,
+  "scoreValue": 0,
+  "modified": "2025-09-10T21:19Z",
+  "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+  },
+  "participants": [
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/athletes/4360423?lang=en&region=us"
+      },
+      "position": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/positions/8?lang=en&region=us"
+      },
+      "statistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4360423/statistics/1?lang=en&region=us"
+      },
+      "playStatistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4360423/statistics/0?lang=en&region=us"
+      },
+      "order": 1,
+      "type": "passer"
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/athletes/4430807?lang=en&region=us"
+      },
+      "position": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/positions/9?lang=en&region=us"
+      },
+      "statistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4430807/statistics/1?lang=en&region=us"
+      },
+      "playStatistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4430807/statistics/0?lang=en&region=us"
+      },
+      "order": 2,
+      "type": "receiver"
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/athletes/4250392?lang=en&region=us"
+      },
+      "position": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/positions/29?lang=en&region=us"
+      },
+      "statistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4250392/statistics/1?lang=en&region=us"
+      },
+      "playStatistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4250392/statistics/0?lang=en&region=us"
+      },
+      "order": 3,
+      "type": "tackler"
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/athletes/4429511?lang=en&region=us"
+      },
+      "position": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/positions/30?lang=en&region=us"
+      },
+      "statistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4429511/statistics/1?lang=en&region=us"
+      },
+      "playStatistics": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/plays/40177283063/participants/4429511/statistics/0?lang=en&region=us"
+      },
+      "order": 4,
+      "type": "other"
+    }
+  ],
+  "probability": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/probabilities/40177283063?lang=en&region=us"
+  },
+  "wallclock": "2025-09-07T17:03:55Z",
+  "teamParticipants": [
+    {
+      "team": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+      },
+      "id": "1",
+      "order": 1,
+      "type": "offense"
+    },
+    {
+      "team": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/teams/27?lang=en&region=us"
+      },
+      "id": "27",
+      "order": 2,
+      "type": "defense"
+    }
+  ],
+  "isPenalty": false,
+  "statYardage": 11,
+  "drive": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/401772830/competitions/401772830/drives/4017728301?lang=en&region=us"
+  },
+  "start": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 35,
+    "yardsToEndzone": 65,
+    "downDistanceText": "1st & 10 at ATL 35",
+    "shortDownDistanceText": "1st & 10",
+    "possessionText": "ATL 35",
+    "team": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+    }
+  },
+  "end": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 46,
+    "yardsToEndzone": 54,
+    "downDistanceText": "1st & 10 at ATL 46",
+    "shortDownDistanceText": "1st & 10",
+    "possessionText": "ATL 46",
+    "team": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/teams/1?lang=en&region=us"
+    }
+  },
+  "yardsAfterCatch": 5,
+  "isTurnover": false
+}

@@ -1,0 +1,307 @@
+.overview {
+  min-width: 0;
+  color: var(--podium-text-primary);
+  line-height: 1.5;
+}
+.overview h2 {
+  font-size: var(--podium-type-section);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.overview p,
+.overview dl {
+  margin: 0;
+}
+.contestContext {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--podium-space-2) var(--podium-space-5);
+  padding-bottom: var(--podium-space-3);
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-navigation);
+}
+.layout,
+.mainColumn,
+.contextColumn {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--podium-space-5);
+}
+.entry {
+  min-width: 0;
+  padding: var(--podium-space-3) var(--podium-space-4);
+  background: linear-gradient(
+    110deg,
+    var(--podium-surface-raised),
+    var(--podium-surface)
+  );
+  border: 1px solid var(--podium-divider);
+  border-left: 2px solid var(--podium-accent);
+  border-radius: var(--podium-radius-control);
+}
+.section {
+  min-width: 0;
+  border-top: 1px solid var(--podium-divider);
+  padding-top: var(--podium-space-4);
+}
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--podium-space-2) var(--podium-space-4);
+}
+.sectionHeading p,
+.secondary,
+.certainty,
+.empty,
+.leagueNote,
+.seasonPosition {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-navigation);
+}
+.submitted {
+  color: var(--podium-success);
+  font-size: var(--podium-type-navigation);
+  font-weight: 600;
+}
+.entry .scoreline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--podium-space-3);
+  margin-block: var(--podium-space-2) var(--podium-space-1);
+  font-variant-numeric: tabular-nums;
+}
+.scoreline dt {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.scoreline dd {
+  margin: var(--podium-space-1) 0 0;
+  font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+  font-weight: 750;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.scoreline > div:last-child dd {
+  color: var(--podium-accent);
+}
+.tie {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+}
+.overview .entryMessage {
+  margin-top: var(--podium-space-2);
+  font-size: var(--podium-type-navigation);
+  color: var(--podium-text-secondary);
+}
+.entry .entryDetails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--podium-space-1) var(--podium-space-3);
+  margin-top: var(--podium-space-2);
+}
+.entryDetails > div {
+  min-width: 0;
+}
+.entryDetails dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.entryDetails dd {
+  margin: 0;
+  font-size: var(--podium-type-navigation);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.entryDetails > div:last-child dd,
+.salaryCap {
+  color: var(--podium-text-secondary);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--podium-space-1) var(--podium-space-2);
+  margin-top: var(--podium-space-2);
+}
+.overview button {
+  min-height: var(--podium-control-height);
+  border: 0;
+  border-radius: var(--podium-radius-control);
+  font-size: var(--podium-type-navigation);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.overview button:focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 3px;
+}
+.primaryAction {
+  padding: var(--podium-space-2) var(--podium-space-4);
+  background: var(--podium-accent);
+  color: var(--primary-foreground);
+}
+.primaryAction:hover {
+  filter: brightness(1.1);
+}
+.textAction {
+  padding: var(--podium-space-2) var(--podium-space-3);
+  background: transparent;
+  color: var(--podium-accent);
+}
+.textAction:hover,
+.linkRows button:hover {
+  background: var(--podium-surface-raised);
+}
+.standings {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: var(--podium-space-3);
+  font-size: var(--podium-type-navigation);
+  font-variant-numeric: tabular-nums;
+}
+.standings th,
+.standings td {
+  padding: var(--podium-space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--podium-divider);
+}
+.standings tbody th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standings thead th {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+}
+.standings th:first-child {
+  width: 3.5rem;
+}
+.standings th:last-child {
+  width: 4.25rem;
+}
+.standings th:last-child,
+.standings td:last-child {
+  text-align: right;
+}
+.standings tbody th {
+  font-weight: 600;
+}
+.standingName { vertical-align: middle; }
+.standingFantasy {
+  display: block;
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+  margin-top: var(--podium-space-1);
+}
+.overview > .section { margin-bottom: var(--podium-space-3); }
+.overview > .seasonPosition {
+  margin-bottom: var(--podium-space-4);
+  color: var(--podium-text-primary);
+}
+.viewerRow {
+  background: var(--podium-surface-raised);
+}
+.you {
+  display: inline-block;
+  margin-left: var(--podium-space-2);
+  font-size: var(--podium-type-meta);
+  font-weight: 400;
+  color: var(--podium-accent);
+}
+.overview .seasonPosition,
+.overview .empty,
+.overview .leagueNote {
+  margin-top: var(--podium-space-2);
+}
+.games {
+  list-style: none;
+  margin: var(--podium-space-3) 0 0;
+  padding: 0;
+}
+.games li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--podium-space-2);
+  padding-block: var(--podium-space-2);
+  border-bottom: 1px solid var(--podium-divider);
+}
+.matchup {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--podium-space-2) var(--podium-space-4);
+}
+.gameScore {
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.games p {
+  text-align: right;
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.linkRows {
+  display: grid;
+  margin-top: var(--podium-space-3);
+}
+.linkRows button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--podium-space-3);
+  padding: var(--podium-space-3) 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--podium-divider);
+  color: var(--podium-text-primary);
+  background: transparent;
+  text-align: left;
+}
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: var(--podium-space-6);
+  }
+}
+
+.podiumSection {
+  min-width: 0;
+  margin-bottom: var(--podium-space-4);
+  border-bottom: 1px solid var(--podium-divider);
+  padding-bottom: var(--podium-space-3);
+}
+.podiumSection .seasonPosition {
+  color: var(--podium-text-primary);
+  font-weight: 600;
+}
+.seasonPosition abbr,
+.standings abbr {
+  text-decoration: none;
+}
+
+@media (max-width: 400px) {
+  .entry {
+    padding-inline: var(--podium-space-3);
+  }
+  .entryDetails {
+    column-gap: var(--podium-space-2);
+  }
+  .games li {
+    font-size: var(--podium-type-navigation);
+  }
+}

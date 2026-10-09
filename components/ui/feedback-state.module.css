@@ -1,0 +1,48 @@
+.feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--podium-space-3);
+  padding: var(--podium-space-3) var(--podium-space-4);
+  border-left: 3px solid var(--podium-accent);
+  background: var(--podium-surface);
+  color: var(--podium-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.feedback[data-tone='error'] {
+  border-color: var(--podium-danger);
+  color: var(--podium-danger);
+}
+.feedback[data-tone='warning'] {
+  border-color: var(--podium-warning);
+}
+.message {
+  min-width: 0;
+  flex: 1 1 18rem;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  gap: var(--podium-space-2);
+  flex-wrap: wrap;
+}
+.actions :where(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--podium-control-height);
+  min-width: var(--podium-control-height);
+  padding: var(--podium-space-2) var(--podium-space-3);
+  border: 1px solid var(--podium-divider);
+  border-radius: var(--podium-radius-control);
+  background: var(--podium-surface-raised);
+  color: var(--podium-text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.actions :where(button, a):focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 3px;
+}

@@ -17,7 +17,7 @@ export async function testDatabase(mode: 'canonical' | 'migrations' | 'baseline'
     create publication supabase_realtime;
   `);
   if (mode === 'migrations') {
-    const files = (await readdir('supabase/migrations')).filter(f => f.endsWith('.sql')).sort();
+    const files = (await readdir('supabase/migrations')).filter(f => /^\d{14}_.+\.sql$/.test(f)).sort();
     for (const file of files) await db.exec(await readFile(`supabase/migrations/${file}`, 'utf8'));
   } else {
     const schema = await readFile('supabase/schema.sql', 'utf8');
@@ -27,6 +27,6 @@ export async function testDatabase(mode: 'canonical' | 'migrations' | 'baseline'
 }
 
 export async function applyUpgradeMigrations(db: PGlite) {
-  const files = (await readdir('supabase/migrations')).filter(f => f.endsWith('.sql') && f >= '20260908000953').sort();
+  const files = (await readdir('supabase/migrations')).filter(f => /^\d{14}_.+\.sql$/.test(f) && f >= '20260908000953').sort();
   for (const file of files) await db.exec(await readFile(`supabase/migrations/${file}`, 'utf8'));
 }

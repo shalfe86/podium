@@ -37,10 +37,10 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
       [rule],
     )
   ).rows[0].id;
-  // A fixed Sunday fixture is independent of the actual clock.
+  // Keep the game in the future while testing submission, then move both kickoff and lock together.
   const game = (
     await db.query<{ id: string }>(
-      `insert into games(slate_id,home_team,away_team,kickoff) values($1,'A','B','2025-10-19T17:00:00Z') returning id`,
+      `insert into games(slate_id,home_team,away_team,kickoff) values($1,'A','B','2099-10-18T17:00:00Z') returning id`,
       [slate],
     )
   ).rows[0].id;
@@ -131,6 +131,10 @@ void test('PostgreSQL schema, RLS, lineup transactions, locking, finalization, c
   await db.query(
     `update slates set lock_at='2025-10-19T17:00:00Z' where id=$1`,
     [slate],
+  );
+  await db.query(
+    `update games set kickoff='2025-10-19T17:00:00Z' where id=$1`,
+    [game],
   );
   await db.query('select lock_slate($1)', [slate]);
   const dist = (

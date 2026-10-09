@@ -1,135 +1,271 @@
 'use client';
-import { useState, useEffect, Suspense } from 'react';
+
+import { useState, useEffect, Suspense, type ChangeEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { browserClient } from '@/lib/supabase/browser';
+import { ArrowLeft, Camera, Check, UserRound } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { browserClient } from '@/lib/supabase/browser';
+import { PageHeader } from '@/components/ui/page-header';
+import { FeedbackState } from '@/components/ui/feedback-state';
+import {
+  AVATAR_ACCEPT,
+  loadProfileSettings,
+  saveProfileSettings,
+  validateAvatar,
+} from '@/lib/features/profile/profile-settings';
+import styles from './profile.module.css';
 
 function ProfileReturnLink() {
   const searchParams = useSearchParams();
   const rawLeagueId = searchParams.get('league');
-  const leagueId = rawLeagueId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawLeagueId) ? rawLeagueId : null;
-  const returnHref = leagueId ? `/leagues/${leagueId}` : '/leagues';
+  const leagueId =
+    rawLeagueId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      rawLeagueId,
+    )
+      ? rawLeagueId
+      : null;
   return (
-    <Link href={returnHref} className="gold">
-      ← {leagueId ? 'Return to league' : 'Your leagues'}
+    <Link
+      href={leagueId ? `/leagues/${leagueId}` : '/leagues'}
+      className={styles.returnLink}
+    >
+      <ArrowLeft size={16} aria-hidden="true" />
+      {leagueId ? 'Return to league' : 'Your leagues'}
     </Link>
   );
 }
 
 export default function Profile() {
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [avatar, setAvatar] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState('');
   const [message, setMessage] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [checkingPhoto, setCheckingPhoto] = useState(false);
+
   useEffect(() => {
-    async function load() {
-      const db = browserClient();
-      const {
-        data: { user },
-      } = await db.auth.getUser();
-      if (!user) throw new Error('Sign in to manage your profile');
-      const { data } = await db
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .maybeSingle();
-      setName(data?.display_name ?? user.user_metadata.display_name ?? '');
-      if (data?.avatar_url) {
-        const { data: signed } = await db.storage
-          .from('avatars')
-          .createSignedUrl(data.avatar_url, 3600);
-        setAvatar(signed?.signedUrl ?? '');
-      }
-    }
-    load().catch((e) => setMessage(e.message));
-  }, []);
-  async function save(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const db = browserClient();
-      const {
-        data: { user },
-      } = await db.auth.getUser();
-      if (!user) throw new Error('Sign in to continue');
-      const form = new FormData(e.currentTarget);
-      const file = form.get('avatar') as File;
-      let path: string | undefined;
-      if (file?.size) {
-        if (
-          file.size > 2097152 ||
-          !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
-        )
-          throw new Error('Use a PNG, JPEG, or WebP under 2 MB');
-        path = `${user.id}/avatar.${file.type.split('/')[1]}`;
-        const { error } = await db.storage
-          .from('avatars')
-          .upload(path, file, { upsert: true });
-        if (error) throw error;
-        setAvatar(URL.createObjectURL(file));
-      }
-      const { error } = await db.from('profiles').upsert({
-        id: user.id,
-        display_name: name,
-        ...(path ? { avatar_url: path } : {}),
-        updated_at: new Date().toISOString(),
+    let active = true;
+    Promise.resolve()
+      .then(() => loadProfileSettings(browserClient()))
+      .then((data) => {
+        if (!active) return;
+        setName(data.name);
+        setEmail(data.email);
+        setAvatar(data.avatar);
+      })
+      .catch((error) => {
+        if (active)
+          setMessage(
+            error instanceof Error
+              ? error.message
+              : 'Your profile could not be loaded.',
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      if (error) throw error;
-      setMessage('Profile saved.');
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Unable to save');
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setCheckingPhoto(true);
+    setSaved(false);
+    setMessage('');
+    try {
+      await validateAvatar(file);
+      setPhoto(file);
+      setPreview(URL.createObjectURL(file));
+    } catch (error) {
+      input.value = '';
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'This photo could not be selected.',
+      );
+    } finally {
+      setCheckingPhoto(false);
+    }
+  }
+
+  async function save(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusy(true);
+    setSaved(false);
+    setMessage('');
+    try {
+      const result = await saveProfileSettings(browserClient(), name, photo);
+      if (result.avatarPath) setAvatar(result.avatarUrl ?? '');
+      setPhoto(null);
+      setPreview('');
+      const input = form.elements.namedItem(
+        'avatar',
+      ) as HTMLInputElement | null;
+      if (input) input.value = '';
+      setSaved(true);
+      setMessage(
+        result.avatarPath && !result.avatarUrl
+          ? 'Profile saved. Your photo preview is temporarily unavailable.'
+          : 'Profile saved.',
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Your profile could not be saved. Please try again.',
+      );
     } finally {
       setBusy(false);
     }
   }
+
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'P';
+  const displayedAvatar = preview || avatar;
+  const disabled = loading || busy || checkingPhoto;
+
   return (
-    <main className="page" style={{ maxWidth: 600 }}>
-      <Suspense fallback={<Link href="/leagues" className="gold">← Your leagues</Link>}>
+    <main className={styles.page}>
+      <Suspense
+        fallback={
+          <Link href="/leagues" className={styles.returnLink}>
+            Your leagues
+          </Link>
+        }
+      >
         <ProfileReturnLink />
       </Suspense>
-      <h1 style={{ margin: '25px 0' }}>Make it yours.</h1>
-      <section className="panel">
-        <div className="panel-heading">
-          <h2>Your profile</h2>
-          {avatar && (
-            <Image
-              unoptimized
-              src={avatar}
-              alt="Your avatar"
-              width="60"
-              height="60"
-              style={{ borderRadius: '50%', objectFit: 'cover' }}
-            />
-          )}
-        </div>
-        <form className="form-stack" onSubmit={save}>
-          <label>
+      <PageHeader
+        title="Your profile"
+        eyebrow="Account"
+        subtitle="Your identity across Podium."
+      />
+      <form
+        className={styles.settings}
+        onSubmit={save}
+        aria-busy={loading || busy}
+      >
+        <section
+          className={styles.photoSection}
+          aria-labelledby="profile-photo-heading"
+        >
+          <div className={styles.avatar}>
+            {displayedAvatar ? (
+              <Image
+                unoptimized
+                src={displayedAvatar}
+                alt="Your profile photo"
+                width={72}
+                height={72}
+              />
+            ) : (
+              <span aria-label="Profile initials">{initials}</span>
+            )}
+          </div>
+          <div className={styles.photoDetails}>
+            <h2 id="profile-photo-heading">Profile photo</h2>
+            <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 3 MB'}</p>
+            <div className={styles.photoControl}>
+              <input
+                id="profile-avatar"
+                name="avatar"
+                type="file"
+                accept={AVATAR_ACCEPT}
+                onChange={choosePhoto}
+                disabled={disabled}
+                aria-label="Choose profile photo"
+                aria-describedby="photo-save-context"
+              />
+              <span aria-hidden="true">
+                <Camera size={16} />
+                {checkingPhoto
+                  ? 'Checking photo…'
+                  : photo
+                    ? 'Change photo'
+                    : 'Choose photo'}
+              </span>
+            </div>
+            <p id="photo-save-context" className={styles.photoHint}>
+              {photo
+                ? 'Photo ready to save'
+                : 'Your photo is saved with your profile.'}
+            </p>
+          </div>
+        </section>
+        <section
+          className={styles.fields}
+          aria-labelledby="profile-details-heading"
+        >
+          <h2 id="profile-details-heading">
+            <UserRound size={16} aria-hidden="true" />
+            Account details
+          </h2>
+          <label className={styles.field}>
             Display name
             <input
-              className="input"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                setSaved(false);
+                setMessage('');
+              }}
               minLength={2}
               maxLength={40}
               required
+              autoComplete="name"
+              disabled={disabled}
+              aria-describedby="display-name-help"
             />
+            <span id="display-name-help">
+              Shown to your league · 2–40 characters
+            </span>
           </label>
-          <label>
-            Avatar · PNG, JPEG, WebP · up to 2 MB
-            <input
-              className="input"
-              name="avatar"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-            />
-          </label>
-          {message && <output className="notice">{message}</output>}
-          <button className="btn primary" disabled={busy}>
-            Save profile
+          <div className={styles.accountEmail}>
+            <span>Email</span>
+            <strong>{email || (loading ? 'Loading…' : '—')}</strong>
+          </div>
+        </section>
+        {message && (
+          <FeedbackState tone={saved ? 'info' : 'error'}>
+            {saved && <Check size={16} aria-hidden="true" />} {message}
+          </FeedbackState>
+        )}
+        <footer className={styles.actions}>
+          <span>
+            {loading
+              ? 'Loading your profile…'
+              : photo
+                ? 'Unsaved photo'
+                : 'Keep your league identity up to date.'}
+          </span>
+          <button type="submit" className={styles.save} disabled={disabled}>
+            {busy ? 'Saving…' : 'Save profile'}
           </button>
-        </form>
-      </section>
+        </footer>
+      </form>
     </main>
   );
 }

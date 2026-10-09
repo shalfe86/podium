@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
+import { checkSigninResponse } from '@/lib/client/signin-response';
 export default function Auth() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset' | 'password'>(
     'signin',
@@ -26,8 +27,7 @@ export default function Auth() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
         });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error ?? 'Unable to sign in.');
+        await checkSigninResponse(response);
         location.href = '/leagues';
         return;
       }
@@ -162,9 +162,6 @@ export default function Auth() {
               Forgot your password?
             </button>
           )}
-          <Link href="/demo" className="btn">
-            Explore the demo instead →
-          </Link>
         </form>
       </div>
     </main>

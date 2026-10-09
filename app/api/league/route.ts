@@ -1,6 +1,7 @@
 import { requireUser, adminClient } from '@/lib/supabase/server';
 import { json, failure, sameOrigin } from '@/lib/server/http';
 import { z } from 'zod';
+import { resolveLeagueLandingSlate } from '@/lib/features/leagues/period-selection';
 export async function GET(request: Request) {
   try {
     const { db, user } = await requireUser();
@@ -33,25 +34,14 @@ export async function GET(request: Request) {
     ]);
     for (const r of [members, results, slates]) if (r.error) throw r.error;
     const nowMs = Date.now();
-    const currentSlate =
-      slates.data?.find((item) => item.status === 'live') ??
-      slates.data
-        ?.filter(
-          (item) =>
-            item.status === 'upcoming' &&
-            new Date(item.lock_at).getTime() >= nowMs,
-        )
-        .sort(
-          (a, b) =>
-            new Date(a.lock_at).getTime() - new Date(b.lock_at).getTime(),
-        )[0] ??
-      slates.data
-        ?.filter((item) => new Date(item.lock_at).getTime() < nowMs)
-        .sort(
-          (a, b) =>
-            new Date(b.lock_at).getTime() - new Date(a.lock_at).getTime(),
-        )[0] ??
-      null;
+    const leagueLanding = resolveLeagueLandingSlate(
+      (slates.data ?? []).map((slate, sourceIndex) => ({
+        slateId: slate.id, week: slate.week, status: slate.status,
+        firstKickoff: slate.lock_at, sourceIndex,
+      })),
+      nowMs,
+    );
+    const currentSlate = leagueLanding === null ? null : slates.data![leagueLanding.sourceIndex];
     const lineupStatuses = currentSlate
       ? await adminClient()
           .from('lineups')

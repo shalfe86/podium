@@ -1,0 +1,551 @@
+.gameCenter {
+  width: min(100%, 1320px);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 0 var(--podium-page-gutter)
+    calc(var(--podium-space-6) + env(safe-area-inset-bottom));
+  color: var(--podium-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.gameCenter h2,
+.gameCenter h3,
+.gameCenter p {
+  margin: 0;
+}
+.gameCenter h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.gameCenter h3 {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.gameCenter a,
+.gameCenter button,
+.gameCenter summary {
+  min-height: var(--podium-control-height);
+}
+.gameCenter :where(a, button, summary):focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: 3px;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--podium-space-2);
+  border-bottom: 1px solid var(--podium-divider);
+  padding-block: var(--podium-space-2);
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  color: var(--podium-text-primary);
+  text-decoration: none;
+}
+.backLink:hover {
+  color: var(--podium-accent);
+}
+.pendingContent {
+  max-width: 44rem;
+  margin-top: var(--podium-space-5);
+}
+.pendingTitle {
+  margin: 0 0 var(--podium-space-4);
+  color: var(--podium-text-primary);
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.retryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--podium-control-height);
+  padding: var(--podium-space-2) var(--podium-space-3);
+  border: 1px solid var(--podium-divider);
+  border-radius: var(--podium-radius-control);
+  background: var(--podium-surface-raised);
+  color: var(--podium-text-primary);
+  font: inherit;
+  font-size: var(--podium-type-navigation);
+  font-weight: 650;
+  cursor: pointer;
+}
+.retryAction:hover {
+  border-color: var(--podium-accent);
+}
+.scoreboard {
+  padding-block: var(--podium-space-3) var(--podium-space-4);
+  border-bottom: 1px solid var(--podium-divider);
+  background: radial-gradient(ellipse at 50% 10%, #559ef810, transparent 70%);
+}
+.gameContext {
+  display: flex;
+  justify-content: space-between;
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.live {
+  color: var(--podium-success);
+}
+.scoreline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 0.8fr) minmax(0, 1fr);
+  gap: var(--podium-space-2);
+  align-items: center;
+  padding-top: var(--podium-space-2);
+}
+.team {
+  display: grid;
+  min-width: 0;
+  text-align: center;
+  justify-items: center;
+}
+.teamAbbreviation {
+  font-size: clamp(1.25rem, 4vw, 1.625rem);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  font-weight: 800;
+}
+.teamName {
+  font-size: 0.75rem;
+  color: var(--podium-text-secondary);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.team > strong {
+  font-size: clamp(2.5rem, 8vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.gameStatus {
+  display: grid;
+  gap: var(--podium-space-1);
+  min-width: 0;
+  text-align: center;
+}
+.gameStatus strong {
+  font-size: 0.9375rem;
+  color: var(--podium-text-primary);
+  overflow-wrap: anywhere;
+}
+.gameStatus span {
+  font-size: 0.75rem;
+  color: var(--podium-text-secondary);
+}
+.freshness {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--podium-space-3);
+  padding-block: var(--podium-space-2);
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.freshness [role='alert'] {
+  color: var(--podium-warning);
+}
+.freshness button {
+  border: 1px solid var(--podium-divider);
+  padding-inline: var(--podium-space-3);
+  border-radius: var(--podium-radius-control);
+  color: var(--podium-text-primary);
+  background: var(--podium-surface-raised);
+  font: inherit;
+  cursor: pointer;
+  flex: none;
+}
+.layout {
+  display: grid;
+  gap: var(--podium-space-5);
+  padding-top: var(--podium-space-4);
+  min-width: 0;
+}
+.mainColumn,
+.contextColumn {
+  min-width: 0;
+}
+.mainColumn {
+  display: grid;
+  gap: var(--podium-space-5);
+  align-content: start;
+}
+.fieldSection {
+  min-width: 0;
+}
+.fieldHeading,
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--podium-space-2);
+  margin-bottom: var(--podium-space-2);
+}
+.sectionHeading > span {
+  color: var(--podium-text-secondary);
+  font-size: var(--podium-type-meta);
+}
+.possession {
+  color: var(--podium-success);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.fieldFrame {
+  overflow: hidden;
+  border: 1px solid #335943;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 0 #ffffff12 inset,
+    0 10px 24px #0002;
+  background: #0c231a;
+}
+.field {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fieldEdge {
+  fill: #102c22;
+  stroke: #7bbb882a;
+  stroke-width: 2px;
+}
+.turf {
+  fill: #15452e;
+}
+.turfStripe {
+  fill: #1a5234;
+}
+.endZone {
+  fill: #142b37;
+}
+.endZoneText {
+  fill: #dceef8;
+  font-family: inherit;
+  text-anchor: middle;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 4px;
+}
+.yardLine {
+  stroke: #c8e4cc65;
+  stroke-width: 2px;
+}
+.minorLine {
+  stroke: #c8e4cc2e;
+  stroke-width: 1px;
+}
+.hashMark {
+  stroke: #d0e7d073;
+  stroke-width: 1.5px;
+}
+.yardNumber {
+  fill: #e4f2dcbb;
+  font-family: inherit;
+  text-anchor: middle;
+  font-size: 38px;
+  font-weight: 700;
+}
+.midfieldRing {
+  fill: #0b211750;
+  stroke: #c8e4cc36;
+  stroke-width: 2px;
+}
+.midfieldText {
+  fill: #dcf3df66;
+  font-size: 32px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.ballLine {
+  stroke: var(--podium-warning);
+  stroke-width: 3px;
+  stroke-dasharray: 7 5;
+  opacity: 0.85;
+}
+.ballHalo {
+  fill: #edc47a22;
+  stroke: #edc47a77;
+  stroke-width: 2px;
+}
+.ball {
+  fill: #f3d494;
+  stroke: #271c0e;
+  stroke-width: 2px;
+}
+.ballLaces {
+  fill: none;
+  stroke: #48331b;
+  stroke-width: 1.5px;
+}
+.directionArrow {
+  fill: none;
+  stroke: #edf8ed;
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ballMarker {
+  transition: transform 350ms ease-out;
+}
+.situation {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--podium-space-1) var(--podium-space-3);
+  padding-top: var(--podium-space-3);
+}
+.situation > strong {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+.situation > span {
+  color: var(--podium-text-secondary);
+  font-size: 0.8125rem;
+}
+.fieldNote {
+  padding-top: var(--podium-space-1);
+  color: var(--podium-text-secondary);
+  font-size: 0.75rem;
+}
+.section,
+.boxScore {
+  min-width: 0;
+  border-top: 1px solid var(--podium-divider);
+  padding-top: var(--podium-space-3);
+}
+.driveSummary {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--podium-space-3);
+  padding-block: var(--podium-space-2);
+}
+.driveSummary > div {
+  min-width: 0;
+}
+.driveSummary strong {
+  font-size: 0.875rem;
+}
+.driveSummary p {
+  color: var(--podium-text-secondary);
+  font-size: 0.8125rem;
+  margin-top: 3px;
+}
+.driveResult {
+  display: grid;
+  gap: 3px;
+  text-align: right;
+}
+.driveResult span {
+  color: var(--podium-text-secondary);
+  font-size: 0.8125rem;
+}
+.empty {
+  color: var(--podium-text-secondary);
+  padding-block: var(--podium-space-2);
+  font-size: 0.8125rem;
+}
+.driveDetails {
+  border-top: 1px solid var(--podium-divider);
+  margin-top: var(--podium-space-2);
+}
+.driveDetails summary {
+  display: flex;
+  gap: var(--podium-space-2);
+  align-items: center;
+  color: var(--podium-accent);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+.driveDetails summary::before {
+  content: '›';
+  font-size: 1.25rem;
+}
+.driveDetails[open] summary::before {
+  transform: rotate(90deg);
+}
+.driveDetails summary span {
+  color: var(--podium-text-secondary);
+  margin-left: auto;
+}
+.driveList,
+.plays {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.driveList > li {
+  border-top: 1px solid var(--podium-divider);
+}
+.plays > li {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: var(--podium-space-3);
+  border-bottom: 1px solid var(--podium-divider);
+  padding-block: var(--podium-space-3);
+}
+.playMeta {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.playMeta strong {
+  font-weight: 650;
+}
+.playMeta span {
+  color: var(--podium-text-secondary);
+}
+.playText {
+  min-width: 0;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.scoringPlay {
+  background: linear-gradient(90deg, #81d6ac0b, transparent 65%);
+}
+.scoringLabel {
+  display: inline-block;
+  margin-bottom: var(--podium-space-1);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--podium-success);
+}
+.playScore {
+  display: block;
+  margin-top: var(--podium-space-1);
+  color: var(--podium-text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.teamStats,
+.playerStats {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+}
+.teamStats th,
+.teamStats td,
+.playerStats th,
+.playerStats td {
+  padding: var(--podium-space-2) var(--podium-space-1);
+  border-bottom: 1px solid var(--podium-divider);
+  text-align: right;
+}
+.teamStats thead th,
+.playerStats thead th {
+  color: var(--podium-text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.teamStats th:first-child,
+.playerStats th:first-child {
+  text-align: left;
+}
+.teamStats th:first-child {
+  width: 26%;
+}
+.playerStats th:first-child {
+  width: 55%;
+}
+.statGroup {
+  margin-top: var(--podium-space-4);
+}
+.statGroup h3 {
+  padding-bottom: var(--podium-space-1);
+}
+.playerStats th[scope='row'] {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.playerStats th[scope='row'] small {
+  display: block;
+  margin-top: 2px;
+  color: var(--podium-text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+.selectedPlayer {
+  background: #559ef810;
+  box-shadow: 2px 0 var(--podium-accent) inset;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  padding: 0;
+}
+@media (min-width: 700px) {
+  .scoreline {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 0.6fr) minmax(0, 1fr);
+    max-width: 700px;
+    margin-inline: auto;
+  }
+  .team {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--podium-space-4);
+    text-align: left;
+    justify-items: start;
+  }
+  .team > strong {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .teamName {
+    grid-column: 1;
+  }
+  .teamAbbreviation {
+    font-size: 1.75rem;
+  }
+  .gameStatus strong {
+    font-size: 1rem;
+  }
+  .plays > li {
+    grid-template-columns: 94px minmax(0, 1fr);
+  }
+}
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+    gap: var(--podium-space-6);
+  }
+  .contextColumn {
+    border-left: 1px solid var(--podium-divider);
+    padding-left: var(--podium-space-5);
+  }
+  .boxScore {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .situation > strong {
+    font-size: 1.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ballMarker {
+    transition: none;
+  }
+}
