@@ -53,6 +53,7 @@ const names = [
   'slate',
   'busy',
   'router',
+  'navigateLeagueQuery',
   'leagueId',
   'setSlate',
 ];
@@ -141,6 +142,7 @@ void test('finished selector preserves completed ordering, stays in Game Day, an
     busy: false,
     leagueId: 'league',
     router: { push: (href: string) => pushed.push(href) },
+    navigateLeagueQuery: (href: string) => pushed.push(href),
     setSlate: (id: string) => selected.push(id),
   };
   const finished = renderExpression('selector', context);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Game } from '@/lib/domain/types';
 import type { PlayerGameLogData } from '@/lib/domain/player-game-log';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -18,6 +18,10 @@ export type PlayerProfileAction = {
   onClick: () => void;
 };
 
+const HISTORY_RETENTION_MS = 60_000;
+const HISTORY_RETENTION_LIMIT = 8;
+type RetainedHistory = { data: PlayerGameLogData; acceptedAt: number };
+
 /** The action is optional so the same profile can be opened read-only. */
 export function PlayerDetailSheet({ player, game, season, onClose, demo, action }: {
   player: LineupPlayer | null;
@@ -28,25 +32,59 @@ export function PlayerDetailSheet({ player, game, season, onClose, demo, action 
   action?: PlayerProfileAction;
 }) {
   const [tab, setTab] = useState<PlayerDetailTab>('log');
-  const [data, setData] = useState<PlayerGameLogData | null>(null);
+  const [snapshots, setSnapshots] = useState(() => new Map<string, RetainedHistory>());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Recent public player history stays within this mounted profile workflow.
+  // It is never stored globally or persisted across account/page lifecycles.
+  const history = useRef(new Map<string, RetainedHistory>());
+  const lastAttempt = useRef(attempt);
+  const playerId = player?.id;
+  const historyKey = playerId ? `${season}:${playerId}` : null;
+  const data = !demo && historyKey ? snapshots.get(historyKey)?.data ?? null : null;
 
   useEffect(() => {
-    setTab('log');
-    setData(null);
-    setError(null);
-  }, [player?.id]);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setTab('log');
+      setError(null);
+    });
+    return () => { active = false; };
+  }, [playerId, season]);
 
   useEffect(() => {
-    if (!player || demo) return;
+    if (!playerId || demo) return;
+    const key = `${season}:${playerId}`;
+    const retry = lastAttempt.current !== attempt;
+    lastAttempt.current = attempt;
+    const now = Date.now();
+    for (const [entryKey, entry] of history.current)
+      if (now - entry.acceptedAt >= HISTORY_RETENTION_MS)
+        history.current.delete(entryKey);
+    const retained = history.current.get(key);
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    const params = new URLSearchParams({ player: player.id, season: String(season) });
-    void fetch(`/api/player-profile?${params}`, { signal: controller.signal })
+    if (retained && !retry) {
+      // Refresh recency without extending the correction-aware expiry.
+      history.current.delete(key);
+      history.current.set(key, retained);
+      void Promise.resolve().then(() => {
+        if (controller.signal.aborted) return;
+        setLoading(false);
+        setError(null);
+      });
+      return () => controller.abort();
+    }
+    const params = new URLSearchParams({ player: playerId, season: String(season) });
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setError(null);
+      return fetch(`/api/player-profile?${params}`, { signal: controller.signal });
+    })
       .then(async (response) => {
+        if (!response) return;
         const body = await response.json();
         if (!response.ok) throw new Error(
           typeof body?.error === 'string' ? body.error : 'Please try again.',
@@ -55,7 +93,19 @@ export function PlayerDetailSheet({ player, game, season, onClose, demo, action 
           throw new Error('Unexpected game log response.');
         return body as PlayerGameLogData;
       })
-      .then((body) => setData(body))
+      .then((body) => {
+        // A completed fetch can finish parsing after close, scope change or retry.
+        // Only the still-active request may populate retained/visible history.
+        if (controller.signal.aborted || !body) return;
+        history.current.delete(key);
+        history.current.set(key, { data: body, acceptedAt: Date.now() });
+        while (history.current.size > HISTORY_RETENTION_LIMIT) {
+          const oldest = history.current.keys().next().value;
+          if (oldest === undefined) break;
+          history.current.delete(oldest);
+        }
+        setSnapshots(new Map(history.current));
+      })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
         setError(reason instanceof Error ? reason.message : 'Please try again.');
@@ -64,7 +114,7 @@ export function PlayerDetailSheet({ player, game, season, onClose, demo, action 
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [player?.id, season, demo, attempt]);
+  }, [playerId, season, demo, attempt]);
 
   return (
     <Sheet open={!!player} onOpenChange={(open) => !open && onClose()}>

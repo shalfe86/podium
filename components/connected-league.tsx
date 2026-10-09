@@ -1,7 +1,8 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { navigateLeagueQuery } from '@/lib/client/league-local-navigation';
 import { browserClient } from '@/lib/supabase/browser';
 import {
   Dialog,
@@ -30,6 +31,7 @@ import {
   selectFinishedWeek,
   type GameDayMode,
   isGameDayDestination,
+  resolveLeagueView,
   type LeagueView,
 } from '@/lib/features/leagues/league-navigation';
 import type { DemoState, Game, Player, RankedResult } from '@/lib/domain/types';
@@ -171,18 +173,27 @@ function ConnectedLeagueView({
   initiallyExpandedStandings?: boolean;
 }) {
   const router = useRouter();
-  const destination = resolveLeagueDestination(initialTab);
+  const query = useSearchParams();
+  const queryString = query.toString();
+  useEffect(() => {
+    // Query navigation may mount a destination containing the requested anchor.
+    const hash = window.location.hash;
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [queryString]);
+  const destination = resolveLeagueDestination(resolveLeagueView(query.get('view') ?? initialTab));
+  const requestedMode = query.has('view') || query.has('mode')
+    ? query.get('mode') === 'finished' ? 'finished' : 'current'
+    : initialGameDayMode;
+  const requestedSlate = query.has('view') ? query.get('slate') ?? '' : initialSlateId;
   const tab = destination.view;
   const finishedWeeks = tab === 'live' && (
-    destination.gameDayMode === 'finished' || initialGameDayMode === 'finished'
+    destination.gameDayMode === 'finished' || requestedMode === 'finished'
   );
-  const expandStandings = destination.expandedStandings || initiallyExpandedStandings;
+  const expandStandings = destination.expandedStandings || (query.has('view')
+    ? query.get('standings') === 'all' : initiallyExpandedStandings);
   const gameDay = isGameDayDestination(tab);
   const setTab = (next: LeagueTab) =>
-    router.push(
-      leagueDestinationHref(leagueId, next, next === 'history' && active?.status === 'final' ? slate : undefined),
-      { scroll: false },
-    );
+    navigateLeagueQuery(leagueDestinationHref(leagueId, next, next === 'history' && active?.status === 'final' ? slate : undefined));
   const {
     data,
     refresh: load,
@@ -192,7 +203,7 @@ function ConnectedLeagueView({
     `/api/league?id=${encodeURIComponent(leagueId)}`,
   );
   const [chosenSlate, setSlate] = useState('');
-  const finishedSelection = selectFinishedWeek(data?.slates ?? [], initialSlateId || chosenSlate);
+  const finishedSelection = selectFinishedWeek(data?.slates ?? [], requestedSlate || chosenSlate);
   const viewContexts = resolveLeagueViewContexts(
     data ? { leagueId, season: data.league.current_season } : null,
     data?.slates.map(item => ({
@@ -213,13 +224,15 @@ function ConnectedLeagueView({
     scoreboard,
     scoreboardError,
     refreshAll: loadContest,
-  } = useContestResource({ leagueId, slateId: slate, activeSlateId: tickerSlate, userId: data?.userId }, load);
+  } = useContestResource({ leagueId, slateId: slate, activeSlateId: tickerSlate, userId: data?.userId,
+    stableIsFinal: data?.slates.some(item => item.id === slate && item.status === 'final'),
+  }, load);
   const ticker = toLiveScoreTicker(
     { leagueId, slateId: tickerSlate, userId: data?.userId ?? '' },
     stableResource.data, liveResource.data, scoreboard,
   );
   // Temporary bridge retains the legacy UI assumption of arrays on successful reads.
-  const contest = contestResponse ? toLegacyContest(contestResponse) : null;
+  const contest = useMemo(() => contestResponse ? toLegacyContest(contestResponse) : null, [contestResponse]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const mutationPending = useRef(false);
@@ -675,7 +688,7 @@ function ConnectedLeagueView({
                 value={slate}
                 disabled={busy}
                 onChange={(e) => finishedWeeks
-                  ? router.push(leagueDestinationHref(leagueId, 'history', e.target.value), { scroll: false })
+                  ? navigateLeagueQuery(leagueDestinationHref(leagueId, 'history', e.target.value))
                   : setSlate(e.target.value)}
               >
                 {(finishedWeeks ? completedWeeks ?? [] : data.slates).map((weekOption) => (

@@ -173,7 +173,7 @@ void test('forced reconciliation keeps abort/generation protection against older
 
 // A small dependency-aware hook runner exercises the composed controller itself.
 // It reuses the production request hook and keeps all I/O in local deferred reads.
-type ControllerScope = { leagueId: string; slateId: string; userId?: string; activeSlateId?: string };
+type ControllerScope = { leagueId: string; slateId: string; userId?: string; activeSlateId?: string; stableIsFinal?: boolean };
 type ControllerPart<T> = { data: T | null; acceptedScope: unknown; error: string; refreshing: boolean };
 type Controller = {
   scoreboard: import('../lib/features/live-score-ticker/ticker-model').SlateScoreboard | null; scoreboardError: string;
@@ -186,6 +186,8 @@ type Controller = {
   refreshAll: (force?: boolean) => Promise<unknown>;
 };
 function controllerHarness(initial: ControllerScope = { leagueId: 'league', slateId: 'historical', userId: 'viewer' }) {
+  let now = 1_000;
+  let compositions = 0;
   const slots: unknown[] = [];
   let cursor = 0;
   let scope = initial;
@@ -233,7 +235,21 @@ function controllerHarness(initial: ControllerScope = { leagueId: 'league', slat
   const acceptance = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'acceptsContestScope');
   const high = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'useContestResource');
   const boundary = evaluate(`${low.getText(resourceAst).replace(/^export /, '')}\n${acceptance.getText(ast)}\n${high.getText(ast).replace(/^export /, '')}\nconst boundary = useContestResource;`, {
-    useState, useRef, useCallback, useEffect, matchesContestScope, composeContestResponse, canComposeContestResponse,
+    useState, useRef, useCallback, useEffect,
+    useMemo: (calculate: () => unknown, dependencies: unknown[]) => {
+      const index = cursor++;
+      const previous = slots[index] as { dependencies: unknown[]; value: unknown } | undefined;
+      if (!previous || changed(previous.dependencies, dependencies))
+        slots[index] = { dependencies, value: calculate() };
+      return (slots[index] as { value: unknown }).value;
+    },
+    matchesContestScope,
+    composeContestResponse: (...args: Parameters<typeof composeContestResponse>) => {
+      compositions++;
+      return composeContestResponse(...args);
+    },
+    canComposeContestResponse,
+    Date: { now: () => now },
     URLSearchParams, AbortController,
     fetch: (url: string, options: { signal: AbortSignal; cache: string }) => {
       assert.equal(options.cache, 'no-store');
@@ -285,7 +301,8 @@ function controllerHarness(initial: ControllerScope = { leagueId: 'league', slat
   };
   const complete = async () => { requests.filter(request => !request.signal.aborted).forEach(request => request.resolve(payload(request))); return settle(); };
   const cleanup = () => { effectCleanups.forEach(fn => fn()); effectCleanups.clear(); };
-  return { render, settle, requests, part, payload, complete, cleanup, channels, removed, intervals, timers, listeners, flush, leagueRefreshes: () => leagueRefreshes };
+  return { render, settle, requests, part, payload, complete, cleanup, channels, removed, intervals, timers, listeners, flush, leagueRefreshes: () => leagueRefreshes,
+    advance: (ms: number) => { now += ms; }, compositions: () => compositions };
 }
 
 void test('controller initially loads all three parts in parallel and keeps a historical selected identity', async () => {
@@ -455,4 +472,96 @@ void test('active ticker retains accepted refresh state, rejects stale history s
   await f.complete();
   assert.equal(f.render().scoreboard?.context.slateId, 'new-current');
   f.cleanup();
+});
+
+void test('accepted contest composition is reused through unrelated renders and refresh flags', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); const loaded = await f.complete();
+  const prior = f.compositions();
+  for (let i = 0; i < 4; i++) assert.strictEqual(f.render().contest, loaded.contest);
+  assert.equal(f.compositions(), prior, 'zero repeated player/game joins for unchanged accepted resources');
+  const refresh = loaded.refreshLive();
+  assert.strictEqual(f.render().contest, loaded.contest, 'updating flag does not discard/rebuild accepted composition');
+  f.requests.at(-1)!.resolve(f.payload(f.requests.at(-1)!)); await refresh;
+  assert.notStrictEqual((await f.settle()).contest, loaded.contest, 'accepted live snapshot still updates normally');
+  f.cleanup();
+});
+
+void test('stable revisits reuse bounded mounted facts while private live/availability always reconcile', async () => {
+  const first = { leagueId: 'league', slateId: 'final-one', userId: 'viewer', stableIsFinal: true };
+  const second = { ...first, slateId: 'finished' };
+  const f = controllerHarness(first); f.render(); await f.settle(); const current = await f.complete();
+  f.render(second); await f.settle(); await f.complete();
+  const count = f.requests.length;
+  const returning = f.render(first);
+  assert.equal(returning.live.data, null, 'no retained private live snapshot');
+  assert.equal(returning.contest, null, 'no mixed historical/current composition');
+  await f.settle();
+  assert.deepEqual(f.requests.slice(count).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'live']);
+  const loaded = await f.complete();
+  assert.strictEqual(loaded.stable.data, current.stable.data);
+  const forced = loaded.refreshStable(true);
+  assert.equal(f.part(f.requests.at(-1)!), 'stable', 'explicit mutation/retry refresh bypasses retention');
+  f.requests.at(-1)!.resolve(f.payload(f.requests.at(-1)!)); await forced; await f.settle();
+  f.cleanup();
+});
+
+void test('stable retention expires and isolates league/viewer changes', async () => {
+  for (const change of ['ttl', 'viewer', 'league'] as const) {
+    const first = { leagueId: 'league', slateId: 'final-one', userId: 'viewer', stableIsFinal: true };
+    const f = controllerHarness(first); f.render(); await f.settle(); await f.complete();
+    f.render({ ...first, slateId: 'finished' }); await f.settle(); await f.complete();
+    if (change === 'ttl') f.advance(120_000);
+    const next = change === 'viewer' ? { ...first, userId: 'other' }
+      : change === 'league' ? { ...first, leagueId: 'other' } : first;
+    const count = f.requests.length;
+    assert.equal(f.render(next).stable.data, null);
+    await f.settle();
+    assert.deepEqual(f.requests.slice(count).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'live', 'stable']);
+    await f.complete(); f.cleanup();
+  }
+});
+
+void test('stable retention evicts older slate entries instead of growing indefinitely', async () => {
+  const first = { leagueId: 'league', slateId: 'week-one', userId: 'viewer', stableIsFinal: true };
+  const f = controllerHarness(first);
+  for (const slateId of ['week-one', 'week-two', 'week-three', 'week-four']) {
+    f.render({ ...first, slateId }); await f.settle(); await f.complete();
+  }
+  const count = f.requests.length;
+  assert.equal(f.render(first).stable.data, null); await f.settle();
+  assert.equal(f.requests.slice(count).filter(r => f.part(r) === 'stable').length, 1);
+  await f.complete(); f.cleanup();
+});
+
+void test('kickoff/matchup correction refresh bypasses a retained stable snapshot', async () => {
+  const f = controllerHarness(); f.render(); await f.settle(); await f.complete();
+  const count = f.requests.length;
+  f.channels[0].callbacks[1]({ new: { id: 'game', kickoff: '2026-09-13T18:00:00Z' } });
+  f.flush(); await f.settle();
+  assert.deepEqual(f.requests.slice(count).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['live', 'stable']);
+  await f.complete(); f.cleanup();
+});
+
+void test('current/non-final stable facts always refetch after scope changes while final retention survives', async () => {
+  const final = { leagueId: 'league', slateId: 'final', userId: 'viewer', stableIsFinal: true };
+  const current = { ...final, slateId: 'current', stableIsFinal: false };
+  const f = controllerHarness(final); f.render(); await f.settle(); const accepted = await f.complete();
+  f.render(current); await f.settle(); await f.complete();
+  let count = f.requests.length;
+  f.render(final); await f.settle();
+  assert.strictEqual(f.render().stable.data, accepted.stable.data);
+  assert.deepEqual(f.requests.slice(count).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'live']); await f.complete();
+  count = f.requests.length;
+  assert.equal(f.render(current).stable.data, null); await f.settle();
+  assert.deepEqual(f.requests.slice(count).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'live', 'stable']);
+  await f.complete(); f.cleanup();
+});
+
+void test('a reopened non-final contest with the same URL bypasses historical retention', async () => {
+  const final = { leagueId: 'league', slateId: 'same', userId: 'viewer', stableIsFinal: true };
+  const f = controllerHarness(final); f.render(); await f.settle(); await f.complete();
+  const count = f.requests.length;
+  f.render({ ...final, stableIsFinal: false }); await f.settle();
+  assert.deepEqual(f.requests.slice(count).map(f.part), ['stable']);
+  await f.complete(); f.cleanup();
 });

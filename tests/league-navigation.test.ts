@@ -151,6 +151,7 @@ const jsx = (type: Element['type'], props: Element['props']): Element => ({
   props,
 });
 const stateChanges: boolean[] = [];
+const queryClicks: { event: unknown; href: string }[] = [];
 const cache = new Map<string, Record<string, Component>>();
 function presentation(path: string): Record<string, Component> {
   if (cache.has(path)) return cache.get(path)!;
@@ -174,6 +175,8 @@ function presentation(path: string): Record<string, Component> {
           (next: boolean) => stateChanges.push(next),
         ],
       };
+    if (name === '@/lib/client/league-local-navigation')
+      return { handleLeagueQueryClick: (event: unknown, href: string) => queryClicks.push({ event, href }) };
     if (name === 'next/image') return { __esModule: true, default: 'img' };
     if (name === '@/lib/supabase/browser') return { browserClient: () => ({}) };
     if (name === '@/lib/features/profile/profile-settings')
@@ -295,8 +298,11 @@ void test('More indicates a secondary active view and closes after destination s
       node.type === 'a' && node.props.href === '/leagues/league?view=members',
   );
   assert.ok(link);
-  (link.props.onClick as () => void)();
+  const event = { button: 0 };
+  queryClicks.length = 0;
+  (link.props.onClick as (event: unknown) => void)(event);
   assert.deepEqual(stateChanges, [false]);
+  assert.deepEqual(queryClicks, [{ event, href: '/leagues/league?view=members' }]);
   const primary = elements(
     navigation.LeagueMobileNavigation({
       items,
@@ -506,4 +512,28 @@ void test('shell places persistent score context before header and main without 
   assert.ok(tickerIndex < tree.findIndex(node => node.type === 'header'));
   assert.ok(tickerIndex < tree.findIndex(node => node.type === 'main'));
   assert.equal(tree.filter(node => node.type === 'main').length, 1);
+});
+
+void test('league destination links pass the original click through local-query handling and close the menu once', () => {
+  queryClicks.length = 0;
+  let closes = 0;
+  const destination = items.find(item => item.id === 'lineup')!;
+  const link = elements(navigation.LeagueNavigationDestination({
+    item: destination,
+    active: 'overview',
+    onSignOut: () => {},
+    onNavigate: () => { closes++; },
+  }))[0];
+  assert.equal(link.type, 'a');
+  assert.equal(link.props.prefetch, false, 'same mounted resource owner needs no server-route prefetch');
+  const event = { button: 0, metaKey: false };
+  (link.props.onClick as (event: unknown) => void)(event);
+  assert.deepEqual(queryClicks, [{ event, href: '/leagues/league?view=lineup' }]);
+  assert.equal(closes, 1);
+  const schedule = elements(navigation.LeagueNavigationDestination({
+    item: items.find(item => item.id === 'schedule')!,
+    active: 'overview',
+    onSignOut: () => {},
+  }))[0];
+  assert.equal(schedule.props.prefetch, undefined, 'real route navigation keeps normal Next prefetch behavior');
 });

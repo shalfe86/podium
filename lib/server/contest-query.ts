@@ -68,15 +68,23 @@ export function publicPricingDetail(value: unknown) {
   };
 }
 
-async function loadOpponentRanks(db: SupabaseClient, slate: string) {
-  const { data: meta, error: metaError } = await db
+type SlateMetadata = { season: number; week: number };
+
+async function readSlateMetadata(db: SupabaseClient, slate: string): Promise<SlateMetadata | null> {
+  const { data, error } = await db
     .from('slates')
     .select('season,week')
     .eq('id', slate)
     .maybeSingle();
-  if (metaError || !meta) return new Map<string, number>();
-  const history = await loadPlayerHistory(db, meta.season);
-  const teamHistory = await loadTeamHistory(db, meta.season);
+  return error || !data ? null : { season: data.season, week: data.week };
+}
+
+async function loadOpponentRanks(db: SupabaseClient, meta: SlateMetadata | null) {
+  if (!meta) return new Map<string, number>();
+  const [history, teamHistory] = await Promise.all([
+    loadPlayerHistory(db, meta.season),
+    loadTeamHistory(db, meta.season),
+  ]);
   if (!history.length && !teamHistory.length) return new Map<string, number>();
   const playerIds = [...new Set(history.map((row) => row.player_id))];
   const positions = new Map<string, 'QB' | 'RB' | 'WR' | 'TE' | 'DST'>();
@@ -138,15 +146,10 @@ async function loadTeamHistory(db: SupabaseClient, season: number) {
 
 async function loadCurrentSeasonFppg(
   db: SupabaseClient,
-  slate: string,
+  meta: SlateMetadata | null,
   pool: readonly ContestPoolRecord[],
 ) {
-  const { data: meta, error: metaError } = await db
-    .from('slates')
-    .select('season,week')
-    .eq('id', slate)
-    .maybeSingle();
-  if (metaError || !meta)
+  if (!meta)
     return { season: null, week: null, averages: new Map<string, number>() };
 
   const playerIds = pool
@@ -311,10 +314,10 @@ async function readLiveRecords(db: SupabaseClient, adminDb: SupabaseClient, leag
   };
 }
 
-async function enrichStablePool(db: SupabaseClient, slate: string, pool: readonly ContestPoolRecord[]) {
+async function enrichStablePool(db: SupabaseClient, meta: SlateMetadata | null, pool: readonly ContestPoolRecord[]) {
   const [opponentRanks, currentSeasonHistory] = await Promise.all([
-    loadOpponentRanks(db, slate),
-    loadCurrentSeasonFppg(db, slate, pool),
+    loadOpponentRanks(db, meta),
+    loadCurrentSeasonFppg(db, meta, pool),
   ]);
   const players = pool.map((row) => {
     const { pricing_detail, ...fields } = row;
@@ -339,8 +342,10 @@ export async function loadContestStable(
   db: SupabaseClient, league: string, slate: string, userId: string,
 ): Promise<ContestStableData> {
   const scope = await authorizeContest(db, league, slate, userId);
-  const [pool, availability] = await Promise.all([readPool(db, slate), readEligibility(db, slate)]);
-  const { players, season, week } = await enrichStablePool(db, slate, pool);
+  const [pool, availability, meta] = await Promise.all([
+    readPool(db, slate), readEligibility(db, slate), readSlateMetadata(db, slate),
+  ]);
+  const { players, season, week } = await enrichStablePool(db, meta, pool);
   return mapContestStable({ context: { ...scope, season, week }, players, availability });
 }
 
@@ -381,11 +386,11 @@ export async function loadContest(
   adminDb: SupabaseClient = adminClient(),
 ): Promise<ContestResponse> {
   const scope = await authorizeContest(db, league, slate, userId);
-  const [pool, records, availability] = await Promise.all([
-    readPool(db, slate), readLiveRecords(db, adminDb, league, slate), readEligibility(db, slate),
+  const [pool, records, availability, meta] = await Promise.all([
+    readPool(db, slate), readLiveRecords(db, adminDb, league, slate), readEligibility(db, slate), readSlateMetadata(db, slate),
   ]);
   const lineups = redactLineups(records.rawLineups, pool, userId);
-  const { players, season, week } = await enrichStablePool(db, slate, pool);
+  const { players, season, week } = await enrichStablePool(db, meta, pool);
   const latestAvailability = await loadLatestAvailability(db, season, week);
   return mapContestResponse({
     context: { ...scope, season, week },

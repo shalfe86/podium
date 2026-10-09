@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { handleLeagueQueryClick } from '@/lib/client/league-local-navigation';
 import {
   Activity,
   LayoutDashboard,
@@ -94,8 +95,12 @@ export function LeagueNavigationDestination({
     <Link
       className={styles.destination}
       href={item.href}
+      prefetch={item.view ? false : undefined}
       aria-current={current ? 'page' : undefined}
-      onClick={onNavigate}
+      onClick={(event) => {
+        handleLeagueQueryClick(event, item.href);
+        onNavigate?.();
+      }}
     >
       {content}
     </Link>

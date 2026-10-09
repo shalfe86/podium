@@ -305,7 +305,7 @@ function fixture() {
 void test('contest queries select the explicit public field whitelist, including nested joins', async () => {
   const f = fixture();
   await loadLegacyContest(f.db, leagueId, slateId, userId, f.db);
-  assert.equal(f.calls.length, 14);
+  assert.equal(f.calls.length, 13);
   assert.deepEqual(
     Object.fromEntries(
       f.calls
@@ -357,7 +357,7 @@ void test('membership resolves before any contest query is constructed or execut
   releaseMembership({ data: { role: 'member' }, error: null });
   const response = await loading;
   assert.equal(response.userId, userId);
-  assert.equal(f.executed.length, 14);
+  assert.equal(f.executed.length, 13);
 });
 
 void test('same-league live scores include opponents without revealing future players', async () => {
@@ -592,7 +592,7 @@ void test('all contest reads are scoped and live events request only the latest 
   ))
     assert.deepEqual(call.filters, expectedFilters[call.table as BaseTable]);
   const meta = f.calls.filter((call) => call.table === 'slates');
-  assert.equal(meta.length, 2);
+  assert.equal(meta.length, 1);
   assert.ok(meta.every((call) => call.single));
   for (const call of meta) assert.deepEqual(call.filters, [['id', slateId]]);
   for (const table of [
@@ -1165,6 +1165,76 @@ const splitReaders = [
       loadContestAvailability(f.db, leagueId, slateId, userId),
   },
 ];
+
+void test('stable metadata is read once alongside pool and eligibility after authorization', async () => {
+  const f = fixture();
+  let releaseMetadata!: (response: QueryResponse) => void;
+  f.outcomes.set('slates', () => new Promise((resolve) => {
+    releaseMetadata = resolve;
+  }));
+  const loading = loadContestStable(f.db, leagueId, slateId, userId);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(f.executed, ['league_members', 'weekly_player_salaries', 'slate_players', 'slates']);
+  assert.equal(f.calls.filter(call => call.table === 'slates').length, 1);
+  releaseMetadata({ data: { season: 2026, week: 2 }, error: null });
+  const stable = await loading;
+  assert.deepEqual(stable.context, { leagueId, slateId, userId, season: 2026, week: 2 });
+  assert.equal(f.calls.filter(call => call.table === 'slates').length, 1);
+});
+
+void test('independent OPRK team history begins while player history is still pending', async () => {
+  const f = fixture();
+  let releasePlayerHistory!: (response: QueryResponse) => void;
+  const playerHistory = new Promise<QueryResponse>((resolve) => {
+    releasePlayerHistory = resolve;
+  });
+  f.outcomes.set('historical_player_game_stats', () => playerHistory);
+  const loading = loadContestStable(f.db, leagueId, slateId, userId);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const teamStartedBeforePlayerFinished = f.executed.includes('historical_team_game_stats');
+  releasePlayerHistory({ data: [], error: null });
+  await loading;
+  assert.equal(teamStartedBeforePlayerFinished, true);
+});
+
+for (const metadata of [
+  { data: null, error: null },
+  { data: { season: 2026, week: 2 }, error: { message: privateMarker } },
+] satisfies QueryResponse[]) {
+  void test(`stable missing or failed shared metadata preserves nullable metrics (${metadata.error ? 'error' : 'missing'})`, async () => {
+    const f = fixture();
+    f.outcomes.set('slates', () => metadata);
+    const stable = await loadContestStable(f.db, leagueId, slateId, userId);
+    assert.deepEqual(stable.context, { leagueId, slateId, userId, season: null, week: null });
+    assert.equal(stable.players[0].currentSeasonFppg, null);
+    assert.equal(stable.players[0].opponentRank, null);
+    assert.deepEqual(f.executed, ['league_members', 'weekly_player_salaries', 'slate_players', 'slates']);
+    assert.doesNotMatch(JSON.stringify(stable), /PRIVATE_PROVIDER_RESPONSE_DO_NOT_EXPOSE/);
+  });
+}
+
+void test('parallel OPRK history retains independently ordered pagination and current-season FPPG reads', async () => {
+  const f = fixture();
+  f.data.historical_player_game_stats = Array.from({ length: 1001 }, (_, index) => ({
+    schedule_game_id: `game-${index}`, player_id: 'player-1', opponent_team_id: 'TB',
+    season: 2026, week: 1, fantasy_points: 12,
+  }));
+  f.data.historical_team_game_stats = Array.from({ length: 1001 }, (_, index) => ({
+    schedule_game_id: `game-${index}`, team_id: 'TB', opponent_team_id: 'ATL',
+    season: 2026, week: 1, fantasy_points: 8,
+  }));
+  const stable = await loadContestStable(f.db, leagueId, slateId, userId);
+  assert.equal(stable.players[0].currentSeasonFppg, 12);
+  for (const table of ['historical_player_game_stats', 'historical_team_game_stats'] as const) {
+    const historyCalls = f.calls.filter(call => call.table === table && call.select!.startsWith('schedule_game_id'));
+    assert.deepEqual(historyCalls.map(call => call.range), [[0, 999], [1000, 1999]]);
+    assert.ok(historyCalls.every(call => JSON.stringify(call.orders) === JSON.stringify([
+      { column: 'season', options: undefined }, { column: 'week', options: undefined },
+    ])));
+  }
+  const fppgCalls = f.calls.filter(call => call.table === 'historical_player_game_stats' && call.select === 'player_id,fantasy_points');
+  assert.deepEqual(fppgCalls.map(call => call.range), [[0, 999], [1000, 1999]]);
+});
 
 for (const reader of splitReaders) {
   void test(`${reader.name} membership resolves before any split contest query is constructed`, async () => {

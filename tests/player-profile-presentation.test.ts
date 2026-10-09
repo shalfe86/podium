@@ -154,7 +154,7 @@ function harness() {
         return {
           useState: (initial: unknown) => {
             const index = stateIndex++;
-            if (!(index in state)) state[index] = initial;
+            if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial;
             return [
               state[index],
               (value: unknown) => {
@@ -166,7 +166,7 @@ function harness() {
             ];
           },
           useEffect: () => {},
-          useRef: () => ({ current: null }),
+          useRef: (initial: unknown = null) => ({ current: initial }),
         };
       if (dependency.endsWith('.module.css'))
         return {
@@ -240,7 +240,7 @@ void test('identity announces the same player, position/team, jersey, matchup, k
 void test('fantasy summary preserves exact salary, FPPG, OPRK and stored season total formatting', () => {
   const f = harness();
   f.render();
-  f.state[1] = data;
+  f.state[1] = new Map([['2026:player', { data, acceptedAt: 0 }]]);
   const tree = f.render();
   const summary = elements(tree).find(
     (node) => node.props.className === 'summary',

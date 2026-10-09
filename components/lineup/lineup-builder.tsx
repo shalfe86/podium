@@ -55,14 +55,28 @@ export function Builder({
   const submitting = useRef(false);
   const workspace = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const check = () => setNowMs(Date.now());
+    // Time affects this screen only when a game crosses its lock boundary.
+    // Keep the existing second/focus checks without rebuilding the player pool
+    // while all started states are unchanged.
+    const check = () => {
+      const next = Date.now();
+      setNowMs((previous) =>
+        games.some(
+          (game) =>
+            gameHasStarted(game, previous) !== gameHasStarted(game, next),
+        )
+          ? next
+          : previous,
+      );
+    };
+    check();
     const timer = setInterval(check, 1000);
     window.addEventListener('focus', check);
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', check);
     };
-  }, []);
+  }, [games]);
   const savedIds = useMemo(
     () => submittedIds ?? ROSTER.map((_, i) => roster.playerIds[i] ?? ''),
     [roster.playerIds, submittedIds],
@@ -103,6 +117,13 @@ export function Builder({
       return changed ? next : current;
     });
   }, [fullyLocked, lockedPlayerIds, savedIds]);
+  const eligibleGameIds = useMemo(
+    () =>
+      new Set(
+        games.filter((game) => eligibleGame(game.kickoff)).map((game) => game.id),
+      ),
+    [games],
+  );
   const eligible = useMemo(
     () =>
       players.filter(
@@ -111,9 +132,9 @@ export function Builder({
           Number.isFinite(p.salary) &&
           p.salary >= 0 &&
           !lockedPlayerIds.has(p.id) &&
-          games.some((g) => g.id === p.gameId && eligibleGame(g.kickoff)),
+          eligibleGameIds.has(p.gameId),
       ),
-    [lockedPlayerIds, players, games],
+    [lockedPlayerIds, players, eligibleGameIds],
   );
   const validation = validateLineup(ids, players, games);
   const eligibleIds = useMemo(

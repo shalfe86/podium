@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
 import { useRefreshResource } from '@/lib/client/use-refresh-resource';
 import type { SlateScoreboard } from '../live-score-ticker/ticker-model';
@@ -8,7 +8,7 @@ import type { ContestIdentity } from '@/lib/contracts/league-context';
 import type { ContestStableData, ContestLiveState, ContestAvailabilityState, ContestReadScope } from '@/lib/contracts/contest-read-models';
 import { canComposeContestResponse, composeContestResponse, matchesContestScope } from './compose-contest';
 
-export type ContestResourceScope = ContestIdentity & Partial<Pick<ContestReadScope, 'userId'>> & { activeSlateId?: string | null };
+export type ContestResourceScope = ContestIdentity & Partial<Pick<ContestReadScope, 'userId'>> & { activeSlateId?: string | null; stableIsFinal?: boolean };
 
 function acceptsContestScope(
   value: { context: { leagueId: string; slateId: string; userId: string } },
@@ -42,6 +42,8 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
   } = useRefreshResource<ContestStableData>(
     contestUrl ? `${contestUrl}&part=stable` : null,
     accept,
+    // Current kickoff/eligibility corrections must always reconcile on re-entry.
+    userId ? { scopeKey: `${leagueId}:${userId}`, maxAgeMs: 120_000, maxEntries: 3, enabled: scope.stableIsFinal === true } : undefined,
   );
   const {
     data: liveContest,
@@ -67,13 +69,14 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
     ? `/api/contest?league=${encodeURIComponent(leagueId)}&slate=${encodeURIComponent(scoreboardSlate)}&part=games`
     : null;
   const { data: scoreboard, refresh: loadScoreboard, error: scoreboardError } = useRefreshResource<SlateScoreboard>(scoreboardUrl, accept);
-  const requestedContest = { leagueId, slateId: slate, userId };
-  const contestResponse: ContestResponse | null =
-    stableContest && liveContest && contestAvailability &&
+  const requestedContest = useMemo(() => ({ leagueId, slateId: slate, userId }), [leagueId, slate, userId]);
+  const contestResponse: ContestResponse | null = useMemo(() => {
+    return stableContest && liveContest && contestAvailability &&
     [stableContest, liveContest, contestAvailability].every(part => matchesContestScope(part.context, requestedContest)) &&
     canComposeContestResponse(stableContest, liveContest, contestAvailability)
       ? composeContestResponse(stableContest, liveContest, contestAvailability)
       : null;
+  }, [stableContest, liveContest, contestAvailability, requestedContest]);
   const contestError = stableContestError || liveContestError || contestAvailabilityError;
   const contestRefreshing = stableContestRefreshing || liveContestRefreshing || contestAvailabilityRefreshing;
   // Explicit reconciliation still refreshes every part after mutations or retry.
