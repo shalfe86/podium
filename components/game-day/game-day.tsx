@@ -18,6 +18,7 @@ import styles from './game-day.module.css';
 
 export interface GameDayProps {
   model: GameDayViewModel;
+  showNflScoreboard?: boolean;
   live: ContestLiveState | null;
   connection: string;
   refreshing: boolean;
@@ -170,6 +171,7 @@ function Leaderboard({
 /** Presentation only. Accepted live snapshots and all refresh ownership stay upstream. */
 export function GameDay({
   model,
+  showNflScoreboard = true,
   live,
   connection,
   refreshing,
@@ -336,7 +338,7 @@ export function GameDay({
         </button>
       </section>
 
-      <div className={styles.layout}>
+      <div className={`${styles.layout} ${!showNflScoreboard ? styles.withoutScoreboard : ''}`}>
         <div className={styles.mainColumn}>
           <section
             className={styles.section}
@@ -450,7 +452,7 @@ export function GameDay({
           </section>
         </div>
 
-        <div className={styles.contextColumn}>
+        {showNflScoreboard && <div className={styles.contextColumn}>
           <section
             className={styles.section}
             aria-labelledby="nfl-scoreboard-title"
@@ -506,7 +508,7 @@ export function GameDay({
               </p>
             )}
           </section>
-        </div>
+        </div>}
       </div>
     </div>
   );

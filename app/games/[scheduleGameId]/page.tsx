@@ -18,6 +18,7 @@ export default async function Page({
     league?: string;
     mode?: string;
     slate?: string;
+    view?: string;
   }>;
 }) {
   const { scheduleGameId: requestedId } = await params;
@@ -40,7 +41,12 @@ export default async function Page({
     <GameCenterClient
       scheduleGameId={scheduleGameId}
       playerId={isCanonicalId(query.player) ? query.player : null}
-      returnHref={gameCenterReturnHref(query.league, query.mode, query.slate)}
+      returnHref={gameCenterReturnHref(
+        query.league,
+        query.mode,
+        query.slate,
+        query.view,
+      )}
     />
   );
 }

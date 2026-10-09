@@ -2,12 +2,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
 import { useRefreshResource } from '@/lib/client/use-refresh-resource';
+import type { SlateScoreboard } from '../live-score-ticker/ticker-model';
 import type { ContestResponse } from '@/lib/contracts/contest';
 import type { ContestIdentity } from '@/lib/contracts/league-context';
 import type { ContestStableData, ContestLiveState, ContestAvailabilityState, ContestReadScope } from '@/lib/contracts/contest-read-models';
 import { canComposeContestResponse, composeContestResponse, matchesContestScope } from './compose-contest';
 
-export type ContestResourceScope = ContestIdentity & Partial<Pick<ContestReadScope, 'userId'>>;
+export type ContestResourceScope = ContestIdentity & Partial<Pick<ContestReadScope, 'userId'>> & { activeSlateId?: string | null };
 
 function acceptsContestScope(
   value: { context: { leagueId: string; slateId: string; userId: string } },
@@ -60,6 +61,12 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
     contestUrl ? `${contestUrl}&part=availability` : null,
     accept,
   );
+  // Current destinations reuse their selected stable/live data. History alone needs a compact scoreboard.
+  const scoreboardSlate = scope.activeSlateId && scope.activeSlateId !== slate ? scope.activeSlateId : '';
+  const scoreboardUrl = scoreboardSlate
+    ? `/api/contest?league=${encodeURIComponent(leagueId)}&slate=${encodeURIComponent(scoreboardSlate)}&part=games`
+    : null;
+  const { data: scoreboard, refresh: loadScoreboard, error: scoreboardError } = useRefreshResource<SlateScoreboard>(scoreboardUrl, accept);
   const requestedContest = { leagueId, slateId: slate, userId };
   const contestResponse: ContestResponse | null =
     stableContest && liveContest && contestAvailability &&
@@ -71,8 +78,8 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
   const contestRefreshing = stableContestRefreshing || liveContestRefreshing || contestAvailabilityRefreshing;
   // Explicit reconciliation still refreshes every part after mutations or retry.
   const loadContest = useCallback((force = false) => Promise.all([
-    loadStableContest(force), loadLiveContest(force), loadContestAvailability(force),
-  ]), [loadStableContest, loadLiveContest, loadContestAvailability]);
+    loadStableContest(force), loadLiveContest(force), loadContestAvailability(force), loadScoreboard(force),
+  ]), [loadStableContest, loadLiveContest, loadContestAvailability, loadScoreboard]);
   const [connection, setConnection] = useState('Connecting');
   const stableContestRef = useRef(stableContest);
   useEffect(() => {
@@ -85,24 +92,28 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
     let refreshLeague = false;
     let refreshWeek = false;
     let refreshStable = false;
-    const scheduleRefresh = (league: boolean, week: boolean, stable = false) => {
+    let refreshScores = false;
+    const scheduleRefresh = (league: boolean, week: boolean, stable = false, scores = false) => {
       refreshLeague ||= league;
       refreshWeek ||= week;
       refreshStable ||= stable;
+      refreshScores ||= scores;
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
         if (!alive) return;
         if (refreshLeague) void load();
         if (refreshWeek) void loadLiveContest();
         if (refreshStable) void loadStableContest();
+        if (refreshScores) void loadScoreboard();
         refreshLeague = false;
         refreshWeek = false;
         refreshStable = false;
+        refreshScores = false;
       }, 250);
     };
     const refreshVisible = () => {
       if (document.visibilityState === 'visible' && navigator.onLine)
-        scheduleRefresh(true, true);
+        scheduleRefresh(true, true, false, !!scoreboardSlate);
     };
     const offline = () => setConnection('Offline · showing last update');
     const online = () => {
@@ -159,6 +170,12 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
           },
         );
       }
+      // A distinct active slate shares this channel, debounce and fallback timer with selected history.
+      if (scoreboardSlate) channel = channel.on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'games', filter: `slate_id=eq.${scoreboardSlate}` },
+        () => scheduleRefresh(false, false, false, true),
+      );
       channel.subscribe((status) => {
         if (!alive) return;
         setConnection(
@@ -168,7 +185,7 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
               ? 'Connected'
               : 'Reconnecting…',
         );
-        if (status === 'SUBSCRIBED') scheduleRefresh(true, true);
+        if (status === 'SUBSCRIBED') scheduleRefresh(true, true, false, !!scoreboardSlate);
       });
       cleanupChannel = () => {
         void db.removeChannel(channel);
@@ -188,7 +205,7 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
       window.removeEventListener('offline', offline);
       cleanupChannel();
     };
-  }, [leagueId, slate, load, loadLiveContest, loadStableContest]);
+  }, [leagueId, slate, scoreboardSlate, load, loadLiveContest, loadStableContest, loadScoreboard]);
   // Keep accepted part state available without exposing wrong-scope/viewer data.
   const resourceState = <T extends { context: ContestReadScope }>(
     data: T | null, error: string, refreshing: boolean,
@@ -197,6 +214,8 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
     return { data: accepted, acceptedScope: accepted?.context ?? null, error, refreshing };
   };
   return {
+    scoreboard: scoreboard && matchesContestScope(scoreboard.context, { leagueId, slateId: scoreboardSlate, userId }) ? scoreboard : null,
+    scoreboardError,
     contest: contestResponse,
     error: contestError,
     refreshing: contestRefreshing,

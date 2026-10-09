@@ -1,0 +1,123 @@
+.ribbon {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  min-width: 0;
+  height: calc(60px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  border-bottom: 1px solid var(--podium-divider);
+  background: var(--podium-page);
+  box-shadow: 0 4px 16px #0003;
+}
+.label {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--podium-text-secondary);
+  border-right: 1px solid var(--podium-divider);
+}
+.label > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--podium-success);
+}
+.games {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--podium-divider) transparent;
+  list-style: none;
+}
+.games li {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  border-right: 1px solid var(--podium-divider);
+}
+.game {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 48px;
+  min-width: 124px;
+  padding: 4px 12px;
+  color: var(--podium-text-primary);
+  text-decoration: none;
+}
+.game[href]:hover {
+  background: var(--podium-surface);
+}
+.game:focus-visible {
+  outline: 2px solid var(--podium-accent);
+  outline-offset: -3px;
+}
+.teams {
+  display: flex;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.teams > span {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.teams b {
+  font-size: 12px;
+  font-weight: 700;
+}
+.teams strong {
+  font-size: 15px;
+  line-height: 1;
+}
+.status {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--podium-text-secondary);
+}
+.live {
+  color: var(--podium-success);
+}
+.changed {
+  animation: score-change 1.6s ease-out;
+}
+@keyframes score-change {
+  0%,
+  25% {
+    color: var(--podium-success);
+    text-shadow: 0 0 10px var(--podium-success);
+  }
+  100% {
+    color: var(--podium-text-primary);
+    text-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .changed {
+    animation: none;
+  }
+  .games {
+    scroll-behavior: auto;
+  }
+}
+
+@media (max-width: 980px) {
+  .ribbon {
+    height: calc(49px + env(safe-area-inset-top, 0px));
+  }
+  .games {
+    scrollbar-width: none;
+  }
+}

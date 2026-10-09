@@ -48,7 +48,7 @@ function transport() {
   };
   const stableContestRef = { current: { context: { leagueId: 'league', slateId: 'selected', userId: 'viewer' }, games: [{ gameId: 'game', kickoff: '2026-09-13T17:00:00Z', homeTeam: 'ATL', awayTeam: 'TB' }] } };
   const run = evaluate(`const boundary = ${effect.arguments[0].getText(ast)};`, {
-    leagueId: 'league', slate: 'selected', stableContestRef, matchesContestScope,
+    leagueId: 'league', slate: 'selected', scoreboardSlate: '', loadScoreboard: () => {}, stableContestRef, matchesContestScope,
     browserClient: () => ({ channel: (name: string) => { assert.equal(name, 'league:league:selected'); return channel; }, removeChannel: () => { counts.removed++; } }),
     load: () => { counts.league++; }, loadLiveContest: () => { counts.live++; },
     loadContest: () => { counts.full++; }, loadStableContest: () => { counts.stable++; },
@@ -173,9 +173,10 @@ void test('forced reconciliation keeps abort/generation protection against older
 
 // A small dependency-aware hook runner exercises the composed controller itself.
 // It reuses the production request hook and keeps all I/O in local deferred reads.
-type ControllerScope = { leagueId: string; slateId: string; userId?: string };
+type ControllerScope = { leagueId: string; slateId: string; userId?: string; activeSlateId?: string };
 type ControllerPart<T> = { data: T | null; acceptedScope: unknown; error: string; refreshing: boolean };
 type Controller = {
+  scoreboard: import('../lib/features/live-score-ticker/ticker-model').SlateScoreboard | null; scoreboardError: string;
   contest: ContestResponse | null; error: string; refreshing: boolean; connection: string;
   stable: ControllerPart<ContestStableData>; live: ControllerPart<ContestLiveState>;
   availability: ControllerPart<ContestAvailabilityState>;
@@ -275,6 +276,7 @@ function controllerHarness(initial: ControllerScope = { leagueId: 'league', slat
     if (part(request) === 'stable') return {
       context, players: [], eligibility: [], games: [{ gameId: 'game', homeTeam: 'ATL', awayTeam: 'TB', kickoff: '2026-09-13T17:00:00Z' }],
     };
+    if (part(request) === 'games') return { context, games: [{ gameId: 'active-game', homeTeam: 'DAL', awayTeam: 'PHI', kickoff: '2026-10-11T17:00:00Z', status: 'live', clock: 'Q3 8:14', homeScore: 17, awayScore: 21 }] } as unknown as ContestLiveState;
     if (part(request) === 'live') return {
       context, lineups: [], results: [], distribution: null, scores: [], events: [],
       games: [{ gameId: 'game', status: 'final', clock: null, homeScore: 7, awayScore: 10 }],
@@ -407,4 +409,50 @@ void test('controller transport requests live only for sport ticks/reconciliatio
   assert.deepEqual(f.requests.slice(7).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['live', 'stable']);
   assert.equal(f.requests.filter(request => f.part(request) === 'availability').length, 1);
   await f.complete(); f.cleanup();
+});
+
+void test('ticker reuses selected current resources with zero additional requests, channels or timers', async () => {
+  const f = controllerHarness({ leagueId: 'league', slateId: 'current', activeSlateId: 'current', userId: 'viewer' });
+  f.render(); await f.complete();
+  assert.equal(f.requests.length, 3);
+  assert.equal(f.channels.length, 1);
+  assert.equal(f.channels[0].callbacks.length, 2);
+  assert.equal(f.intervals.size, 1);
+  f.cleanup();
+});
+
+void test('history uses one compact active scoreboard read on the same channel and refresh cadence', async () => {
+  const f = controllerHarness({ leagueId: 'league', slateId: 'historical', activeSlateId: 'current', userId: 'viewer' });
+  f.render(); await f.settle(); const current = await f.complete();
+  assert.deepEqual(f.requests.map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['availability', 'games', 'live', 'stable']);
+  assert.equal(current.contest?.context.slateId, 'historical');
+  assert.equal(current.scoreboard?.context.slateId, 'current');
+  assert.equal(current.scoreboard?.games[0].status, 'live');
+  assert.equal(f.channels.length, 1); assert.equal(f.intervals.size, 1);
+  f.channels[0].callbacks[2]({ new: { id: 'active-game', home_score: 21 } }); f.flush();
+  assert.deepEqual(f.requests.slice(4).map(f.part), ['games']);
+  await f.complete();
+  f.intervals.forEach(fn => fn()); f.flush();
+  assert.deepEqual(f.requests.slice(5).map(f.part).sort((a, b) => String(a).localeCompare(String(b))), ['games', 'live']);
+  assert.equal(f.channels.length, 1); assert.equal(f.intervals.size, 1);
+  f.cleanup();
+});
+
+void test('active ticker retains accepted refresh state, rejects stale history scopes and aborts old requests', async () => {
+  const f = controllerHarness({ leagueId: 'league', slateId: 'historical', activeSlateId: 'current', userId: 'viewer' });
+  f.render(); await f.settle(); const current = await f.complete();
+  f.channels[0].callbacks[2]({ new: { id: 'active-game' } }); f.flush();
+  const request = f.requests[4];
+  assert.strictEqual(f.render().scoreboard, current.scoreboard);
+  request.resolve({ error: 'Temporarily unavailable' }, false); await f.settle();
+  assert.strictEqual(f.render().scoreboard, current.scoreboard);
+  f.channels[0].callbacks[2]({ new: { id: 'active-game' } }); f.flush();
+  const stale = f.requests[5];
+  assert.equal(f.render({ leagueId: 'league', slateId: 'historical', activeSlateId: 'new-current', userId: 'viewer' }).scoreboard, null);
+  assert.equal(stale.signal.aborted, true);
+  stale.resolve(f.payload(stale)); await f.settle();
+  assert.equal(f.render().scoreboard, null);
+  await f.complete();
+  assert.equal(f.render().scoreboard?.context.slateId, 'new-current');
+  f.cleanup();
 });

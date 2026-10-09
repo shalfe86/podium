@@ -612,3 +612,11 @@ void test('visible player game context links by schedule identity without replac
   (stats.props.onClick as () => void)();
   assert.ok(f.calls.includes('player:quarterback'));
 });
+
+void test('current live ticker removes redundant NFL section while preserving viewer game links and final fallback', () => {
+  const f = harness();
+  const tree = f.render({ showNflScoreboard: false });
+  assert.equal(elements(tree).filter(item => item.props['aria-labelledby'] === 'nfl-scoreboard-title').length, 0);
+  assert.ok(section(tree, 'live-lineup-title'));
+  assert.ok(section(f.render({ showNflScoreboard: true }), 'nfl-scoreboard-title'));
+});

@@ -325,3 +325,14 @@
     margin-top: var(--podium-space-4);
   }
 }
+
+/* Existing sticky feature utilities clear the live ribbon when it is present. */
+.content:has([data-live-score-ticker]) {
+  --podium-shell-sticky-offset: calc(60px + env(safe-area-inset-top, 0px));
+}
+.main { scroll-margin-top: var(--podium-shell-sticky-offset, 0px); }
+@media (max-width: 980px) {
+  .content:has([data-live-score-ticker]) {
+    --podium-shell-sticky-offset: calc(49px + env(safe-area-inset-top, 0px));
+  }
+}

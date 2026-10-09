@@ -659,3 +659,5 @@
   outline: 2px solid var(--podium-accent);
   outline-offset: 3px;
 }
+
+.layout.withoutScoreboard { grid-template-columns: minmax(0, 1fr); }

@@ -8,6 +8,7 @@ import {
 } from '@/lib/domain/opponent-rank';
 import { canonicalTeamId } from '@/lib/domain/salary';
 import type { AvailabilityStatus } from '@/lib/domain/types';
+import type { SlateScoreboard } from '@/lib/features/live-score-ticker/ticker-model';
 import type { ContestResponse } from '@/lib/contracts/contest';
 import type { ContestStableData, ContestLiveState, ContestAvailabilityState } from '@/lib/contracts/contest-read-models';
 import {
@@ -393,4 +394,20 @@ export async function loadContest(
     })),
     visibleLineups: lineups, ...records, availability,
   });
+}
+
+/** Only needed while selected history differs from the active slate. No private joins. */
+export async function loadContestGames(
+  db: SupabaseClient, league: string, slate: string, userId: string,
+): Promise<SlateScoreboard> {
+  const context = await authorizeContest(db, league, slate, userId);
+  const { data, error } = await db.from('games')
+    .select('id,schedule_game_id,home_team,away_team,kickoff,status,clock,home_score,away_score')
+    .eq('slate_id', slate).order('kickoff').order('id');
+  if (error) throw new Error(error.message);
+  return { context, games: (data ?? []).map(game => ({
+    gameId: game.id, scheduleGameId: game.schedule_game_id,
+    homeTeam: game.home_team, awayTeam: game.away_team, kickoff: game.kickoff,
+    status: game.status, clock: game.clock, homeScore: game.home_score, awayScore: game.away_score,
+  })) };
 }

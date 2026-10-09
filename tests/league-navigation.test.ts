@@ -493,3 +493,17 @@ void test('healthy shell exposes account control instead of Connected and accoun
     !items.some((item) => ['profile', 'signout', 'switch'].includes(item.id)),
   );
 });
+
+void test('shell places persistent score context before header and main without changing destination navigation', () => {
+  const shell = presentation('components/league/league-shell.tsx');
+  const tree = elements(shell.LeagueShell({
+    name: 'Sunday League', active: 'overview', items, leagueId: 'league',
+    header: { title: 'Overview' }, onSignOut: () => {},
+    scoreTicker: { type: 'nav', props: { 'aria-label': 'Live NFL scores' } }, children: 'Overview content',
+  }));
+  const tickerIndex = tree.findIndex(node => node.props['aria-label'] === 'Live NFL scores');
+  assert.ok(tickerIndex >= 0);
+  assert.ok(tickerIndex < tree.findIndex(node => node.type === 'header'));
+  assert.ok(tickerIndex < tree.findIndex(node => node.type === 'main'));
+  assert.equal(tree.filter(node => node.type === 'main').length, 1);
+});

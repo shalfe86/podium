@@ -10,6 +10,8 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Builder } from '@/components/lineup/lineup-builder';
+import { LiveScoreTicker } from '@/components/league/live-score-ticker';
+import { toLiveScoreTicker } from '@/lib/features/live-score-ticker/ticker-model';
 import { LeagueShell } from '@/components/league/league-shell';
 import { LeagueOverview } from '@/components/league/league-overview';
 import destinationStyles from '@/components/league/league-destinations.module.css';
@@ -200,14 +202,22 @@ function ConnectedLeagueView({
     data?.activeSlateId ?? null,
   );
   const slate = viewContexts.selected?.slateId ?? '';
+  const tickerSlate = viewContexts.playing?.slateId ?? data?.activeSlateId ?? '';
   const {
     contest: contestResponse,
     error: contestError,
     refreshing: contestRefreshing,
     connection,
     live: liveResource,
+    stable: stableResource,
+    scoreboard,
+    scoreboardError,
     refreshAll: loadContest,
-  } = useContestResource({ leagueId, slateId: slate, userId: data?.userId }, load);
+  } = useContestResource({ leagueId, slateId: slate, activeSlateId: tickerSlate, userId: data?.userId }, load);
+  const ticker = toLiveScoreTicker(
+    { leagueId, slateId: tickerSlate, userId: data?.userId ?? '' },
+    stableResource.data, liveResource.data, scoreboard,
+  );
   // Temporary bridge retains the legacy UI assumption of arrays on successful reads.
   const contest = contestResponse ? toLegacyContest(contestResponse) : null;
   const [message, setMessage] = useState('');
@@ -634,6 +644,7 @@ function ConnectedLeagueView({
   return (
     <LeagueShell
       name={data.league.name}
+      scoreTicker={<LiveScoreTicker model={ticker} returnView={tab} finishedSlateId={finishedWeeks ? slate : undefined} />}
       active={tab}
       items={navigation}
       leagueId={leagueId}
@@ -706,6 +717,7 @@ function ConnectedLeagueView({
               Showing the last available update. {leagueError || contestError}
             </FeedbackState>
           )}
+          {scoreboardError && <FeedbackState tone="warning">NFL scores may be behind. Automatic checks continue every minute.</FeedbackState>}
           {!finishedWeeks && connection !== 'Connected' && (
             <FeedbackState tone="warning">
               {connection}. Scores may be behind; automatic checks continue every
@@ -832,6 +844,7 @@ function ConnectedLeagueView({
       {gameDay && !finishedWeeks && gameDayModel && (
         <GameDay
           model={gameDayModel}
+          showNflScoreboard={!ticker.visible || gameDayModel.historical || gameDayModel.phase === 'final'}
           live={liveResource.data}
           connection={connection}
           refreshing={liveResource.refreshing}

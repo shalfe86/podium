@@ -26,6 +26,7 @@ export function LeagueShell({
   account,
   header,
   feedback,
+  scoreTicker,
   busy,
   onSignOut,
   pageClassName,
@@ -38,6 +39,7 @@ export function LeagueShell({
   account?: LeagueAccount;
   header: PageHeaderProps;
   feedback?: ReactNode;
+  scoreTicker?: ReactNode;
   busy?: boolean;
   onSignOut: () => void;
   pageClassName?: string;
@@ -64,6 +66,7 @@ export function LeagueShell({
         <LeagueDesktopNavigation {...navigation} />
       </aside>
       <div className={styles.content}>
+        {scoreTicker}
         <header className={styles.topbar}>
           <div className={styles.context}>
             <Link href="/leagues" className={styles.contextLink}>
