@@ -1,3 +1,4 @@
+import { renderMemberAvatar } from './support/member-avatar-harness';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -155,6 +156,7 @@ runInNewContext(
     module: podiumModule,
     exports: podiumModule.exports,
     require: (name: string) => {
+      if (name === './member-avatar') return { MemberAvatar: renderMemberAvatar };
       if (name === 'react/jsx-runtime')
         return { jsx, jsxs: jsx, Fragment: 'fragment' };
       if (name === 'lucide-react')
@@ -191,6 +193,7 @@ runInNewContext(compiled, {
         __esModule: true,
         default: new Proxy({}, { get: (_target, key) => String(key) }),
       };
+    if (name === './member-avatar') return { MemberAvatar: renderMemberAvatar };
     if (name === './league-podium') return podiumModule.exports;
     throw new Error(`Unexpected Overview dependency: ${name}`);
   },
@@ -230,6 +233,21 @@ function click(tree: Element, label: string) {
   assert.ok(button, `Missing action: ${label}`);
   (button.props.onClick as () => void)();
 }
+
+void test('podium, chasing pack and expanded standings reuse accepted member photos without enlarging geometry', () => {
+  const standings = Array.from({ length: 9 }, (_, index) => ({
+    id: `member-${index}`, name: `Member ${index}`, rank: index + 1,
+    points: 10 - index, fantasyPoints: 125.5, avatarSrc: index === 2 ? null : `https://storage.example/${index}`,
+  }));
+  const initial = render({ standings });
+  const images = elements(initial).filter(node => node.type === 'img');
+  assert.equal(images.length, 5);
+  assert.equal(images.filter(node => String(node.props.src).endsWith('/2')).length, 0);
+  click(initial, 'Show all standings');
+  const expanded = render({ standings }, true);
+  assert.equal(elements(expanded).filter(node => node.type === 'img').length, 8);
+  assert.ok(content(expanded).includes('125.50 FP'));
+});
 
 void test('saved entry summary uses existing salaries, per-player kickoff rules, and result values', () => {
   const summary = summarizeOverviewEntry(
@@ -391,7 +409,7 @@ void test('standings preview preserves supplied ranking, includes own row outsid
     .slice(1);
   assert.deepEqual(
     rows.map((row) => content(row)),
-    ['#4Fourth210.12 FP2', '#5ViewerYou180.47 FP1'],
+    ['#4FFourth210.12 FP2', '#5VViewerYou180.47 FP1'],
   );
   assert.ok(rows[1].props.className === 'viewerRow');
   const topViewer = elements(render({ viewerId: 'second' }))
@@ -415,7 +433,7 @@ void test('standings preview preserves supplied ranking, includes own row outsid
   const preserved = elements(render({ standings: reordered }))
     .filter((node) => node.type === 'tr')
     .slice(1);
-  assert.ok(content(preserved[0]).startsWith('#8Already ranked'));
+  assert.ok(content(preserved[0]).startsWith('#8ARAlready ranked'));
 });
 
 void test('NFL summary renders kickoff in Eastern time and only existing live scores/status/clock', () => {

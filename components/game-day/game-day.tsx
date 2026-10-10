@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { MemberAvatar } from '@/components/league/member-avatar';
+import { usePregameStatus } from './use-pregame-status';
 import { gameCenterHref } from '@/lib/features/game-center/game-center-navigation';
 import type { GameSummary } from '@/lib/contracts/contest';
 import type {
@@ -108,12 +110,17 @@ function Leaderboard({
                 }
                 className={styles.memberButton}
               >
-                {row.name}
-                {row.viewer ? (
-                  <span className={styles.you}>You</span>
-                ) : (
-                  <span className={styles.compare}>Compare ›</span>
-                )}
+                <span className={styles.memberIdentity}>
+                  <MemberAvatar name={row.name} src={row.avatarSrc} />
+                  <span className={styles.memberInfo}>
+                    <span className={styles.memberName} title={row.name}>{row.name}</span>
+                    {row.viewer ? (
+                      <span className={styles.you}>You</span>
+                    ) : (
+                      <span className={styles.compare}>Compare ›</span>
+                    )}
+                  </span>
+                </span>
               </button>
             </th>
             <td>
@@ -151,12 +158,17 @@ function Leaderboard({
                     : `Compare lineups with ${member.name}`
                 }
               >
-                {member.name}
-                {member.userId === viewerId ? (
-                  <span className={styles.you}>You</span>
-                ) : (
-                  <span className={styles.compare}>Compare ›</span>
-                )}
+                <span className={styles.memberIdentity}>
+                  <MemberAvatar name={member.name} src={member.avatarSrc} />
+                  <span className={styles.memberInfo}>
+                    <span className={styles.memberName} title={member.name}>{member.name}</span>
+                    {member.userId === viewerId ? (
+                      <span className={styles.you}>You</span>
+                    ) : (
+                      <span className={styles.compare}>Compare ›</span>
+                    )}
+                  </span>
+                </span>
               </button>
             </th>
             <td>—</td>
@@ -188,6 +200,7 @@ export function GameDay({
     userId: model.viewerId,
   };
   const deltas = useFantasyDeltas(scope, live);
+  const pregame = usePregameStatus(model);
   const result = model.viewerResult;
   const phaseLabel =
     model.phase === 'final'
@@ -299,12 +312,36 @@ export function GameDay({
                 ? 'Final leaderboard'
                 : 'Weekly leaderboard'}
             </h2>
-            <p>Fantasy points · Podium Points</p>
+            <p>{pregame ? 'Lineup readiness · Before first kickoff' : 'Fantasy points · Podium Points'}</p>
           </div>
         </div>
         {model.leaderboard.length || model.members.length ? (
           <>
-            <Leaderboard
+            {pregame ? (
+              <table className={styles.pregameTable}>
+                <caption className={styles.srOnly}>League lineup readiness before kickoff</caption>
+                <thead><tr><th scope="col">Member</th><th scope="col">Lineup</th></tr></thead>
+                <tbody>{model.members.map(member => (
+                  <tr key={member.userId} className={member.userId === model.viewerId ? styles.viewerRow : undefined}>
+                    <th scope="row">
+                      <button type="button" className={styles.memberButton} onClick={() => onMember(member.userId)}
+                        aria-label={`${member.name}, ${member.submitted === true ? 'lineup submitted' : member.submitted === false ? 'lineup not submitted' : 'lineup status unavailable'}, ${member.userId === model.viewerId ? 'view your lineup' : 'compare lineups'}`}>
+                        <span className={styles.memberIdentity}>
+                          <MemberAvatar name={member.name} src={member.avatarSrc} />
+                          <span className={styles.memberInfo}>
+                            <span className={styles.memberName} title={member.name}>{member.name}</span>
+                            {member.userId === model.viewerId && <span className={styles.you}>You</span>}
+                          </span>
+                        </span>
+                      </button>
+                    </th>
+                    <td><span className={member.submitted === true ? styles.ready : styles.waiting}>
+                      {member.submitted === true ? '✓ Submitted' : member.submitted === false ? 'Not submitted' : 'Unavailable'}
+                    </span></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            ) : <Leaderboard
               rows={model.leaderboard}
               unranked={model.members.filter(
                 (member) =>
@@ -315,7 +352,7 @@ export function GameDay({
               viewerId={model.viewerId}
               onMember={onMember}
               caption="Weekly fantasy leaderboard"
-            />
+            />}
           </>
         ) : (
           <p className={styles.empty}>
@@ -327,7 +364,7 @@ export function GameDay({
         <p className={styles.resultNote}>
           {model.phase === 'final'
             ? 'Finalized results. Corrections are versioned.'
-            : 'Podium Points remain provisional until all games are final.'}
+            : pregame ? 'Lineup readiness is shown until first kickoff.' : 'Podium Points remain provisional until all games are final.'}
         </p>
         <button
           type="button"

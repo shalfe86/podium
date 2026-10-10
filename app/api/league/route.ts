@@ -1,5 +1,6 @@
 import { requireUser, adminClient } from '@/lib/supabase/server';
 import { json, failure, sameOrigin } from '@/lib/server/http';
+import { signMemberAvatars, MEMBER_AVATAR_TTL } from '@/lib/server/member-avatars';
 import { z } from 'zod';
 import { resolveLeagueLandingSlate } from '@/lib/features/leagues/period-selection';
 export async function GET(request: Request) {
@@ -33,6 +34,16 @@ export async function GET(request: Request) {
         .limit(20),
     ]);
     for (const r of [members, results, slates]) if (r.error) throw r.error;
+    // Untyped PostgREST clients infer joined profiles as arrays; accept either
+    // shape while keeping one canonical member identity in the response.
+    const leagueMembers = (members.data ?? []).map(member => ({
+      ...member,
+      profiles: (Array.isArray(member.profiles) ? member.profiles[0] : member.profiles)
+        ?? { display_name: 'League member', avatar_url: null },
+    }));
+    // Reuse the RLS-protected membership read, before any privileged signing.
+    if (!leagueMembers.some(member => member.user_id === user.id))
+      throw new Error('Membership permission required');
     const nowMs = Date.now();
     const leagueLanding = resolveLeagueLandingSlate(
       (slates.data ?? []).map((slate, sourceIndex) => ({
@@ -42,18 +53,25 @@ export async function GET(request: Request) {
       nowMs,
     );
     const currentSlate = leagueLanding === null ? null : slates.data![leagueLanding.sourceIndex];
-    const lineupStatuses = currentSlate
-      ? await adminClient()
+    const signedAt = Date.now();
+    const [avatarUrls, lineupStatuses] = await Promise.all([
+      signMemberAvatars(adminClient().storage, leagueMembers),
+      currentSlate
+      ? adminClient()
           .from('lineups')
           .select('user_id,submitted_at')
           .eq('league_id', id)
           .eq('slate_id', currentSlate.id)
-      : { data: [], error: null };
+      : Promise.resolve({ data: [], error: null }),
+    ]);
     if (lineupStatuses.error) throw lineupStatuses.error;
     return json({
       userId: user.id,
       league: data,
-      members: members.data,
+      members: leagueMembers.map(member => ({
+        ...member, avatarSrc: avatarUrls.get(member.profiles?.avatar_url ?? '') ?? null,
+      })),
+      avatarsExpireAt: signedAt + MEMBER_AVATAR_TTL * 1000,
       results: results.data,
       slates: slates.data,
       activeSlateId: currentSlate?.id ?? null,

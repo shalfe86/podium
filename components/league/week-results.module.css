@@ -112,6 +112,9 @@
   color: var(--podium-accent);
   font-weight: 700;
 }
+.memberIdentity { display: flex; align-items: center; gap: var(--podium-space-2); min-width: 0; }
+.memberInfo { min-width: 0; flex: 1; }
+.memberName { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty {
   color: var(--podium-text-secondary);
   padding-block: var(--podium-space-3);

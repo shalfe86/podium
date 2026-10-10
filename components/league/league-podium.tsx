@@ -1,11 +1,14 @@
 'use client';
 
+import { MemberAvatar } from './member-avatar';
+
 import { Crown } from 'lucide-react';
 import styles from './league-podium.module.css';
 
 export interface PodiumStanding {
   id: string;
   name: string;
+  avatarSrc?: string | null;
   rank: number;
   points: number;
 }
@@ -118,9 +121,7 @@ export function LeaguePodium({
             <path className={styles.sideEdge} d="M91 13 V98" />
           </svg>
           <span className={styles.identity}>
-            <span className={styles.avatar} aria-hidden="true">
-              {standing.name.trim().charAt(0).toUpperCase() || '?'}
-            </span>
+            <MemberAvatar name={standing.name} src={standing.avatarSrc} className={styles.avatar} />
             <strong title={standing.name}>{standing.name}</strong>
             <span className={styles.points}>
               {standing.points} <abbr title="Podium Points">PP</abbr>

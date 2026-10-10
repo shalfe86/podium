@@ -8,6 +8,7 @@ import type {
 } from '../lib/contracts/contest';
 import type { SelectedLeagueSlateContext } from '../lib/contracts/league-context';
 import { ROSTER } from '../lib/domain/scoring';
+import { showPregameSubmissionStatus } from '../lib/features/game-day/pregame-status';
 import {
   gameDayScore,
   toGameDayViewModel,
@@ -25,6 +26,38 @@ const members = [
   { userId: 'viewer', name: 'Current viewer' },
   { userId: 'opponent', name: 'Other member' },
 ];
+
+void test('pregame readiness uses submitted records, never slots/results, and carries only boolean status', () => {
+  const contest = fixture();
+  contest.games[0].status = 'upcoming';
+  contest.lineups = [
+    { ...contest.lineups![0], slots: [] },
+    { ...contest.lineups![1], slots: [{ slot: 1, visibility: 'hidden' }] },
+  ];
+  const model = toGameDayViewModel(contest, { ...selected, status: 'upcoming' }, 'upcoming', 'viewer', [
+    ...members, { userId: 'missing', name: 'No submitted record' },
+  ])!;
+  assert.deepEqual(model.members.map(m => m.submitted), [true, true, false]);
+  assert.deepEqual(Object.keys(model.members[1]).sort(), ['name', 'submitted', 'userId']);
+  assert.equal(JSON.stringify(model.members).includes('private-opponent'), false);
+  const kickoff = Date.parse(selected.firstKickoff!);
+  assert.equal(showPregameSubmissionStatus(model, kickoff - 1), true);
+  assert.equal(showPregameSubmissionStatus(model, kickoff), false);
+  assert.equal(showPregameSubmissionStatus(model, kickoff + 1), false);
+  model.games[0].status = 'live';
+  assert.equal(showPregameSubmissionStatus(model, kickoff - 1), false);
+  model.games[0].status = 'upcoming';
+  model.phase = 'live';
+  assert.equal(showPregameSubmissionStatus(model, kickoff - 1), false);
+  model.phase = 'upcoming';
+  model.historical = true;
+  assert.equal(showPregameSubmissionStatus(model, kickoff - 1), false);
+  model.historical = false;
+  model.context.firstKickoff = null;
+  assert.equal(showPregameSubmissionStatus(model, kickoff - 1), false);
+  contest.lineups = null;
+  assert.equal(toGameDayViewModel(contest, selected, 'live', 'viewer', members)!.members[0].submitted, null);
+});
 function player(
   playerId: string,
   position: PlayerSummary['position'] = 'QB',

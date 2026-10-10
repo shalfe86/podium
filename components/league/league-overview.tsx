@@ -1,5 +1,7 @@
 'use client';
 
+import { MemberAvatar } from './member-avatar';
+
 import { useState } from 'react';
 import type { GameSummary } from '@/lib/contracts/contest';
 import type { LeagueView } from '@/lib/features/leagues/league-navigation';
@@ -19,6 +21,7 @@ export interface LeagueOverviewProps {
   standings: readonly {
     id: string;
     name: string;
+    avatarSrc?: string | null;
     rank: number;
     points: number;
     fantasyPoints: number;
@@ -176,15 +179,15 @@ export function LeagueOverview({
                 >
                   <td>#{standing.rank}</td>
                   <th scope="row">
-                    <span className={styles.standingName}>{standing.name}</span>
-                    {standing.id === viewerId && (
-                      <span className={styles.you}>You</span>
-                    )}
-                    <span
-                      className={styles.standingFantasy}
-                      aria-label={`${standing.fantasyPoints.toFixed(2)} fantasy points`}
-                    >
-                      {standing.fantasyPoints.toFixed(2)} FP
+                    <span className={styles.memberIdentity}>
+                      <MemberAvatar name={standing.name} src={standing.avatarSrc} />
+                      <span className={styles.memberInfo}>
+                        <span className={styles.standingName} title={standing.name}>{standing.name}</span>
+                        {standing.id === viewerId && <span className={styles.you}>You</span>}
+                        <span className={styles.standingFantasy} aria-label={`${standing.fantasyPoints.toFixed(2)} fantasy points`}>
+                          {standing.fantasyPoints.toFixed(2)} FP
+                        </span>
+                      </span>
                     </span>
                   </th>
                   <td>{standing.points}</td>

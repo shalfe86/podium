@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { resolveFinalizedHistorySlates } from '../lib/features/leagues/period-selection';
+import { renderMemberAvatar } from './support/member-avatar-harness';
 
 // Execute the actual destination JSX and its existing handlers, isolated from
 // ConnectedLeague's transport. No copied projection or hosted mutation runs.
@@ -85,6 +86,8 @@ const names = [
   'finishedWeeks',
   'ownLineup',
   'ownScore',
+  'ownProfile',
+  'account',
   'selectedScore',
   'ROSTER',
   'livePlayer',
@@ -126,6 +129,7 @@ for (const [view, expression] of branches) {
       destinationStyles: new Proxy({}, { get: (_target, key) => String(key) }),
       dialogStyles: new Proxy({}, { get: (_target, key) => String(key) }),
       WeekResults: 'week-results',
+      MemberAvatar: renderMemberAvatar,
       Dialog: 'dialog',
       DialogContent: 'popup',
       DialogTitle: 'h2',
@@ -139,6 +143,7 @@ function elements(value: unknown): Element[] {
   if (Array.isArray(value)) return value.flatMap(elements);
   if (!value || typeof value !== 'object' || !('type' in value)) return [];
   const node = value as Element;
+  if (typeof node.type === 'function') return elements((node.type as (props: Element['props']) => unknown)(node.props));
   return [node, ...elements(node.props.children)];
 }
 function content(value: unknown): string {
@@ -147,7 +152,9 @@ function content(value: unknown): string {
   if (typeof value === 'string' || typeof value === 'number')
     return String(value);
   if (typeof value !== 'object') return '';
-  return 'props' in value ? content((value as Element).props.children) : '';
+  if (!('props' in value)) return '';
+  const node = value as Element;
+  return content(typeof node.type === 'function' ? (node.type as (props: Element['props']) => unknown)(node.props) : node.props.children);
 }
 const members = [
   { user_id: 'viewer', role: 'member', profiles: { display_name: 'Viewer' } },
@@ -236,6 +243,8 @@ function render(view: string, overrides: Record<string, unknown> = {}) {
     finishedWeeks: false,
     ownLineup: null,
     ownScore: 0,
+    ownProfile: null,
+    account: null,
     selectedScore: 0,
     ROSTER: ['QB'],
     statPlayer: null,

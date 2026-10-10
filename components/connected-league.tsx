@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { MemberAvatar } from '@/components/league/member-avatar';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { navigateLeagueQuery } from '@/lib/client/league-local-navigation';
 import { browserClient } from '@/lib/supabase/browser';
@@ -65,8 +66,10 @@ type LeagueData = {
   members: {
     user_id: string;
     role: string;
+    avatarSrc?: string | null;
     profiles: { display_name: string; avatar_url: string | null };
   }[];
+  avatarsExpireAt?: number;
   results: Result[];
   slates: {
     id: string;
@@ -202,6 +205,12 @@ function ConnectedLeagueView({
   } = useRefreshResource<LeagueData>(
     `/api/league?id=${encodeURIComponent(leagueId)}`,
   );
+  useEffect(() => {
+    if (!data?.avatarsExpireAt) return;
+    // One league-level renewal, retained across all member identity surfaces.
+    const timer = setTimeout(() => void load(), Math.max(60_000, data.avatarsExpireAt - Date.now() - 300_000));
+    return () => clearTimeout(timer);
+  }, [data?.avatarsExpireAt, load]);
   const [chosenSlate, setSlate] = useState('');
   const finishedSelection = selectFinishedWeek(data?.slates ?? [], requestedSlate || chosenSlate);
   const viewContexts = resolveLeagueViewContexts(
@@ -548,6 +557,7 @@ function ConnectedLeagueView({
       return {
         id: leagueMember.user_id,
         name: leagueMember.profiles.display_name,
+        avatarSrc: leagueMember.avatarSrc,
         points: finalized.reduce(
           (total, result) => total + result.league_points,
           0,
@@ -611,6 +621,7 @@ function ConnectedLeagueView({
         data.members.map(member => ({
           userId: member.user_id,
           name: member.profiles.display_name,
+          avatarSrc: member.avatarSrc,
         })),
       )
     : null;
@@ -621,6 +632,7 @@ function ConnectedLeagueView({
     userId: data.userId,
     name: ownProfile?.display_name ?? 'Your account',
     avatarPath: ownProfile?.avatar_url ?? null,
+    avatarSrc: data.members.find(member => member.user_id === data.userId)?.avatarSrc ?? null,
   } : undefined;
   if (!data)
     return (
@@ -848,7 +860,7 @@ function ConnectedLeagueView({
           week={finishedSelection.week}
           slateId={finishedSelection.id}
           viewerId={data.userId}
-          members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name }))}
+          members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name, avatarSrc: member.avatarSrc }))}
           results={contestResponse?.results ?? []}
           loaded={contestResponse?.context.slateId === finishedSelection.id}
           onCompare={setMember}
@@ -930,12 +942,7 @@ function ConnectedLeagueView({
                         aria-label={`${m.name}${m.id === data.userId ? ', You' : ''}`}
                       >
                         <span className={destinationStyles.memberIdentity}>
-                          <span
-                            className={destinationStyles.avatar}
-                            aria-hidden="true"
-                          >
-                            {m.name.trim().charAt(0).toUpperCase() || '?'}
-                          </span>
+                          <MemberAvatar name={m.name} src={data.members.find(member => member.user_id === m.id)?.avatarSrc} className={destinationStyles.avatar} />
                           <span className={destinationStyles.memberName}>
                             {m.name}
                             {m.id === data.userId && (
@@ -970,7 +977,7 @@ function ConnectedLeagueView({
         historyDetailId === slate && active?.status === 'final' ? (
           <WeekResults
             week={active.week} slateId={slate} viewerId={data.userId}
-            members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name }))}
+            members={data.members.map(member => ({ userId: member.user_id, name: member.profiles.display_name, avatarSrc: member.avatarSrc }))}
             results={contestResponse?.results ?? []}
             loaded={!!contestResponse}
             onBack={() => setHistoryDetailId(null)}
@@ -1084,10 +1091,7 @@ function ConnectedLeagueView({
                 key={m.user_id}
                 data-viewer={m.user_id === data.userId ? 'true' : undefined}
               >
-                <span className={destinationStyles.avatar} aria-hidden="true">
-                  {m.profiles.display_name.trim().charAt(0).toUpperCase() ||
-                    '?'}
-                </span>
+                <MemberAvatar name={m.profiles.display_name} src={m.avatarSrc} className={destinationStyles.avatar} />
                 <div className={destinationStyles.memberInfo}>
                   <strong>
                     {m.profiles.display_name}
@@ -1350,13 +1354,13 @@ function ConnectedLeagueView({
                   className={`live-comparison-head ${comparingOpponent ? '' : 'own-only'}`}
                 >
                   <div>
-                    <span>ME</span>
+                    <span><MemberAvatar name={ownProfile?.display_name ?? "You"} src={account?.avatarSrc} /> ME</span>
                     <strong>{ownScore.toFixed(1)} pts</strong>
                   </div>
                   {comparingOpponent && <b>VS</b>}
                   {comparingOpponent && (
                     <div>
-                      <span>{selectedLineup.name}</span>
+                      <span><MemberAvatar name={selectedLineup.name} src={data.members.find(m => m.user_id === member)?.avatarSrc} /> {selectedLineup.name}</span>
                       <strong>{selectedScore.toFixed(1)} pts</strong>
                     </div>
                   )}
@@ -1455,7 +1459,7 @@ function ConnectedLeagueView({
               <>
                 <div className="live-comparison-head">
                   <div>
-                    <span>ME</span>
+                    <span><MemberAvatar name={ownProfile?.display_name ?? "You"} src={account?.avatarSrc} /> ME</span>
                   </div>
                   <b>VS</b>
                   <div>
@@ -1477,7 +1481,7 @@ function ConnectedLeagueView({
                 </div>
                 <div className="best-lineup-totals">
                   <div>
-                    <span>ME</span>
+                    <span><MemberAvatar name={ownProfile?.display_name ?? "You"} src={account?.avatarSrc} /> ME</span>
                     <strong>{ownPostgameTotals.points.toFixed(1)} pts</strong>
                     <small>
                       ${ownPostgameTotals.salary.toLocaleString()}

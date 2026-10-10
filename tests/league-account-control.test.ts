@@ -117,10 +117,11 @@ function harness() {
     },
   );
   const render = (
-    account = {
+    account: { userId: string; name: string; avatarPath: string | null; avatarSrc?: string | null } = {
       userId: 'viewer',
       name: 'Sunday Member',
       avatarPath: null as string | null,
+      avatarSrc: undefined as string | null | undefined,
     },
   ) => {
     index = 0;
@@ -239,4 +240,16 @@ void test('an unreadable account image falls back to initials instead of a broke
       .props.children,
     'SM',
   );
+});
+
+void test('league-batched account photo is reused without an independent signing request', async () => {
+  const h = harness();
+  const account = { userId: 'viewer', name: 'Sunday Member', avatarPath: 'viewer/avatar.png', avatarSrc: 'https://storage.example.test/batched' };
+  assert.equal(h.render(account).find(n => n.type === 'img')?.props.src, account.avatarSrc);
+  await flush();
+  assert.equal(h.requests.length, 0);
+  const image = h.render(account).find(n => n.type === 'img')!;
+  (image.props.onError as () => void)();
+  assert.equal(h.render(account).some(n => n.type === 'img'), false);
+  assert.equal(h.render({ ...account, avatarSrc: 'https://storage.example.test/renewed' }).some(n => n.type === 'img'), true);
 });

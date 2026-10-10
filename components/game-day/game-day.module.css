@@ -449,6 +449,17 @@
 .leaderboard button.scoreButton {
   text-align: right;
 }
+.memberIdentity { display: flex; align-items: center; gap: var(--podium-space-2); min-width: 0; }
+.memberInfo { min-width: 0; flex: 1; }
+.memberName { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pregameTable { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--podium-type-navigation); }
+.pregameTable th, .pregameTable td { padding: var(--podium-space-1); border-bottom: 1px solid var(--podium-divider); text-align: left; }
+.pregameTable thead th { color: var(--podium-text-secondary); font-size: var(--podium-type-meta); font-weight: 400; }
+.pregameTable th:last-child, .pregameTable td:last-child { width: 7.5rem; text-align: right; }
+.pregameTable button { min-height: 44px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--podium-text-primary); font: inherit; font-weight: 600; text-align: left; }
+.pregameTable button:focus-visible { outline: 2px solid var(--podium-accent); outline-offset: 2px; }
+.ready { color: var(--podium-success); font-size: var(--podium-type-meta); white-space: nowrap; }
+.waiting { color: var(--podium-text-secondary); font-size: var(--podium-type-meta); white-space: nowrap; }
 
 /* The fantasy race leads; supporting game context stays compact. */
 .modeSelector {

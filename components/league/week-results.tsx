@@ -1,5 +1,7 @@
 'use client';
 
+import { MemberAvatar } from './member-avatar';
+
 import type { ContestResult } from '@/lib/contracts/contest';
 import styles from './week-results.module.css';
 
@@ -7,7 +9,7 @@ export interface WeekResultsProps {
   week: number;
   slateId: string;
   viewerId: string;
-  members: readonly { userId: string; name: string }[];
+  members: readonly { userId: string; name: string; avatarSrc?: string | null }[];
   results: readonly ContestResult[];
   loaded: boolean;
   onBack?: () => void;
@@ -29,6 +31,7 @@ export function WeekResults({
     (row) => row.slateId === slateId && !row.provisional,
   );
   const viewer = rows.find((row) => row.userId === viewerId);
+  const avatars = new Map(members.map(member => [member.userId, member.avatarSrc]));
   const names = new Map(members.map((member) => [member.userId, member.name]));
   return (
     <section className={styles.detail} aria-labelledby="week-results-title">
@@ -102,9 +105,14 @@ export function WeekResults({
                             : `Compare Week ${week} lineups with ${names.get(row.userId) ?? 'Former member'}`
                         }
                       >
-                        {names.get(row.userId) ?? 'Former member'}
-                        <span className={styles.compare}>
-                          {row.userId === viewerId ? 'You' : 'Compare ›'}
+                        <span className={styles.memberIdentity}>
+                          <MemberAvatar name={names.get(row.userId) ?? 'Former member'} src={avatars.get(row.userId)} />
+                          <span className={styles.memberInfo}>
+                            <span className={styles.memberName} title={names.get(row.userId) ?? 'Former member'}>{names.get(row.userId) ?? 'Former member'}</span>
+                            <span className={styles.compare}>
+                              {row.userId === viewerId ? 'You' : 'Compare ›'}
+                            </span>
+                          </span>
                         </span>
                       </button>
                     </th>

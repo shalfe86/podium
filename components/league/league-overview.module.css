@@ -199,6 +199,9 @@
   font-weight: 600;
 }
 .standingName { vertical-align: middle; }
+.memberIdentity { display: flex; align-items: center; gap: var(--podium-space-2); min-width: 0; }
+.memberInfo { min-width: 0; flex: 1; }
+.standingName { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .standingFantasy {
   display: block;
   color: var(--podium-text-secondary);

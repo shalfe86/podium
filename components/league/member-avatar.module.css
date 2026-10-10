@@ -1,0 +1,21 @@
+:where(.avatar) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--podium-surface-raised);
+  border: 1px solid var(--podium-divider);
+  color: var(--podium-text-primary);
+  font-size: var(--podium-type-meta);
+  font-weight: 650;
+  vertical-align: middle;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

@@ -1,3 +1,4 @@
+import { renderMemberAvatar } from './support/member-avatar-harness';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,6 +16,7 @@ function elements(value: unknown): Element[] {
   if (Array.isArray(value)) return value.flatMap(elements);
   if (!value || typeof value !== 'object' || !('type' in value)) return [];
   const node = value as Element;
+  if (typeof node.type === 'function') return elements((node.type as (props: Element['props']) => unknown)(node.props));
   return [node, ...elements(node.props.children)];
 }
 function content(value: unknown): string {
@@ -23,7 +25,9 @@ function content(value: unknown): string {
   if (typeof value === 'string' || typeof value === 'number')
     return String(value);
   if (typeof value !== 'object' || !('type' in value)) return '';
-  return content((value as Element).props.children);
+  const node = value as Element;
+  if (node.props['aria-hidden'] === 'true') return '';
+  return content(typeof node.type === 'function' ? (node.type as (props: Element['props']) => unknown)(node.props) : node.props.children);
 }
 
 const source = readFileSync(
@@ -44,6 +48,7 @@ runInNewContext(output, {
   module: loaded,
   exports: loaded.exports,
   require: (dependency: string) => {
+    if (dependency.endsWith('member-avatar')) return { MemberAvatar: renderMemberAvatar };
     if (dependency === 'react/jsx-runtime')
       return { jsx, jsxs: jsx, Fragment: 'fragment' };
     if (dependency.endsWith('.module.css'))
@@ -244,4 +249,12 @@ void test('former member results remain available without guessing player owners
       .onClick as () => void
   )();
   assert.deepEqual(calls, ['compare:beta']);
+});
+
+void test('finished leaderboard reuses photos, keeps final results and never shows submission readiness', () => {
+  const { tree } = render({ members: [{ userId: 'beta', name: 'Beta', avatarSrc: 'https://storage.example/beta' }] });
+  assert.ok(elements(tree).some(node => node.type === 'img' && node.props.src === 'https://storage.example/beta'));
+  assert.equal(content(tree).includes('Not submitted'), false);
+  assert.equal(content(tree).includes('✓ Submitted'), false);
+  assert.equal(rankingRows(tree).length, 3);
 });

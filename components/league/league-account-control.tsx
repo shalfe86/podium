@@ -21,6 +21,7 @@ export interface LeagueAccount {
   userId: string;
   name: string;
   avatarPath: string | null;
+  avatarSrc?: string | null;
 }
 
 export function LeagueAccountControl({
@@ -40,6 +41,7 @@ export function LeagueAccountControl({
   const path = account?.avatarPath ?? '';
   const scope = `${userId}:${path}`;
   useEffect(() => {
+    if (account?.avatarSrc !== undefined) return;
     if (!userId || !path.startsWith(`${userId}/`)) return;
     let active = true;
     Promise.resolve()
@@ -53,8 +55,10 @@ export function LeagueAccountControl({
     return () => {
       active = false;
     };
-  }, [userId, path, scope]);
-  const url = photo.scope === scope ? photo.url : '';
+  }, [userId, path, scope, account?.avatarSrc]);
+  const resolved = account?.avatarSrc !== undefined ? account.avatarSrc ?? '' : photo.scope === scope ? photo.url : '';
+  const [failedUrl, setFailedUrl] = useState('');
+  const url = resolved === failedUrl ? '' : resolved;
   const initials =
     account?.name
       .trim()
@@ -80,7 +84,7 @@ export function LeagueAccountControl({
             width={36}
             height={36}
             alt=""
-            onError={() => setPhoto({ scope, url: '' })}
+            onError={() => setFailedUrl(url)}
           />
         ) : (
           <span aria-hidden="true">{initials}</span>

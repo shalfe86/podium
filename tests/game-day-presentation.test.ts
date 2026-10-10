@@ -1,3 +1,5 @@
+import { showPregameSubmissionStatus } from '../lib/features/game-day/pregame-status';
+import { renderMemberAvatar } from './support/member-avatar-harness';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -173,6 +175,7 @@ function harness(
   const require = (dependency: string): unknown => {
     if (dependency === 'next/link') return { __esModule: true, default: (props: Element['props']) => jsx('a', props) };
     if (dependency === '@/lib/features/game-center/game-center-navigation') return { gameCenterHref };
+    if (dependency.endsWith('member-avatar')) return { MemberAvatar: renderMemberAvatar };
     if (dependency === 'react/jsx-runtime')
       return { jsx, jsxs: jsx, Fragment: 'fragment' };
     if (dependency.endsWith('.module.css'))
@@ -182,6 +185,7 @@ function harness(
 };
     if (dependency === '@/lib/features/game-day/game-day-view-model')
       return { gameDayScore };
+    if (dependency === './use-pregame-status') return { usePregameStatus: (model: GameDayViewModel) => showPregameSubmissionStatus(model, Date.parse('2026-10-18T16:00:00Z')) };
     if (dependency === './use-fantasy-deltas')
       return {
         useFantasyDeltas: (
@@ -239,7 +243,7 @@ void test('viewer scoreboard puts authoritative fantasy score, finish, tie, Podi
   );
 });
 
-void test('upcoming context shows kickoff and member placeholders without a lineup-building action or fabricated scores', () => {
+void test('upcoming context shows kickoff and member readiness without a lineup-building action or fabricated scores', () => {
   const model = fixture();
   model.phase = 'upcoming';
   model.context.status = 'upcoming';
@@ -286,13 +290,13 @@ void test('upcoming context shows kickoff and member placeholders without a line
   );
   assert.ok(
     content(section(tree, 'live-leaderboard-title')).includes(
-      'Other memberCompare ›',
+      'Other member',
     ),
   );
   assert.equal(
     elements(section(tree, 'live-leaderboard-title'))
       .filter((node) => node.type === 'td')
-      .every((node) => content(node) === '—'),
+      .every((node) => content(node) === 'Unavailable'),
     true,
   );
 });
@@ -619,4 +623,29 @@ void test('current live ticker removes redundant NFL section while preserving vi
   assert.equal(elements(tree).filter(item => item.props['aria-labelledby'] === 'nfl-scoreboard-title').length, 0);
   assert.ok(section(tree, 'live-lineup-title'));
   assert.ok(section(f.render({ showNflScoreboard: true }), 'nfl-scoreboard-title'));
+});
+
+void test('pregame member rows show batched avatars and boolean readiness, without a wall of score placeholders', () => {
+  const model = fixture();
+  model.phase = 'upcoming';
+  model.context.status = 'upcoming';
+  model.games[0].status = 'upcoming';
+  model.members[0].submitted = true;
+  model.members[0].avatarSrc = 'https://storage.example/viewer';
+  model.members[1].submitted = false;
+  const f = harness();
+  const tree = f.render({ model });
+  const league = section(tree, 'live-leaderboard-title');
+  assert.ok(content(league).includes('✓ Submitted'));
+  assert.ok(content(league).includes('Not submitted'));
+  assert.equal(content(league).includes('FPTS'), false);
+  assert.ok(elements(league).some(node => node.type === 'img' && node.props.src === model.members[0].avatarSrc));
+  (button(tree, 'Other member, lineup not submitted, compare lineups').props.onClick as () => void)();
+  assert.ok(f.calls.includes('member:opponent'));
+  model.phase = 'live';
+  model.leaderboard[0].avatarSrc = 'https://storage.example/opponent';
+  const live = section(f.render({ model }), 'live-leaderboard-title');
+  assert.equal(content(live).includes('Not submitted'), false);
+  assert.ok(content(live).includes('FPTS'));
+  assert.ok(elements(live).some(node => node.type === 'img' && node.props.src === model.leaderboard[0].avatarSrc));
 });

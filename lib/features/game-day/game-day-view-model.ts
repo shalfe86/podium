@@ -11,10 +11,13 @@ import { ROSTER } from '../../domain/scoring';
 export interface GameDayMember {
   userId: string;
   name: string;
+  avatarSrc?: string | null;
+  submitted?: boolean | null;
 }
 
 export interface GameDayStanding extends ContestResult {
   name: string;
+  avatarSrc?: string | null;
   viewer: boolean;
 }
 
@@ -121,6 +124,7 @@ export function toGameDayViewModel(
     contest.context.userId !== requested.userId
   )
     return null;
+  const avatars = new Map(members.map(member => [member.userId, member.avatarSrc]));
   const names = new Map(members.map((member) => [member.userId, member.name]));
   const pool = new Map(
     contest.players.map((player) => [player.playerId, player]),
@@ -131,6 +135,7 @@ export function toGameDayViewModel(
       .filter((score) => score.slateId === selected.slateId)
       .map((score) => [score.playerId, score]),
   );
+  const submittedUsers = new Set((contest.lineups ?? []).filter(lineup => !!lineup.submittedAt).map(lineup => lineup.userId));
   const ownLineup = contest.lineups?.find(
     (lineup) => lineup.userId === viewerId,
   );
@@ -171,6 +176,7 @@ export function toGameDayViewModel(
     .map((result) => ({
       ...result,
       name: names.get(result.userId) ?? 'Former member',
+      ...(avatars.get(result.userId) !== undefined ? { avatarSrc: avatars.get(result.userId) } : {}),
       viewer: result.userId === viewerId,
     }));
   const viewerResult = standings.find((row) => row.viewer) ?? null;
@@ -188,7 +194,11 @@ export function toGameDayViewModel(
     leaderboard: standings,
     remainingStandings: [],
     memberCount: members.length,
-    members: members.map((member) => ({ ...member })),
+    members: members.map(member => ({
+      ...member,
+      // Boolean readiness only; never derive submission from slots or scores.
+      submitted: contest.lineups === null ? null : submittedUsers.has(member.userId),
+    })),
     distribution: contest.distribution,
     // Public slate events only; never annotate them with opponent lineup ownership.
     recentActivity: (contest.events ?? []).slice(0, 5).flatMap((event) => {
