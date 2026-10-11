@@ -516,23 +516,35 @@ function ConnectedLeagueView({
             className="live-player-name"
             type="button"
             onClick={() => setStatPlayerId(player.id)}
+            title={player.name}
           >
-            {player.name}
+            <strong>{player.name}</strong>
+            <span className={dialogStyles.playerScoreLine}>
+              {started
+                ? `${(adapted.playerScores[id] ?? 0).toFixed(1)} pts`
+                : 'Not started'}
+              {started && gameStatus && (
+                <>
+                  {' · '}
+                  <span className={`live-status ${gameStatus === 'LIVE' ? 'live' : 'final'}`}>
+                    {gameStatus}
+                  </span>
+                </>
+              )}
+            </span>
           </button>
         ) : (
-          <strong>Player unavailable</strong>
-        )}
-        <span>
-          {started
-            ? `${(adapted.playerScores[id] ?? 0).toFixed(1)} pts`
-            : 'Not started'}
-        </span>
-        {started && gameStatus && (
-          <span
-            className={`live-status ${gameStatus === 'LIVE' ? 'live' : 'final'}`}
-          >
-            {gameStatus}
-          </span>
+          <>
+            <strong>Player unavailable</strong>
+            <span>
+              {started ? `${(adapted.playerScores[id] ?? 0).toFixed(1)} pts` : 'Not started'}
+            </span>
+            {started && gameStatus && (
+              <span className={`live-status ${gameStatus === 'LIVE' ? 'live' : 'final'}`}>
+                {gameStatus}
+              </span>
+            )}
+          </>
         )}
         {gameHref && canonicalGame && (
           <Link className={dialogStyles.gameLink} href={gameHref}
@@ -1331,7 +1343,7 @@ function ConnectedLeagueView({
         </div>
       )}
       <Dialog open={!!member} onOpenChange={(open) => !open && setMember(null)}>
-        <DialogContent className={dialogStyles.dialog}>
+        <DialogContent className={`${dialogStyles.dialog} ${dialogStyles.comparisonDialog}`}>
           <DialogTitle>
             {comparingOpponent
               ? `${finishedWeeks ? 'Final' : 'Live'} matchup · ${selectedLineup?.name ?? 'Opponent'}`

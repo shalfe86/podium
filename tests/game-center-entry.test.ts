@@ -80,7 +80,7 @@ void test('comparison reveals a game link only after existing hidden/upcoming gu
     type,
     props,
   });
-  const render = (hidden: boolean, status: string, finished = false) => {
+  const render = (hidden: boolean, status: string, finished = false, own = false, score?: number) => {
     const environment = {
       exports: {},
       require: () => ({ jsx, jsxs: jsx }),
@@ -90,7 +90,7 @@ void test('comparison reveals a game link only after existing hidden/upcoming gu
               throw new Error('Hidden slot inspected pool');
             },
           }
-        : [{ id: playerId, name: 'Visible Player', gameId: 'contest-game' }],
+        : [{ id: playerId, name: 'Visible Player With A Very Long Full Name', gameId: 'contest-game' }],
       games: [{ id: 'contest-game', status, homeTeam: 'ATL', awayTeam: 'TB' }],
       contestResponse: {
         games: [
@@ -102,14 +102,14 @@ void test('comparison reveals a game link only after existing hidden/upcoming gu
           },
         ],
       },
-      adapted: { playerScores: {} },
+      adapted: { playerScores: score == null ? {} : { [playerId]: score } },
       finishedWeeks: finished,
       slate: '44000000-0000-4000-8000-000000000004',
       leagueId,
       gameCenterHref,
       setStatPlayerId: () => {},
       Link: 'a',
-      dialogStyles: { gameLink: 'game-link' },
+      dialogStyles: { gameLink: 'game-link', playerScoreLine: 'score-line' },
     };
     const output = ts.transpileModule(
       `const render = ${declaration!.initializer!.getText(ast)}; render;`,
@@ -127,7 +127,7 @@ void test('comparison reveals a game link only after existing hidden/upcoming gu
         id: string,
         own: boolean,
       ) => unknown
-    )(hidden ? 'hidden' : playerId, false);
+    )(hidden ? 'hidden' : playerId, own);
   };
   assert.equal(JSON.stringify(render(true, 'live')).includes('/games/'), false);
   assert.equal(
@@ -144,4 +144,18 @@ void test('comparison reveals a game link only after existing hidden/upcoming gu
       'mode=finished&slate=44000000-0000-4000-8000-000000000004',
     ),
   );
+  const upcoming = JSON.stringify(render(false, 'upcoming', false, true));
+  assert.ok(upcoming.includes('Not started'));
+  assert.ok(upcoming.includes(`/games/${gameId}`));
+  const live = JSON.stringify(render(false, 'live', false, true, 17));
+  assert.ok(live.includes('17.0 pts'));
+  assert.ok(live.includes('LIVE'));
+  assert.ok(live.includes('score-line'));
+  assert.ok(live.includes('Visible Player With A Very Long Full Name'));
+  assert.ok(live.includes('"title":"Visible Player With A Very Long Full Name"'));
+  assert.ok(JSON.stringify(render(false, 'live')).includes('0.0 pts'));
+  assert.ok(JSON.stringify(render(false, 'final')).includes('FINAL'));
+  assert.match(source, /onClick=\{\(\) => setStatPlayerId\(player.id\)\}/);
+  assert.match(source, /onOpenChange=\{\(open\) => !open && setMember\(null\)\}/);
+  assert.match(source, /onClick=\{\(\) => setMember\(null\)\}[^]*?Back to leaderboard/);
 });

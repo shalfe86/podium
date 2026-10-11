@@ -206,3 +206,115 @@
   outline: 2px solid var(--podium-accent);
   outline-offset: 3px;
 }
+
+/* Comparison-only density: preserve two distinct 44px player/game actions. */
+.comparisonDialog[data-slot='dialog-content'] {
+  gap: 8px;
+  padding: 16px;
+}
+.comparisonDialog [data-slot='dialog-title'] {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.comparisonDialog [data-slot='dialog-description'] {
+  line-height: 1.25;
+}
+.comparisonDialog :global(.live-comparison) {
+  display: block;
+  min-width: 0;
+}
+.comparisonDialog :global(.live-comparison-head) {
+  gap: 8px;
+  padding-block: 8px;
+}
+.comparisonDialog :global(.live-comparison-head > div) {
+  min-width: 0;
+  gap: 2px;
+}
+.comparisonDialog :global(.live-comparison-head span) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.comparisonDialog :global(.live-comparison-head strong) {
+  line-height: 1.2;
+}
+.comparisonDialog :global(.live-comparison-row) {
+  grid-template-columns: 28px minmax(0, 1fr) 16px minmax(0, 1fr);
+  gap: 4px;
+  min-height: 96px;
+  padding-block: 4px;
+  align-items: start;
+}
+.comparisonDialog :global(.live-comparison-row.own-only) {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+.comparisonDialog :global(.live-comparison-row > .position),
+.comparisonDialog :global(.live-comparison-row > b) {
+  align-self: center;
+}
+.comparisonDialog :global(.live-player) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: start;
+  line-height: 1.25;
+}
+.comparisonDialog :global(.live-player-name) {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 2px;
+  line-height: 1.25;
+}
+.comparisonDialog :global(.live-player-name > strong) {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .875rem;
+}
+.comparisonDialog :global(.live-player) .playerScoreLine {
+  display: block;
+  font-weight: 400;
+  font-size: .75rem;
+  line-height: 1.25;
+}
+.comparisonDialog :global(.live-status) {
+  font-size: .75rem;
+}
+.comparisonDialog .gameLink {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: .75rem;
+  line-height: 1.25;
+}
+.comparisonDialog :global(.hidden-player) {
+  padding-top: 12px;
+}
+.comparisonDialog .returnAction {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+@media (min-width: 768px) {
+  .comparisonDialog :global(.live-comparison-row) {
+    gap: 8px;
+    grid-template-columns: 36px minmax(0, 1fr) 24px minmax(0, 1fr);
+  }
+  .comparisonDialog :global(.live-comparison-row.own-only) {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .comparisonDialog :global(.live-player-name > strong) {
+    font-size: var(--podium-type-navigation);
+  }
+}
