@@ -120,6 +120,7 @@ function click(node: Element) {
 function harness(
   model = fixture(),
   onSubmit: (ids: string[]) => Promise<void> = async () => {},
+  at = now,
 ) {
   const state: unknown[] = [];
   const refs: { current: unknown }[] = [];
@@ -207,7 +208,7 @@ function harness(
     };
     class FixtureDate extends Date {
       static override now() {
-        return now;
+        return at;
       }
     }
     runInNewContext(output, {
@@ -556,4 +557,25 @@ void test('demo and production use the same presentation; only the existing demo
       .filter((node) => node.type === 'button')
       .every((node) => node.props.type === 'button'),
   );
+});
+
+void test('C/H: live slate with no saved lineup can select and submit nine future-game players', async () => {
+  const model = fixture(true);
+  model.context.phase = 'live';
+  model.games[0].kickoff = '2026-10-18T20:25:00Z';
+  model.games.push({ ...model.games[0], id: 'early', kickoff: '2026-10-18T17:00:00Z', status: 'live' });
+  model.players.push({ ...model.players[0], id: 'early-player', gameId: 'early' });
+  let received: string[] = [];
+  const f = harness(model, async ids => { received = [...ids]; }, Date.parse('2026-10-18T17:01Z'));
+  assert.equal(button(f.render(), 'Submit lineup').props.disabled, false);
+  click(button(f.render(), 'Submit lineup'));
+  await new Promise<void>(done => setImmediate(done));
+  assert.deepEqual(received, model.roster.playerIds);
+  const emptyModel = { ...model, roster: { submitted: false, playerIds: ROSTER.map(() => '') } };
+  const empty = harness(emptyModel, async () => {}, Date.parse('2026-10-18T17:01Z'));
+  click(button(empty.render(), 'Select quarterback for QB slot 1'));
+  const browser = elements(empty.render()).find(node => node.type === 'player-browser')!;
+  const reasonFor = browser.props.reasonFor as (player: Player) => string;
+  assert.equal(reasonFor(lineupPlayersForEditing(model.players)[0]), '');
+  assert.equal(reasonFor(lineupPlayersForEditing(model.players).at(-1)!), 'Game started · locked');
 });

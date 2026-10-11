@@ -645,7 +645,7 @@ for (const mode of ['canonical', 'migrations'] as const) {
     );
 
     await t.test(
-      'characterization: SQL uses kickoff while the client also locks a live game with a future kickoff',
+      'SQL and client both reject an observed live game despite a future scheduled kickoff',
       async () => {
         const f = await fixture(db);
         await db.query("update games set status='live' where id=$1", [
@@ -664,11 +664,11 @@ for (const mode of ['canonical', 'migrations'] as const) {
           }),
           true,
         );
-        await f.submit();
+        await assert.rejects(f.submit(), /Player game has started/);
         assert.equal(
           (await db.query('select * from lineups where slate_id=$1', [f.slate]))
             .rows.length,
-          1,
+          0,
         );
       },
     );

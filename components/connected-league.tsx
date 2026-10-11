@@ -761,15 +761,15 @@ function ConnectedLeagueView({
       {active && tab === 'members' && (
         <p className={destinationStyles.contestNote}>
           <strong>
-            {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LOCKED' : 'OPEN'}
+            {phase === 'final' ? 'FINAL' : phase === 'live' ? 'LIVE' : 'OPEN'}
           </strong>
           {phase === 'final'
             ? 'This week is final. Any corrections are recorded.'
             : phase === 'live'
               ? 'Games are underway. Started players are locked; later games remain editable.'
               : state.saved
-                ? 'Your lineup is submitted. You can edit until kickoff.'
-                : 'Build your starting nine before the slate locks.'}
+                ? 'Your lineup is submitted. Each player locks at their game’s kickoff.'
+                : 'Build your starting nine using players whose games have not started.'}
         </p>
       )}
       {phase === 'live' &&

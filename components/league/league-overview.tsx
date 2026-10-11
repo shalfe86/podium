@@ -94,11 +94,11 @@ export function LeagueOverview({
         ? 'Edit lineup'
         : 'Build lineup';
   const primaryView =
-    phase === 'final' ? 'history' : phase === 'live' ? 'live' : 'lineup';
+    phase === 'final' ? 'history' : phase === 'live' && entry?.submitted ? 'live' : 'lineup';
   const primaryLabel =
     phase === 'final'
       ? 'View results'
-      : phase === 'live'
+      : primaryView === 'live'
         ? 'Open Game Day'
         : entryAction;
 

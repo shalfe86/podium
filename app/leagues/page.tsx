@@ -135,7 +135,7 @@ export default function Leagues() {
 
   function dueLabel(lockAt: string | null) {
     if (!lockAt) return null;
-    return `Lineup due ${new Date(lockAt).toLocaleString('en-US', {
+    return `First kickoff ${new Date(lockAt).toLocaleString('en-US', {
       timeZone: 'America/New_York',
       weekday: 'short',
       hour: 'numeric',

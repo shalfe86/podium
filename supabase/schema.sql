@@ -366,16 +366,18 @@ declare
   managed_pool boolean;
   kickoff_at timestamptz;
   submitted_player uuid;
-  now_at timestamptz:=clock_timestamp();
+  game_status text;
+  now_at timestamptz;
 begin
   select * into s from public.slates where id=slate for update;
+  now_at:=clock_timestamp();
   if s.id is null or s.status not in('upcoming','live') then
     raise exception 'Slate is locked';
   end if;
   if not exists(
     select 1 from public.games g
-    where g.slate_id=slate and g.kickoff>now_at
-  ) then raise exception 'Slate is locked'; end if;
+    where g.slate_id=slate and g.kickoff>now_at and g.status='upcoming'
+  ) then raise exception 'No unstarted games remain'; end if;
   if not exists(
     select 1 from public.league_members m join public.leagues l on l.id=m.league_id
     where m.league_id=league and m.user_id=actor and l.current_season=s.season
@@ -388,27 +390,29 @@ begin
   where league_id=league and slate_id=slate and user_id=actor
   for update;
 
+  -- Read the server clock after waiting for both mutation locks.
+  now_at:=clock_timestamp();
   if lid is not null and exists(
     select 1
     from public.lineup_players lp
     join public.weekly_player_salaries w
       on w.slate_id=slate and w.player_id=lp.player_id
     join public.games g on g.id=w.game_id and g.slate_id=slate
-    where lp.lineup_id=lid and g.kickoff<=now_at
+    where lp.lineup_id=lid and (g.kickoff<=now_at or g.status<>'upcoming')
       and picks[lp.slot] is distinct from lp.player_id
   ) then raise exception 'Started players cannot be changed'; end if;
 
   select exists(select 1 from public.slate_players where slate_id=slate)
   into managed_pool;
   for i in 1..9 loop
-    select p.position,w.salary,g.kickoff into pos,cost,kickoff_at
+    select p.position,w.salary,g.kickoff,g.status into pos,cost,kickoff_at,game_status
     from public.weekly_player_salaries w
     join public.nfl_players p on p.id=w.player_id
     join public.games g on g.id=w.game_id
     where w.slate_id=slate and w.player_id=picks[i] and g.slate_id=slate
       and p.team_id in(g.home_team,g.away_team);
     if cost is null then raise exception 'Player outside slate'; end if;
-    if kickoff_at<=now_at then
+    if kickoff_at<=now_at or game_status<>'upcoming' then
       select lp.player_id into submitted_player
       from public.lineup_players lp
       where lp.lineup_id=lid and lp.slot=i;
@@ -428,6 +432,23 @@ begin
     total:=total+cost;
   end loop;
   if total>50000 then raise exception 'Salary cap exceeded'; end if;
+  -- A kickoff may pass during validation. Recheck immediately before writing.
+  now_at:=clock_timestamp();
+  if lid is not null and exists(
+    select 1 from public.lineup_players lp
+    join public.weekly_player_salaries w on w.slate_id=slate and w.player_id=lp.player_id
+    join public.games g on g.id=w.game_id and g.slate_id=slate
+    where lp.lineup_id=lid and (g.kickoff<=now_at or g.status<>'upcoming')
+      and picks[lp.slot] is distinct from lp.player_id
+  ) then raise exception 'Started players cannot be changed'; end if;
+  if exists(
+    select 1 from unnest(picks) with ordinality u(player_id,slot)
+    join public.weekly_player_salaries w on w.slate_id=slate and w.player_id=u.player_id
+    join public.games g on g.id=w.game_id and g.slate_id=slate
+    where (g.kickoff<=now_at or g.status<>'upcoming')
+      and not exists(select 1 from public.lineup_players lp
+        where lp.lineup_id=lid and lp.slot=u.slot and lp.player_id=u.player_id)
+  ) then raise exception 'Player game has started. Refresh and choose a player in an upcoming game'; end if;
   insert into public.lineups(league_id,slate_id,user_id,submitted_at)
   values(league,slate,actor,now_at)
   on conflict(league_id,slate_id,user_id) do update
@@ -443,6 +464,7 @@ begin
     jsonb_build_object('lineup_id',lid,'player_ids',picks,'salary',total));
   return lid;
 end$$;
+
 
 create or replace function public.lock_slate(slate uuid) returns void
 language plpgsql security invoker set search_path='' as $$

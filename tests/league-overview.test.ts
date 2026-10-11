@@ -732,3 +732,10 @@ void test('chasing pack defaults to exactly the next three and expands/collapses
     6,
   );
 });
+
+void test('live contest without a submitted entry retains Build lineup access for future players', () => {
+  const selections: string[] = [];
+  const tree = render({ phase: 'live', entry: { ...props.entry!, submitted: false, filledSlots: 0, salary: 0, editability: 'editable' }, onNavigate: view => selections.push(view) });
+  click(tree, 'Build lineup');
+  assert.deepEqual(selections, ['lineup']);
+});
