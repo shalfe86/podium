@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export const AVATAR_MAX_BYTES = 3 * 1024 * 1024;
+export const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
 export const AVATAR_ACCEPT = 'image/png,image/jpeg,image/webp';
 const extensions = new Map([
   ['image/png', 'png'],
@@ -58,7 +58,7 @@ function photoError(stage: 'upload' | 'read', error: unknown): Error {
 export async function validateAvatar(file: File): Promise<string> {
   const extension = extensions.get(file.type);
   if (!extension || file.size === 0 || file.size > AVATAR_MAX_BYTES)
-    throw new Error('Choose a PNG, JPEG, or WebP photo up to 3 MB.');
+    throw new Error('Choose a PNG, JPEG, or WebP photo up to 10 MB.');
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const matches =
     file.type === 'image/png'

@@ -206,7 +206,7 @@ export default function Profile() {
           </div>
           <div className={styles.photoDetails}>
             <h2 id="profile-photo-heading">Profile photo</h2>
-            <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 3 MB'}</p>
+            <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 10 MB'}</p>
             <div className={styles.photoControl}>
               <input
                 id="profile-avatar"

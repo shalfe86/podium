@@ -430,6 +430,12 @@ void test('repository profile grants reproduce the prior upsert failure while ow
         'utf8',
       ),
     );
+    await db.exec(
+      readFileSync(
+        'supabase/migrations/20261025122102_increase_avatar_upload_limit_to_10mb.sql',
+        'utf8',
+      ),
+    );
     const bucket = await db.query<{
       public: boolean;
       file_size_limit: number;
