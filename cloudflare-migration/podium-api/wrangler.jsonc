@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "podium-api-staging",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-11-08",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 1 }
+  },
+  "d1_databases": [
+    { "binding": "PODIUM_DB", "database_name": "podium-live", "database_id": "48fd5a49-3654-4034-aa15-114bb9050071" }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://wmcynfsnqypzpqcotcsj.supabase.co",
+    "ALLOWED_ORIGINS": "",
+    "NFL_DATA_API_URL": "https://nfl-data-api-staging.halfenst-e68.workers.dev"
+  }
+}
