@@ -2,6 +2,7 @@ import { ROSTER, submitLineup } from "./index.mjs";
 import { resolveDashboardLandingSlate, resolveLeagueLandingSlate } from "../../../lib/features/leagues/period-selection.ts";
 import { redactLineups } from "../../../lib/server/lineup-privacy.ts";
 import { mapContestStable, mapContestLive, mapContestAvailability, mapContestResponse } from "../../../lib/server/contest-mapping.ts";
+import { canonicalTeamId } from "../../../lib/domain/salary.ts";
 
 const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 const all = async (statement) => (await statement.all()).results;
@@ -13,6 +14,91 @@ const readObject = (jsonText) => {
   const value = JSON.parse(jsonText ?? "{}");
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 };
+
+const gameLogStatAliases = {
+  passYards: ["passingYards", "passing_yards", "Passing Yards"],
+  passTd: ["passingTD", "passing_touchdowns", "Passing TD"],
+  interceptions: ["interceptions", "Interceptions"],
+  rushYards: ["rushingYards", "rushing_yards", "Rushing Yards"],
+  rushTd: ["rushingTD", "rushing_touchdowns", "Rushing TD"],
+  receptions: ["receptions", "Receptions"],
+  targets: ["targets", "Targets"],
+  recYards: ["receivingYards", "receiving_yards", "Receiving Yards"],
+  recTd: ["receivingTD", "receiving_touchdowns", "Receiving TD"],
+  sacks: ["sacks", "Sacks"],
+  defensiveInterceptions: ["defensiveInterceptions", "defensive_interceptions", "Interceptions"],
+  fumbleRecoveries: ["fumbleRecoveries", "fumble_recoveries", "Fumble Recoveries"],
+  pointsAllowed: ["pointsAllowed", "points_allowed", "Points Allowed"],
+};
+
+function gameLogStats(stats) {
+  const numberFrom = (keys) => {
+    for (const key of keys) {
+      const value = stats[key];
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+      if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+    }
+    return null;
+  };
+  const values = Object.fromEntries(Object.entries(gameLogStatAliases).map(([key, aliases]) => [key, numberFrom(aliases)]));
+  const defensiveTd = numberFrom(["defensiveTD", "defensive_touchdowns", "Defensive TD"]);
+  const returnTd = numberFrom(["returnTD", "return_touchdowns", "Kick/Punt Return TD"]);
+  values.dstTd = defensiveTd === null && returnTd === null ? null : (defensiveTd ?? 0) + (returnTd ?? 0);
+  return values;
+}
+
+async function playerProfile(db, parameters) {
+  const playerId = parameters.get("player");
+  const season = Number(parameters.get("season"));
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(playerId ?? "") ||
+      !Number.isInteger(season) || season < 2000 || season > 2100)
+    return json({ error: "Invalid player or season." }, 400);
+  const player = await db.prepare("SELECT id,position,team_id FROM nfl_players WHERE id=?").bind(playerId).first();
+  if (!player) return json({ error: "Player not found." }, 404);
+  const historyTable = player.position === "DST" ? "historical_team_game_stats" : "historical_player_game_stats";
+  const historyKey = player.position === "DST" ? "team_id" : "player_id";
+  const history = await all(db.prepare(`SELECT h.schedule_game_id,h.week,h.team_id,h.stats,h.source_row,h.fantasy_points,
+      s.season,s.season_type,s.status AS schedule_status,s.home_team,s.away_team,
+      g.status AS game_status,g.home_score,g.away_score
+    FROM ${historyTable} h JOIN nfl_schedule_games s ON s.id=h.schedule_game_id
+    LEFT JOIN games g ON g.schedule_game_id=s.id
+    WHERE h.${historyKey}=? AND h.season=? ORDER BY h.week DESC,s.id,g.id`).bind(player.position === "DST" ? player.team_id : playerId, season));
+  if (!history.length) return json({ rows: [], seasonFantasyPoints: null });
+
+  const salaries = await all(db.prepare(`SELECT g.schedule_game_id,w.salary,s.name AS slate_name,s.id AS slate_id
+    FROM weekly_player_salaries w JOIN slates s ON s.id=w.slate_id
+    JOIN games g ON g.id=w.game_id
+    WHERE w.player_id=? AND s.season=? ORDER BY CASE WHEN s.name='Sunday afternoon' THEN 0 ELSE 1 END,s.id`).bind(playerId, season));
+  const salaryBySchedule = new Map();
+  for (const row of salaries) if (!salaryBySchedule.has(row.schedule_game_id)) salaryBySchedule.set(row.schedule_game_id, Number(row.salary));
+
+  const rows = [];
+  const seen = new Set();
+  for (const row of history) {
+    if (seen.has(row.schedule_game_id) || row.season !== season || row.season_type !== "regular" || row.schedule_status !== "final" ||
+        row.fantasy_points == null || !Number.isFinite(Number(row.fantasy_points))) continue;
+    const stats = readObject(row.stats);
+    const played = stats.game_played ?? readObject(row.source_row)["Game Played"];
+    if (played === false || played === "false" || played === 0) continue;
+    seen.add(row.schedule_game_id);
+    const team = canonicalTeamId(row.team_id);
+    const home = canonicalTeamId(row.home_team);
+    const away = canonicalTeamId(row.away_team);
+    const own = team === home ? Number(row.home_score) : team === away ? Number(row.away_score) : NaN;
+    const opponent = team === home ? Number(row.away_score) : team === away ? Number(row.home_score) : NaN;
+    let result = null;
+    let resultTone = null;
+    if (row.game_status === "final" && Number.isFinite(own) && Number.isFinite(opponent)) {
+      resultTone = own > opponent ? "win" : own < opponent ? "loss" : "tie";
+      result = `${resultTone === "win" ? "W" : resultTone === "loss" ? "L" : "T"} ${own}–${opponent}`;
+    }
+    rows.push({ gameId: row.schedule_game_id, week: Number(row.week), fantasyPoints: Number(row.fantasy_points),
+      salary: salaryBySchedule.get(row.schedule_game_id) ?? null, matchup: `${row.away_team} @ ${row.home_team}`,
+      result, resultTone, stats: gameLogStats(stats) });
+  }
+  rows.sort((left, right) => right.week - left.week || left.gameId.localeCompare(right.gameId));
+  return json({ rows, seasonFantasyPoints: rows.length ? rows.reduce((sum, row) => sum + row.fantasyPoints, 0) : null });
+}
 
 async function leagueScreen(db, league, user) {
   const [members, results, slates] = (await db.batch([
@@ -68,14 +154,16 @@ async function contest(db, league, user, parameters) {
   const pool = part === "live"
     ? (await all(db.prepare("SELECT w.player_id,w.game_id,g.id,g.kickoff,g.status,g.clock,g.home_score,g.away_score FROM weekly_player_salaries w JOIN games g ON g.id=w.game_id AND g.slate_id=w.slate_id WHERE w.slate_id=?").bind(slate.id))).map(({player_id,game_id,...games})=>({player_id,game_id,games}))
     : (await all(db.prepare(`SELECT w.player_id,w.game_id,w.salary,w.expected_fantasy_points,w.pricing_detail,p.name,p.position,p.team_id,p.injury_status,p.jersey_number,p.active,
+      (SELECT AVG(h.fantasy_points) FROM historical_player_game_stats h WHERE h.player_id=w.player_id AND h.season=? AND h.week<? AND h.fantasy_points IS NOT NULL) AS player_fppg,
+      (SELECT AVG(h.fantasy_points) FROM historical_team_game_stats h WHERE h.team_id=p.team_id AND h.season=? AND h.week<? AND h.fantasy_points IS NOT NULL) AS team_fppg,
       g.id,g.schedule_game_id,g.home_team,g.away_team,g.kickoff,g.status,g.clock,g.home_score,g.away_score
-      FROM weekly_player_salaries w JOIN nfl_players p ON p.id=w.player_id JOIN games g ON g.id=w.game_id AND g.slate_id=w.slate_id WHERE w.slate_id=?`).bind(slate.id))).map((r)=>{
-        const {player_id,game_id,salary,expected_fantasy_points,name,position,team_id,injury_status,jersey_number,active,pricing_detail,...games}=r;
+      FROM weekly_player_salaries w JOIN nfl_players p ON p.id=w.player_id JOIN games g ON g.id=w.game_id AND g.slate_id=w.slate_id WHERE w.slate_id=?`).bind(slate.season,slate.week,slate.season,slate.week,slate.id))).map((r)=>{
+        const {player_id,game_id,salary,expected_fantasy_points,name,position,team_id,injury_status,jersey_number,active,pricing_detail,player_fppg,team_fppg,...games}=r;
         const detail=readObject(pricing_detail);
         const confidence=detail.projection_confidence;
         const rank=detail.opponent_rank;
         return {player_id,game_id,salary,expected_fantasy_points,games,nfl_players:{name,position,team_id,injury_status,jersey_number,active:Boolean(active)},
-          current_season_fppg:null,opponent_rank:Number.isInteger(rank)&&rank>=1&&rank<=32?rank:null,
+          current_season_fppg:position==="DST"?team_fppg:player_fppg,opponent_rank:Number.isInteger(rank)&&rank>=1&&rank<=32?rank:null,
           projection_confidence:typeof confidence==="number"&&confidence>=0&&confidence<=1?confidence:null,
           projection_summary:typeof detail.projection_summary==="string"?detail.projection_summary.slice(0,180):null,current_availability:null};
       });
@@ -118,6 +206,7 @@ export async function originalUi(request,env,user,leagueId){
   if(request.method!=="GET") return json({error:"That action is currently unavailable."},405);
   if(path==="/original-ui/leagues") return json(await dashboard(db,league,user));
   if(path==="/original-ui/league") return json(await leagueScreen(db,league,user));
+  if(path==="/original-ui/player-profile") return await playerProfile(db,url.searchParams);
   if(path==="/original-ui/contest") return await contest(db,league,user,url.searchParams);
   return json({error:"Not found."},404);
 }
