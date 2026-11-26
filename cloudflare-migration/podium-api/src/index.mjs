@@ -1,7 +1,7 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
-const ROSTER = ["QB","RB","RB","WR","WR","WR","TE","FLEX","DST"];
+export const ROSTER = ["QB","RB","RB","WR","WR","WR","TE","FLEX","DST"];
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { ...JSON_HEADERS, ...headers } });
 
 function allowedOrigin(request, env) {
@@ -76,14 +76,14 @@ async function ensureProfile(db,user) {
   await db.prepare("INSERT OR IGNORE INTO profiles(id,display_name) VALUES(?,?)").bind(user.id,displayName).run();
 }
 
-async function lockSlate(db, slate) {
+export async function lockSlate(db, slate) {
   if (!slate || slate.status !== "upcoming" || epoch(slate.lock_at) > Date.now()) return slate?.status === "live";
   const schedule = await db.prepare("SELECT COUNT(*) AS game_count,MIN(kickoff) AS first_kickoff FROM games WHERE slate_id=?").bind(slate.id).first();
   if (!Number(schedule?.game_count) || Math.abs(epoch(schedule.first_kickoff)-epoch(slate.lock_at)) > 1_000) return false;
   const now = new Date().toISOString();
   await db.batch([
     db.prepare("UPDATE slate_players SET locked_at=? WHERE slate_id=? AND locked_at IS NULL").bind(now,slate.id),
-    db.prepare(`UPDATE lineups SET locked_at=? WHERE slate_id=? AND locked_at IS NULL AND submitted_at<?
+    db.prepare(`UPDATE lineups SET locked_at=? WHERE slate_id=? AND locked_at IS NULL AND julianday(submitted_at)<julianday(?)
       AND EXISTS(SELECT 1 FROM league_members m JOIN leagues l ON l.id=m.league_id JOIN slates s ON s.id=lineups.slate_id WHERE m.league_id=lineups.league_id AND m.user_id=lineups.user_id AND l.current_season=s.season)
       AND (SELECT COUNT(*)=9 AND SUM(salary_snapshot)<=50000 FROM lineup_players WHERE lineup_id=lineups.id)`).bind(now,slate.id,slate.lock_at),
     db.prepare(`INSERT OR IGNORE INTO weekly_point_distributions(league_id,slate_id,participant_count,scoring_percentage,maximum_scoring_positions,scoring_positions,tie_policy)
@@ -94,7 +94,7 @@ async function lockSlate(db, slate) {
     db.prepare(`INSERT OR IGNORE INTO weekly_participants(league_id,slate_id,user_id,lineup_id)
       SELECT lu.league_id,lu.slate_id,lu.user_id,lu.id FROM lineups lu JOIN leagues l ON l.id=lu.league_id JOIN slates s ON s.id=lu.slate_id
       WHERE lu.slate_id=? AND lu.locked_at IS NOT NULL AND l.current_season=s.season`).bind(slate.id),
-    db.prepare("UPDATE slates SET status='live' WHERE id=? AND status='upcoming' AND lock_at<=?").bind(slate.id,now),
+    db.prepare("UPDATE slates SET status='live' WHERE id=? AND status='upcoming' AND julianday(lock_at)<=julianday(?)").bind(slate.id,now),
   ]);
   const current = await db.prepare("SELECT status FROM slates WHERE id=?").bind(slate.id).first();
   return current?.status === "live";
@@ -130,7 +130,7 @@ async function getContest(db,leagueId,slateId,userId) {
   return { league,slate,games:games.results||[],players:players.results||[],lineups:visible };
 }
 
-async function submitLineup(request,env,user,leagueId) {
+export async function submitLineup(request,env,user,leagueId) {
   const input=await bodyJson(request);
   const slateId=String(input.slateId||"");
   const picks=input.playerIds;
@@ -141,13 +141,13 @@ async function submitLineup(request,env,user,leagueId) {
   const [league,slate,existing]=await Promise.all([
     db.prepare("SELECT current_season FROM leagues WHERE id=?").bind(leagueId).first(),
     db.prepare("SELECT id,season,status,lock_at,stats_version FROM slates WHERE id=?").bind(slateId).first(),
-    db.prepare("SELECT id,locked_at FROM lineups WHERE league_id=? AND slate_id=? AND user_id=?").bind(leagueId,slateId,user.id).first(),
+    db.prepare("SELECT id,locked_at,submitted_at FROM lineups WHERE league_id=? AND slate_id=? AND user_id=?").bind(leagueId,slateId,user.id).first(),
   ]);
   if(!league||!slate||league.current_season!==slate.season||!['upcoming','live'].includes(slate.status)) return fail("slate_locked",409,cors(request,env));
   if(slate.status==="upcoming"&&epoch(slate.lock_at)<=Date.now()&&!(await lockSlate(db,slate))) return fail("slate_schedule_unverified",409,cors(request,env));
   const slateNow=await db.prepare("SELECT id,season,status,lock_at,stats_version FROM slates WHERE id=?").bind(slateId).first();
   if(!slateNow||slateNow.status==="final") return fail("slate_locked",409,cors(request,env));
-  const unstarted=await db.prepare("SELECT COUNT(*) AS n FROM games WHERE slate_id=? AND kickoff>? AND status='upcoming'").bind(slateId,new Date().toISOString()).first();
+  const unstarted=await db.prepare("SELECT COUNT(*) AS n FROM games WHERE slate_id=? AND julianday(kickoff)>julianday('now') AND status='upcoming'").bind(slateId).first();
   if(!Number(unstarted?.n)) return fail("no_unstarted_games_remain",409,cors(request,env));
   const distribution=await db.prepare("SELECT finalized_at FROM weekly_point_distributions WHERE league_id=? AND slate_id=?").bind(leagueId,slateId).first();
   if(distribution?.finalized_at) return fail("contest_final",409,cors(request,env));
@@ -168,11 +168,39 @@ async function submitLineup(request,env,user,leagueId) {
     if(slot<1) continue;
     if((epoch(row.kickoff)<=Date.now()||row.game_status!=="upcoming")&&oldBySlot.get(slot)?.player_id!==row.id) return fail("player_game_started",409,cors(request,env));
   }
-  const freshRemaining=await db.prepare("SELECT COUNT(*) AS n FROM games WHERE slate_id=? AND kickoff>? AND status='upcoming'").bind(slateId,new Date().toISOString()).first();
+  const freshRemaining=await db.prepare("SELECT COUNT(*) AS n FROM games WHERE slate_id=? AND julianday(kickoff)>julianday('now') AND status='upcoming'").bind(slateId).first();
   if(!Number(freshRemaining?.n)) return fail("no_unstarted_games_remain",409,cors(request,env));
   const isLate=epoch(slateNow.lock_at)<=Date.now();
   const lineupId=existing?.id||newId();
+  const guardId=newId();
+  const proposed=picks.map((id,index)=>({id,slot:index+1,salary:byId.get(id).salary}));
   const statements=[
+    db.prepare(`WITH state AS (
+        SELECT s.id, s.lock_at, l.id AS league_id, m.user_id, lu.id AS lineup_id, lu.submitted_at
+        FROM slates s JOIN leagues l ON l.current_season=s.season JOIN league_members m ON m.league_id=l.id
+        LEFT JOIN lineups lu ON lu.league_id=l.id AND lu.slate_id=s.id AND lu.user_id=m.user_id
+        WHERE s.id=? AND l.id=? AND m.user_id=? AND s.status IN ('upcoming','live')
+      )
+      INSERT INTO podium_lineup_write_guards(id,allowed)
+      SELECT ?, EXISTS(
+        SELECT 1 FROM state s WHERE s.lineup_id IS ? AND s.submitted_at IS ?
+        AND (julianday(s.lock_at)<=julianday('now'))=?
+        AND EXISTS(SELECT 1 FROM games g WHERE g.slate_id=s.id AND g.status='upcoming' AND julianday(g.kickoff)>julianday('now'))
+        AND NOT EXISTS(SELECT 1 FROM weekly_point_distributions d WHERE d.league_id=s.league_id AND d.slate_id=s.id AND d.finalized_at IS NOT NULL)
+        AND 9=(SELECT COUNT(*) FROM json_each(?) j
+          JOIN weekly_player_salaries w ON w.slate_id=s.id AND w.player_id=json_extract(j.value,'$.id')
+          JOIN games g ON g.id=w.game_id AND g.slate_id=s.id
+          LEFT JOIN slate_players sp ON sp.slate_id=s.id AND sp.player_id=w.player_id
+          LEFT JOIN lineup_players lp ON lp.lineup_id=s.lineup_id AND lp.slot=json_extract(j.value,'$.slot')
+          LEFT JOIN weekly_player_salaries prev ON prev.slate_id=s.id AND prev.player_id=lp.player_id
+          LEFT JOIN games old_game ON old_game.id=prev.game_id
+          WHERE w.salary=json_extract(j.value,'$.salary') AND COALESCE(sp.available_for_game,1)=1
+            AND (lp.player_id=w.player_id OR (
+              g.status='upcoming' AND julianday(g.kickoff)>julianday('now')
+              AND (lp.player_id IS NULL OR (old_game.status='upcoming' AND julianday(old_game.kickoff)>julianday('now')))
+            ))
+        )
+      )`).bind(slateId,leagueId,user.id,guardId,existing?.id??null,existing?.submitted_at??null,Number(isLate),JSON.stringify(proposed)),
     db.prepare(`INSERT INTO lineups(id,league_id,slate_id,user_id,submitted_at,locked_at) VALUES(?,?,?,?,?,?)
       ON CONFLICT(league_id,slate_id,user_id) DO UPDATE SET submitted_at=excluded.submitted_at,locked_at=COALESCE(lineups.locked_at,excluded.locked_at)`)
       .bind(lineupId,leagueId,slateId,user.id,new Date().toISOString(),isLate?new Date().toISOString():null),
@@ -183,13 +211,19 @@ async function submitLineup(request,env,user,leagueId) {
     statements.push(db.prepare(`INSERT OR IGNORE INTO weekly_point_distributions(league_id,slate_id,participant_count,scoring_percentage,maximum_scoring_positions,scoring_positions,tie_policy)
       SELECT id,?,0,scoring_percentage,maximum_scoring_positions,0,tie_policy FROM leagues WHERE id=?`).bind(slateId,leagueId));
     statements.push(db.prepare("INSERT OR IGNORE INTO weekly_participants(league_id,slate_id,user_id,lineup_id) VALUES(?,?,?,?)").bind(leagueId,slateId,user.id,lineupId));
-    statements.push(db.prepare("UPDATE slates SET stats_version=stats_version+1 WHERE id=? AND changes()>0").bind(slateId));
+    statements.push(db.prepare("UPDATE slates SET stats_version=stats_version+1 WHERE id=?").bind(slateId));
     statements.push(db.prepare(`UPDATE weekly_point_distributions SET participant_count=(SELECT COUNT(*) FROM weekly_participants WHERE league_id=? AND slate_id=?),
       scoring_positions=MIN(maximum_scoring_positions,ROUND((SELECT COUNT(*) FROM weekly_participants WHERE league_id=? AND slate_id=?)*scoring_percentage))
       WHERE league_id=? AND slate_id=? AND finalized_at IS NULL`).bind(leagueId,slateId,leagueId,slateId,leagueId,slateId));
   }
   statements.push(db.prepare("INSERT INTO scoring_audit(league_id,slate_id,actor_id,action,detail) VALUES(?,?,?,?,?)").bind(leagueId,slateId,user.id,"lineup_submitted",JSON.stringify({lineup_id:lineupId,player_ids:picks,salary})));
-  await db.batch(statements);
+  statements.push(db.prepare("DELETE FROM podium_lineup_write_guards WHERE id=?").bind(guardId));
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    if (String(error?.message).includes("podium_lineup_write_allowed")) return fail("lineup_changed_during_validation",409,cors(request,env));
+    throw error;
+  }
   return json({ id:lineupId,salary,playerIds:picks },201,cors(request,env));
 }
 
