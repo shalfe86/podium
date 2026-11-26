@@ -1,3 +1,5 @@
+import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
+
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const ROSTER = ["QB","RB","RB","WR","WR","WR","TE","FLEX","DST"];
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { ...JSON_HEADERS, ...headers } });
@@ -286,11 +288,27 @@ export default {
       try {
         const migration=await env.PODIUM_DB.prepare("SELECT version,applied_at FROM podium_schema_migrations ORDER BY version DESC LIMIT 1").first();
         const tables=await env.PODIUM_DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'_cf_KV'").first();
-        return json({service:"podium-api",ok:true,auth:"supabase",database:"connected",schema:migration?.version||null,tableCount:tables?.n||0},200,h);
+        return json({service:"podium-api",ok:true,auth:env.PODIUM_AUTH_URL?"cloudflare":"supabase",database:"connected",schema:migration?.version||null,tableCount:tables?.n||0},200,h);
       } catch { return fail("database_unavailable",503,h); }
     }
     try {
-      const user=await authenticate(request,env);
+      let user;
+      if (env.PODIUM_AUTH_URL) {
+        if (!env.PODIUM_AUTH_SECRET) return fail("authentication_unavailable",503,h);
+        const origin = new URL(env.PODIUM_AUTH_URL).origin;
+        if (request.method !== "GET" && request.headers.get("origin") !== origin) {
+          return fail("forbidden",403,h);
+        }
+        const auth = createPodiumAuth(env.PODIUM_DB, {
+          baseURL: origin,
+          secret: env.PODIUM_AUTH_SECRET,
+        });
+        if (url.pathname.startsWith("/api/podium-auth/")) return await handlePodiumAuth(request,auth);
+        const session = await auth.api.getSession({ headers: request.headers });
+        user = session?.user;
+      } else {
+        user = await authenticate(request,env);
+      }
       if(!user) return fail("unauthorized",401,h);
       return await route(request,env,user);
     } catch (e) {

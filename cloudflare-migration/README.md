@@ -1,6 +1,6 @@
 # Podium Cloudflare pre-cutover implementation
 
-This branch contains staging-only Cloudflare D1 migrations, Workers, tests, and the repeatable Supabase-to-D1 importer. Supabase Auth remains the identity provider. The production Podium frontend and Supabase database remain unchanged.
+This branch contains staging Cloudflare D1 migrations, Workers, tests, and the repeatable Supabase-to-D1 importer. The deployed frontend still uses Supabase Auth. The Podium Worker can use D1-backed Better Auth when its staging authentication settings are configured.
 
 ## Staging resources
 
@@ -27,7 +27,22 @@ npm run migrate:copy
 
 The importer uses a PostgreSQL repeatable-read, read-only snapshot, upserts existing IDs, records per-table checkpoints, compares source/target hashes, and checks foreign keys. It is safe to resume with `--resume=<run-id>`. `--prune` is a separate destructive path and is not part of normal migration or cutover.
 
-At the latest recorded reconciliation, 32 of 33 hosted tables (64,462 rows) matched. `provider_fetches` remains outstanding: 3,399 records with large raw ESPN/provider payloads. The connected Supabase SQL interface does not provide a viable bulk transfer path for this archive; the importer needs a direct read-only PostgreSQL connection to finish it.
+On November 26, 2026, the source held 10,179 `provider_fetches` records and the D1 archive was empty. D1 also had 15 fewer lineups and 19 fewer weekly results than Supabase. Refresh all application tables from a new snapshot. Use a direct read-only PostgreSQL connection to transfer the raw ESPN/provider archive. Include the four Supabase Storage avatar objects in the final storage migration.
+
+## Account migration
+
+Apply `0005_podium_auth.sql` to the Podium D1 database before running the account importer. On a trusted runner, inject `SUPABASE_DB_URL`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `PODIUM_D1_DATABASE_ID` as secrets or deployment configuration. Use a TLS-verified PostgreSQL connection whose role can read the required Auth tables and profiles. A custom CA can be supplied through `SUPABASE_DB_CA_FILE`.
+
+```sh
+cd cloudflare-migration/podium-api
+npm ci
+node scripts/import-supabase-auth.mjs
+node scripts/import-supabase-auth.mjs --apply
+```
+
+The first invocation checks the source and destination without writing. The second copies user UUIDs, emails, email verification status, and compatible bcrypt password hashes over secure database connections. It reconciles every credential and checks profile links. It refuses account conflicts, unsupported sign-in methods, and imports into a destination with sessions. Reports contain aggregate counts. Each user creates a new session by signing in again after cutover.
+
+For staging sign-in, set the Worker variable `PODIUM_AUTH_URL` to the HTTPS origin that serves both the frontend and its same-origin auth paths, and set `PODIUM_AUTH_SECRET` as a Worker secret. The staging endpoints currently cover email/password sign-in, session checks, and sign-out. Before production, wire the frontend to those endpoints, complete sign-up and recovery with verified email delivery, and verify league access with imported UUIDs. Re-run the app-data and account reconciliation during the final write freeze.
 
 ## Local checks
 

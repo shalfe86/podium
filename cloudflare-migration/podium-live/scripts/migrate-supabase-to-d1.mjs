@@ -125,11 +125,11 @@ async function cloudflare(request) {
   return payload.result || [];
 }
 
-async function d1Rows(sql, params) {
+export async function d1Rows(sql, params) {
   return (await cloudflare(params ? { sql, params } : { sql }))[0]?.results || [];
 }
 
-async function runBatch(statements) {
+export async function runBatch(statements) {
   let batch = [];
   let byteSize = 0;
   const flush = async () => {
