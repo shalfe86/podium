@@ -1,0 +1,1 @@
+{"name":"podium-cloudflare-api","private":true,"type":"module","scripts":{"test":"node --test test/*.test.mjs"},"dependencies":{"bcryptjs":"3.0.3","better-auth":"1.7.28"},"devDependencies":{"pg":"8.23.1"}}

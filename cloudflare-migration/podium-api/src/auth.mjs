@@ -1,0 +1,77 @@
+import { betterAuth } from "better-auth";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { compare } from "bcryptjs";
+
+const legacyBcrypt = /^\$2[aby]\$10\$[./A-Za-z0-9]{53}$/;
+const authMethods = new Map([
+  ["/api/podium-auth/sign-in/email", "POST"],
+  ["/api/podium-auth/sign-out", "POST"],
+  ["/api/podium-auth/get-session", "GET"],
+]);
+
+export function isLegacyPasswordHash(hash) {
+  return legacyBcrypt.test(hash);
+}
+
+export async function verifyMigratedPassword({ hash, password }) {
+  if (isLegacyPasswordHash(hash)) return compare(password, hash);
+  return verifyPassword({ hash, password });
+}
+
+export async function handlePodiumAuth(request, auth) {
+  const route = new URL(request.url).pathname;
+  const method = authMethods.get(route);
+  if (method !== request.method) return new Response(null, { status: 404 });
+  const response = await auth.handler(request);
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-store");
+  if (!response.ok || !headers.get("content-type")?.includes("application/json")) {
+    return new Response(response.body, { status: response.status, headers });
+  }
+  const data = await response.json();
+  if (data) {
+    delete data.token;
+    if (data.session) delete data.session.token;
+  }
+  headers.delete("content-length");
+  return Response.json(data, { status: response.status, headers });
+}
+
+export function createPodiumAuth(database, { baseURL, secret, secureCookies = true }) {
+  return betterAuth({
+    appName: "Podium",
+    baseURL,
+    basePath: "/api/podium-auth",
+    secret,
+    database,
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      requireEmailVerification: true,
+      password: { hash: hashPassword, verify: verifyMigratedPassword },
+    },
+    session: {
+      modelName: "podium_auth_sessions",
+      expiresIn: 60 * 60 * 24 * 7,
+      cookieCache: { enabled: false },
+    },
+    advanced: {
+      useSecureCookies: secureCookies,
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      database: { generateId: "uuid" },
+    },
+    rateLimit: {
+      modelName: "podium_auth_rate_limits",
+      enabled: true,
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: { "/sign-in/email": { window: 60, max: 5 } },
+    },
+    logger: { disabled: true },
+    onAPIError: { onError: () => {} },
+    user: { modelName: "podium_auth_users" },
+    account: { modelName: "podium_auth_accounts" },
+    verification: { modelName: "podium_auth_verifications" },
+  });
+}

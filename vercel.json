@@ -15,42 +15,5 @@
       "path": "/api/cron/availability",
       "schedule": "0 12 * * 0,2,3,4,5,6"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    },
-    {
-      "source": "/auth",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    },
-    {
-      "source": "/leagues",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    },
-    {
-      "source": "/leagues/89c56077-ec56-4f7c-9fad-b028b4cc0792",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    },
-    {
-      "source": "/lineup",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    },
-    {
-      "source": "/standings",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    },
-    {
-      "source": "/history",
-      "destination": "https://podium-legends.halfenst-e68.workers.dev",
-      "permanent": false
-    }
   ]
 }

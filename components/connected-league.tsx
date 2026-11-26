@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { MemberAvatar } from '@/components/league/member-avatar';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { navigateLeagueQuery } from '@/lib/client/league-local-navigation';
-import { browserClient } from '@/lib/supabase/browser';
 import {
   Dialog,
   DialogContent,
@@ -606,10 +605,9 @@ function ConnectedLeagueView({
     if (mutationPending.current) return;
     mutationPending.current = true;
     setBusy(true);
-    void browserClient()
-      .auth.signOut()
-      .then(({ error }) => {
-        if (error) throw error;
+    void fetch('/api/auth/signout', { method: 'POST', body: '{}' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Unable to sign out.');
         router.push('/auth');
         router.refresh();
       })

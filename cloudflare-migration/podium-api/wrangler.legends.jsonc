@@ -1,0 +1,14 @@
+{
+  "name": "podium-legends",
+  "main": "src/legends-access.mjs",
+  "compatibility_date": "2026-05-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    { "binding": "PODIUM_DB", "database_name": "podium-live", "database_id": "48fd5a49-3654-4034-aa15-114bb9050071" }
+  ],
+  "vars": { "PODIUM_AUTH_URL": "https://podium-legends.halfenst-e68.workers.dev" }
+}
