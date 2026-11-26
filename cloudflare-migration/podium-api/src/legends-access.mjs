@@ -1,6 +1,7 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { syncLegends } from "./live-scoring.mjs";
+import { originalUi } from "./original-ui.mjs";
 
 const leagueId = "89c56077-ec56-4f7c-9fad-b028b4cc0792";
 const htmlEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -119,13 +120,15 @@ export default {
         return await handlePodiumAuth(request, auth);
       }
       const lineupWrite = request.method === "POST" && url.pathname === "/lineup";
-      if (!lineupWrite && (request.method !== "GET" || url.pathname !== "/")) return new Response(null, { status: 404 });
-      if (lineupWrite && request.headers.get("origin") !== url.origin) return Response.json({error:"forbidden"},{status:403});
+      const original = url.pathname.startsWith("/original-ui/");
+      if (!lineupWrite && !original && (request.method !== "GET" || url.pathname !== "/")) return new Response(null, { status: 404 });
+      if ((lineupWrite || original) && request.method !== "GET" && request.headers.get("origin") !== url.origin) return Response.json({error:"forbidden"},{status:403});
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session) {
-        if (lineupWrite) return Response.json({error:"sign_in_required"},{status:401});
+        if (lineupWrite || original) return Response.json({error:"Sign in to Podium."},{status:401});
         return page("Legends sign-in", '<h1>Legends</h1><p>Sign in with your existing Podium account to view the league.</p><section><form id="login"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">Sign in</button><p id="message" class="error" aria-live="polite"></p></form></section>');
       }
+      if (original) return await originalUi(request,env,session.user,leagueId);
       const db = env.PODIUM_DB;
       if (lineupWrite) return await submitLineup(request,env,session.user,leagueId);
       const member = await db.prepare("SELECT l.current_season FROM league_members m JOIN leagues l ON l.id=m.league_id WHERE m.league_id=? AND m.user_id=?").bind(leagueId, session.user.id).first();

@@ -1,6 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { browserClient } from '@/lib/supabase/browser';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRefreshResource } from '@/lib/client/use-refresh-resource';
 import type { SlateScoreboard } from '../live-score-ticker/ticker-model';
 import type { ContestResponse } from '@/lib/contracts/contest';
@@ -83,132 +82,30 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
   const loadContest = useCallback((force = false) => Promise.all([
     loadStableContest(force), loadLiveContest(force), loadContestAvailability(force), loadScoreboard(force),
   ]), [loadStableContest, loadLiveContest, loadContestAvailability, loadScoreboard]);
-  const [connection, setConnection] = useState('Connecting');
-  const stableContestRef = useRef(stableContest);
+  const [connection, setConnection] = useState('Checking every minute');
   useEffect(() => {
-    stableContestRef.current = stableContest;
-  }, [stableContest]);
-  useEffect(() => {
-    let alive = true;
-    let cleanupChannel = () => {};
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let refreshLeague = false;
-    let refreshWeek = false;
-    let refreshStable = false;
-    let refreshScores = false;
-    const scheduleRefresh = (league: boolean, week: boolean, stable = false, scores = false) => {
-      refreshLeague ||= league;
-      refreshWeek ||= week;
-      refreshStable ||= stable;
-      refreshScores ||= scores;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        if (!alive) return;
-        if (refreshLeague) void load();
-        if (refreshWeek) void loadLiveContest();
-        if (refreshStable) void loadStableContest();
-        if (refreshScores) void loadScoreboard();
-        refreshLeague = false;
-        refreshWeek = false;
-        refreshStable = false;
-        refreshScores = false;
-      }, 250);
-    };
     const refreshVisible = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine)
-        scheduleRefresh(true, true, false, !!scoreboardSlate);
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      void load();
+      void loadLiveContest();
+      if (scoreboardSlate) void loadScoreboard();
     };
     const offline = () => setConnection('Offline · showing last update');
     const online = () => {
-      setConnection('Reconnecting…');
+      setConnection('Checking every minute');
       refreshVisible();
     };
-    // Polling remains available even if realtime cannot initialize.
-    const timer = setInterval(refreshVisible, 60000);
+    const timer = setInterval(refreshVisible, 60_000);
     document.addEventListener('visibilitychange', refreshVisible);
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
-    try {
-      const db = browserClient();
-      let channel = db.channel(`league:${leagueId}:${slate}`).on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'weekly_results',
-          filter: `league_id=eq.${leagueId}`,
-        },
-        (payload) => {
-          const row = payload.new as { slate_id?: string };
-          scheduleRefresh(true, row.slate_id === slate || !row.slate_id);
-        },
-      );
-      if (slate) {
-        channel = channel.on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'games',
-            filter: `slate_id=eq.${slate}`,
-          },
-          (payload) => {
-            const row = payload.new as {
-              id?: string;
-              kickoff?: string | null;
-              home_team?: string | null;
-              away_team?: string | null;
-            };
-            const stable = stableContestRef.current;
-            const game = stable && matchesContestScope(stable.context, { leagueId, slateId: slate })
-              ? stable.games.find(item => item.gameId === row.id)
-              : undefined;
-            // Known kickoff/matchup corrections invalidate stable facts; score ticks do not.
-            const corrected = !!game && (
-              (row.kickoff !== undefined && row.kickoff !== game.kickoff) ||
-              (row.home_team !== undefined && row.home_team !== game.homeTeam) ||
-              (row.away_team !== undefined && row.away_team !== game.awayTeam)
-            );
-            scheduleRefresh(false, true, corrected);
-          },
-        );
-      }
-      // A distinct active slate shares this channel, debounce and fallback timer with selected history.
-      if (scoreboardSlate) channel = channel.on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'games', filter: `slate_id=eq.${scoreboardSlate}` },
-        () => scheduleRefresh(false, false, false, true),
-      );
-      channel.subscribe((status) => {
-        if (!alive) return;
-        setConnection(
-          !navigator.onLine
-            ? 'Offline · showing last update'
-            : status === 'SUBSCRIBED'
-              ? 'Connected'
-              : 'Reconnecting…',
-        );
-        if (status === 'SUBSCRIBED') scheduleRefresh(true, true, false, !!scoreboardSlate);
-      });
-      cleanupChannel = () => {
-        void db.removeChannel(channel);
-      };
-    } catch {
-      queueMicrotask(() => {
-        if (alive)
-          setConnection('Live updates unavailable · checking every minute');
-      });
-    }
     return () => {
-      alive = false;
       clearInterval(timer);
-      clearTimeout(refreshTimer);
       document.removeEventListener('visibilitychange', refreshVisible);
       window.removeEventListener('online', online);
       window.removeEventListener('offline', offline);
-      cleanupChannel();
     };
-  }, [leagueId, slate, scoreboardSlate, load, loadLiveContest, loadStableContest, loadScoreboard]);
+  }, [load, loadLiveContest, loadScoreboard, scoreboardSlate]);
   // Keep accepted part state available without exposing wrong-scope/viewer data.
   const resourceState = <T extends { context: ContestReadScope }>(
     data: T | null, error: string, refreshing: boolean,

@@ -1,17 +1,7 @@
 import 'server-only';
-import { userClient } from '@/lib/supabase/server';
+import { activePodiumSession } from '@/lib/server/podium-cloudflare';
 
 export async function primaryLeaguePath(view: string) {
-  const db = await userClient();
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) return '/auth';
-  const { data, error } = await db
-    .from('league_members')
-    .select('league_id')
-    .eq('user_id', auth.user.id)
-    .order('joined_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? `/leagues/${data.league_id}?view=${view}` : '/leagues';
+  if (!await activePodiumSession()) return '/auth';
+  return '/leagues/89c56077-ec56-4f7c-9fad-b028b4cc0792?view=' + encodeURIComponent(view);
 }
