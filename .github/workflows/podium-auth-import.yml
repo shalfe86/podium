@@ -1,0 +1,38 @@
+name: Import Podium accounts to Cloudflare staging
+on:
+  push:
+    branches: [cloudflare-auth-migration-20261126]
+    paths: [.github/podium-auth-import-request]
+permissions:
+  contents: read
+concurrency:
+  group: podium-staging-auth-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare-migration/podium-api
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Reconcile and import existing accounts
+        env:
+          SUPABASE_DB_URL: ${{ secrets.PODIUM_SUPABASE_DB_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PODIUM_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ee68ede839be63619911b41342332636
+          PODIUM_D1_DATABASE_ID: 48fd5a49-3654-4034-aa15-114bb9050071
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "The Podium database connection or D1 token needs to be configured in GitHub Actions secrets."
+            exit 1
+          fi
+          node scripts/import-supabase-auth.mjs
+          node scripts/import-supabase-auth.mjs --apply
