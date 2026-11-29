@@ -107,7 +107,10 @@ function editor(slate, pool, selectedPlayers) {
 
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(syncLegends(env.PODIUM_DB, leagueId));
+    ctx.waitUntil(syncLegends(env.PODIUM_DB, leagueId).catch((error) => {
+      console.error("podium_live_sync_failed", String(error));
+      throw error;
+    }));
   },
   async fetch(request, env) {
     const url = new URL(request.url);
