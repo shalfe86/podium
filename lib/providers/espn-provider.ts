@@ -88,7 +88,7 @@ function normalizeGame(mapping: EspnGameMapping, game: EspnGameState): Game {
 export class EspnProvider implements LiveSportsDataProvider {
   constructor(
     private store: EspnProviderStore,
-    private request: FetchLike = fetch,
+    private request: FetchLike = (input, init) => fetch(input, init),
     private baseUrl = ESPN_BASE,
   ) {}
 
@@ -110,9 +110,8 @@ export class EspnProvider implements LiveSportsDataProvider {
       const fetchedAt = new Date().toISOString();
       let response: Response;
       try {
-        response = await this.request(new URL(path, this.baseUrl), {
-          cache: 'no-store',
-          signal: AbortSignal.timeout(15_000),
+        response = await this.request(new URL(path, this.baseUrl).href, {
+          signal: AbortSignal.timeout(10_000),
           headers: { Accept: 'application/json' },
         });
       } catch (error) {
@@ -173,7 +172,9 @@ export class EspnProvider implements LiveSportsDataProvider {
 
   private async scoreboard(date: string) {
     const fetched = await this.getJson(
-      `scoreboard?dates=${date}&limit=100`,
+      date === easternDate(new Date().toISOString())
+        ? 'scoreboard?limit=100'
+        : `scoreboard?dates=${date}&limit=100`,
       'scoreboard',
       date,
     );
@@ -206,7 +207,7 @@ export class EspnProvider implements LiveSportsDataProvider {
 
   private async summary(mapping: EspnGameMapping): Promise<FetchedSummary> {
     const fetched = await this.getJson(
-      `summary?event=${encodeURIComponent(mapping.externalId)}`,
+      `summary?event=${encodeURIComponent(mapping.externalId)}&enable=plays,boxscore`,
       'game_summary',
       mapping.externalId,
     );
