@@ -88,7 +88,7 @@ export async function readEspnGameCenterSource(
     await Promise.allSettled([
       readJson(
         request,
-        `https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${eventId}`,
+        `https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${eventId}&enable=plays,boxscore`,
       ),
       readJson(request, `${eventPath}/status?lang=en&region=us`),
       readJson(request, `${eventPath}/situation?lang=en&region=us`),

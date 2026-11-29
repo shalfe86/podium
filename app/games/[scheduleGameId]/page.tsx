@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { GameCenterClient } from '@/components/game-center/game-center-client';
-import { requireUser } from '@/lib/supabase/server';
+import { headers } from 'next/headers';
+import { requestGameCenterContext } from '@/lib/server/game-center-cloudflare';
 import {
   gameCenterReturnHref,
   isCanonicalId,
@@ -24,18 +25,10 @@ export default async function Page({
   const { scheduleGameId: requestedId } = await params;
   const scheduleGameId = requestedId.toLowerCase();
   if (!isCanonicalId(scheduleGameId)) notFound();
-  const { db } = await requireUser().catch((error: unknown) => {
-    if (error instanceof Error && error.message === 'Sign in to continue')
-      redirect('/auth');
-    throw error;
-  });
-  const { data, error } = await db
-    .from('nfl_schedule_games')
-    .select('id')
-    .eq('id', scheduleGameId)
-    .maybeSingle();
-  if (error) throw new Error('Unable to look up this NFL game.');
-  if (!data) notFound();
+  const cookie = (await headers()).get('cookie');
+  const context = await requestGameCenterContext(scheduleGameId, cookie).catch(() => null);
+  if (context?.status === 401) redirect('/auth');
+  if (context?.status === 404) notFound();
   const query = await searchParams;
   return (
     <GameCenterClient

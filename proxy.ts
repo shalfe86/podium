@@ -23,9 +23,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/schedule/:path*',
-    '/games/:path*',
     '/profile/:path*',
     '/api/schedule/:path*',
-    '/api/games/:path*',
   ],
 };

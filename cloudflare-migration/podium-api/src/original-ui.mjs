@@ -189,6 +189,57 @@ async function contest(db, league, user, parameters) {
   return json(mapContestResponse({...live,availability,players:pool.map((row)=>({...row,current_availability:latestByPlayer.get(row.player_id)??null}))}));
 }
 
+async function gameCenterContext(db, scheduleGameId) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(scheduleGameId ?? "")) {
+    return json({ error: "Invalid NFL game identity." }, 400);
+  }
+
+  const schedule = await db.prepare(`
+    SELECT s.id,s.season,s.week,s.kickoff,s.status,s.home_team,s.away_team,
+      h.name AS home_name,h.abbreviation AS home_abbreviation,
+      a.name AS away_name,a.abbreviation AS away_abbreviation,
+      COALESCE(CASE WHEN s.provider='espn' THEN s.provider_id END,
+        (SELECT external_id FROM provider_schedule_games WHERE provider_id='espn'
+          AND schedule_game_id=s.id ORDER BY external_id LIMIT 1)) AS external_id,
+      (SELECT external_id FROM provider_teams WHERE provider_id='espn'
+        AND team_id=s.home_team ORDER BY external_id LIMIT 1) AS external_home,
+      (SELECT external_id FROM provider_teams WHERE provider_id='espn'
+        AND team_id=s.away_team ORDER BY external_id LIMIT 1) AS external_away
+    FROM nfl_schedule_games s JOIN nfl_teams h ON h.id=s.home_team
+    JOIN nfl_teams a ON a.id=s.away_team WHERE s.id=?
+  `).bind(scheduleGameId.toLowerCase()).first();
+  if (!schedule) return json({ error: "Game not found." }, 404);
+
+  const [game, roster] = await Promise.all([
+    db.prepare(`SELECT g.status,g.home_score,g.away_score,g.clock,s.last_synced_at
+      FROM games g JOIN slates s ON s.id=g.slate_id WHERE g.schedule_game_id=?
+      ORDER BY julianday(s.last_synced_at) DESC,g.id LIMIT 1`).bind(schedule.id).first(),
+    db.prepare(`SELECT p.id,p.position,COALESCE(pp.external_id,p.provider_id) AS externalId
+      FROM nfl_players p LEFT JOIN provider_players pp ON pp.player_id=p.id AND pp.provider_id='espn'
+      WHERE p.position<>'DST' AND (pp.external_id IS NOT NULL OR p.provider='espn')
+      AND (p.team_id IN (?,?) OR EXISTS (
+        SELECT 1 FROM historical_player_game_stats hs WHERE hs.schedule_game_id=? AND hs.player_id=p.id
+      ))`).bind(schedule.home_team,schedule.away_team,schedule.id).all(),
+  ]);
+  const home = { teamId: schedule.home_team, name: schedule.home_name,
+    abbreviation: schedule.home_abbreviation ?? schedule.home_team };
+  const away = { teamId: schedule.away_team, name: schedule.away_name,
+    abbreviation: schedule.away_abbreviation ?? schedule.away_team };
+  const status = schedule.status === "final" ? "final" : game?.status && game.status !== "upcoming"
+    ? game.status : schedule.status;
+  const identity = {
+    scheduleGameId: schedule.id, season: schedule.season, week: schedule.week,
+    kickoff: schedule.kickoff, status, home, away,
+    externalId: schedule.external_id, externalHomeTeamId: schedule.external_home,
+    externalAwayTeamId: schedule.external_away,
+  };
+  const storedGame = game && ["live","halftime","final"].includes(game.status) ? {
+    homeScore: game.home_score, awayScore: game.away_score,
+    clock: game.clock, observedAt: game.last_synced_at,
+  } : null;
+  return json({ identity, storedGame, roster: roster.results });
+}
+
 export async function originalUi(request,env,user,leagueId){
   const url = new URL(request.url);
   const db = env.PODIUM_DB;
@@ -206,6 +257,7 @@ export async function originalUi(request,env,user,leagueId){
   if(request.method!=="GET") return json({error:"That action is currently unavailable."},405);
   if(path==="/original-ui/leagues") return json(await dashboard(db,league,user));
   if(path==="/original-ui/league") return json(await leagueScreen(db,league,user));
+  if(path==="/original-ui/game-center") return await gameCenterContext(db,url.searchParams.get("game"));
   if(path==="/original-ui/player-profile") return await playerProfile(db,url.searchParams);
   if(path==="/original-ui/contest") return await contest(db,league,user,url.searchParams);
   return json({error:"Not found."},404);
