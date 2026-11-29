@@ -82,12 +82,14 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
   const loadContest = useCallback((force = false) => Promise.all([
     loadStableContest(force), loadLiveContest(force), loadContestAvailability(force), loadScoreboard(force),
   ]), [loadStableContest, loadLiveContest, loadContestAvailability, loadScoreboard]);
+  const shouldRefreshAvailability = Boolean(contestUrl) && scope.stableIsFinal !== true;
   const [connection, setConnection] = useState('Checking every minute');
   useEffect(() => {
     const refreshVisible = () => {
       if (document.visibilityState !== 'visible' || !navigator.onLine) return;
       void load();
       void loadLiveContest();
+      if (shouldRefreshAvailability) void loadContestAvailability();
       if (scoreboardSlate) void loadScoreboard();
     };
     const offline = () => setConnection('Offline · showing last update');
@@ -105,7 +107,7 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
       window.removeEventListener('online', online);
       window.removeEventListener('offline', offline);
     };
-  }, [load, loadLiveContest, loadScoreboard, scoreboardSlate]);
+  }, [load, loadLiveContest, loadContestAvailability, shouldRefreshAvailability, loadScoreboard, scoreboardSlate]);
   // Keep accepted part state available without exposing wrong-scope/viewer data.
   const resourceState = <T extends { context: ContestReadScope }>(
     data: T | null, error: string, refreshing: boolean,
