@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import { requireUser } from '@/lib/supabase/server';
-import { loadSchedule } from '@/lib/server/schedule-service';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { podiumRequest } from '@/lib/server/podium-cloudflare';
+import type { loadSchedule } from '@/lib/server/schedule-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,8 +28,15 @@ export default async function SchedulePage({
     weekValue <= 22
       ? weekValue
       : undefined;
-  const { db } = await requireUser();
-  const schedule = await loadSchedule(db, season, week);
+  const cookie = (await headers()).get('cookie');
+  const query = new URLSearchParams({ season: String(season) });
+  if (week !== undefined) query.set('week', String(week));
+  const response = await podiumRequest('/original-ui/schedule?' + query, {
+    headers: cookie ? { cookie } : undefined,
+  });
+  if (response.status === 401) redirect('/auth');
+  if (!response.ok) throw new Error('Unable to load the NFL schedule.');
+  const schedule: Awaited<ReturnType<typeof loadSchedule>> = await response.json();
 
   return (
     <main className="page" style={{ maxWidth: 1100 }}>

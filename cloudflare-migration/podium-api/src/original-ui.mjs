@@ -1,3 +1,4 @@
+import { loadCloudflareSchedule } from "./schedule.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { resolveDashboardLandingSlate, resolveLeagueLandingSlate } from "../../../lib/features/leagues/period-selection.ts";
 import { redactLineups } from "../../../lib/server/lineup-privacy.ts";
@@ -256,6 +257,7 @@ export async function originalUi(request,env,user,leagueId){
   }
   if(request.method!=="GET") return json({error:"That action is currently unavailable."},405);
   if(path==="/original-ui/leagues") return json(await dashboard(db,league,user));
+  if(path==="/original-ui/schedule") return loadCloudflareSchedule(db,url.searchParams);
   if(path==="/original-ui/league") return json(await leagueScreen(db,league,user));
   if(path==="/original-ui/game-center") return await gameCenterContext(db,url.searchParams.get("game"));
   if(path==="/original-ui/player-profile") return await playerProfile(db,url.searchParams);
