@@ -87,7 +87,7 @@ export async function lockSlate(db, slate) {
       AND EXISTS(SELECT 1 FROM league_members m JOIN leagues l ON l.id=m.league_id JOIN slates s ON s.id=lineups.slate_id WHERE m.league_id=lineups.league_id AND m.user_id=lineups.user_id AND l.current_season=s.season)
       AND (SELECT COUNT(*)=9 AND SUM(salary_snapshot)<=50000 FROM lineup_players WHERE lineup_id=lineups.id)`).bind(now,slate.id,slate.lock_at),
     db.prepare(`INSERT OR IGNORE INTO weekly_point_distributions(league_id,slate_id,participant_count,scoring_percentage,maximum_scoring_positions,scoring_positions,tie_policy)
-      SELECT l.id,s.id,COUNT(lu.id),l.scoring_percentage,l.maximum_scoring_positions,MIN(l.maximum_scoring_positions,ROUND(COUNT(lu.id)*l.scoring_percentage)),l.tie_policy
+      SELECT l.id,s.id,COUNT(lu.id),l.scoring_percentage,l.maximum_scoring_positions,MIN(COUNT(lu.id),l.maximum_scoring_positions,MAX(3,ROUND(COUNT(lu.id)*l.scoring_percentage))),l.tie_policy
       FROM slates s JOIN leagues l ON l.current_season=s.season
       LEFT JOIN lineups lu ON lu.league_id=l.id AND lu.slate_id=s.id AND lu.locked_at IS NOT NULL
       WHERE s.id=? GROUP BY l.id`).bind(slate.id),
@@ -213,7 +213,7 @@ export async function submitLineup(request,env,user,leagueId) {
     statements.push(db.prepare("INSERT OR IGNORE INTO weekly_participants(league_id,slate_id,user_id,lineup_id) VALUES(?,?,?,?)").bind(leagueId,slateId,user.id,lineupId));
     statements.push(db.prepare("UPDATE slates SET stats_version=stats_version+1 WHERE id=?").bind(slateId));
     statements.push(db.prepare(`UPDATE weekly_point_distributions SET participant_count=(SELECT COUNT(*) FROM weekly_participants WHERE league_id=? AND slate_id=?),
-      scoring_positions=MIN(maximum_scoring_positions,ROUND((SELECT COUNT(*) FROM weekly_participants WHERE league_id=? AND slate_id=?)*scoring_percentage))
+      scoring_positions=MIN(maximum_scoring_positions,(SELECT MIN(COUNT(*),MAX(3,ROUND(COUNT(*)*scoring_percentage))) FROM weekly_participants WHERE league_id=? AND slate_id=?))
       WHERE league_id=? AND slate_id=? AND finalized_at IS NULL`).bind(leagueId,slateId,leagueId,slateId,leagueId,slateId));
   }
   statements.push(db.prepare("INSERT INTO scoring_audit(league_id,slate_id,actor_id,action,detail) VALUES(?,?,?,?,?)").bind(leagueId,slateId,user.id,"lineup_submitted",JSON.stringify({lineup_id:lineupId,player_ids:picks,salary})));

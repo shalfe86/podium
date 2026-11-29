@@ -94,7 +94,7 @@ export function scoringPositions(
     maximum < 1
   )
     throw new Error('Invalid league scoring configuration');
-  return Math.min(maximum, Math.round(participants * percentage));
+  return Math.min(participants, maximum, Math.max(3, Math.round(participants * percentage)));
 }
 export function leaguePointEngine(
   participantCount: number,
