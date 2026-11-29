@@ -6,9 +6,10 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "triggers": { "crons": ["* * * * *"] },
+  "triggers": { "crons": ["* * * * *", "*/15 * * * *"] },
   "d1_databases": [
     { "binding": "PODIUM_DB", "database_name": "podium-live", "database_id": "48fd5a49-3654-4034-aa15-114bb9050071" }
   ],
+  "r2_buckets": [{ "binding": "PODIUM_AVATARS", "bucket_name": "podium-avatars" }],
   "vars": { "PODIUM_AUTH_URL": "https://podium-legends.halfenst-e68.workers.dev" }
 }

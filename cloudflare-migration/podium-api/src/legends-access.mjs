@@ -1,6 +1,7 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { syncLegends } from "./live-scoring.mjs";
+import { refreshLegendsAvailability } from "./availability.mjs";
 import { originalUi } from "./original-ui.mjs";
 
 const leagueId = "89c56077-ec56-4f7c-9fad-b028b4cc0792";
@@ -106,7 +107,14 @@ function editor(slate, pool, selectedPlayers) {
 }
 
 export default {
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    if (event.cron === "*/15 * * * *") {
+      ctx.waitUntil(refreshLegendsAvailability(env.PODIUM_DB, leagueId).catch((error) => {
+        console.error("podium_availability_refresh_failed", String(error));
+        throw error;
+      }));
+      return;
+    }
     ctx.waitUntil(syncLegends(env.PODIUM_DB, leagueId).catch((error) => {
       console.error("podium_live_sync_failed", String(error));
       throw error;
