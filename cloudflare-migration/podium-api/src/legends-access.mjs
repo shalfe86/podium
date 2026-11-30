@@ -1,5 +1,6 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
+import { publishNextCloudflareSlate } from "./publish.mjs";
 import { ingestCompletedGames } from "./history.mjs";
 import { fantasyScore } from "../../../lib/domain/scoring.ts";
 import { providerFor, syncLegends } from "./live-scoring.mjs";
@@ -110,6 +111,10 @@ function editor(slate, pool, selectedPlayers) {
 
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === "7,22,37,52 * * * *") {
+      ctx.waitUntil(publishNextCloudflareSlate(env.PODIUM_DB,leagueId));
+      return;
+    }
     if (event.cron === "*/5 * * * *") {
       ctx.waitUntil(ingestCompletedGames(env.PODIUM_DB,leagueId,providerFor,fantasyScore));
       return;
