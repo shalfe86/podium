@@ -263,7 +263,7 @@ export class EspnProvider implements LiveSportsDataProvider {
   // statistics()'s public contract and normal final-game exclusion unchanged.
   async statisticsForSync(
     gameIds: string[],
-    options: { includeFinal: boolean } = { includeFinal: false },
+    options: { includeFinal: boolean; skipScoreboard?: boolean } = { includeFinal: false },
   ) {
     if (!gameIds.length) return { games: [], players: [] };
     const mappings = await this.store.resolveGames(gameIds);
@@ -283,7 +283,7 @@ export class EspnProvider implements LiveSportsDataProvider {
     const dates = [
       ...new Set(activeMappings.map((mapping) => easternDate(mapping.kickoff))),
     ];
-    const scoreboards = await Promise.all(
+    const scoreboards = options.skipScoreboard ? [] : await Promise.all(
       dates.map((date) => this.scoreboard(date)),
     );
     const scoreboard = new Map(

@@ -14,7 +14,7 @@ export async function ingestCompletedGames(db, leagueId, providerFor, fantasySco
     .map(g => ({...g,provider:"espn",provider_id:g.event_id}));
   if (!mapped.length) return;
   const provider = providerFor(db,mapped);
-  const response = await provider.statisticsForSync(mapped.map(g => g.id),{includeFinal:true});
+  const response = await provider.statisticsForSync(mapped.map(g => g.id),{includeFinal:true,skipScoreboard:true});
   const players = new Map((await db.prepare(`SELECT id,position,team_id FROM nfl_players
     WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify([...new Set(response.players.map(p=>p.playerId))])).all())
     .results.map(p => [p.id,p]));
