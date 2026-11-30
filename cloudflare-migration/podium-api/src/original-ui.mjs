@@ -1,3 +1,4 @@
+import { manageLeague, joinLegends } from "./commissioner.mjs";
 import { profileRoute } from "./profile.mjs";
 import { loadCloudflareSchedule } from "./schedule.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
@@ -247,12 +248,14 @@ async function gameCenterContext(db, scheduleGameId) {
 export async function originalUi(request,env,user,leagueId){
   const url = new URL(request.url);
   const db = env.PODIUM_DB;
+  if(url.pathname==="/original-ui/leagues"&&request.method==="POST") return await joinLegends(request,db,user,leagueId);
   const league = await db.prepare(`SELECT l.id,l.name,l.commissioner_id,l.current_season,l.scoring_percentage,l.maximum_scoring_positions,m.role,m.joined_at
     FROM leagues l JOIN league_members m ON m.league_id=l.id WHERE l.id=? AND m.user_id=?`).bind(leagueId,user.id).first();
   if(!league) return json({error:"Legends membership is required."},403);
   const path=url.pathname;
   const requestedLeague=url.searchParams.get("league")??url.searchParams.get("id");
   if(requestedLeague&&requestedLeague!==leagueId) return json({error:"League not found."},404);
+  if(path==="/original-ui/commissioner") return await manageLeague(request,db,user,league);
   if(path==="/original-ui/profile"||path==="/original-ui/profile/avatar") return await profileRoute(request,env,user,leagueId);
   if(path==="/original-ui/lineups"&&request.method==="POST"){
     const input=await request.json();
