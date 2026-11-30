@@ -1,6 +1,8 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
-import { syncLegends } from "./live-scoring.mjs";
+import { ingestCompletedGames } from "./history.mjs";
+import { fantasyScore } from "../../../lib/domain/scoring.ts";
+import { providerFor, syncLegends } from "./live-scoring.mjs";
 import { refreshLegendsAvailability } from "./availability.mjs";
 import { originalUi } from "./original-ui.mjs";
 
@@ -108,6 +110,10 @@ function editor(slate, pool, selectedPlayers) {
 
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === "*/5 * * * *") {
+      ctx.waitUntil(ingestCompletedGames(env.PODIUM_DB,leagueId,providerFor,fantasyScore));
+      return;
+    }
     if (event.cron === "*/15 * * * *") {
       ctx.waitUntil(refreshLegendsAvailability(env.PODIUM_DB, leagueId).catch((error) => {
         console.error("podium_availability_refresh_failed", String(error));

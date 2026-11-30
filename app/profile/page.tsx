@@ -5,16 +5,27 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Camera, Check, UserRound } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { browserClient } from '@/lib/supabase/browser';
 import { PageHeader } from '@/components/ui/page-header';
 import { FeedbackState } from '@/components/ui/feedback-state';
 import {
   AVATAR_ACCEPT,
-  loadProfileSettings,
-  saveProfileSettings,
   validateAvatar,
 } from '@/lib/features/profile/profile-settings';
 import styles from './profile.module.css';
+
+async function readProfile<T>(init?: RequestInit): Promise<T> {
+  const response = await fetch('/api/profile', { ...init, cache: 'no-store' });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error ?? 'Profile service is unavailable.');
+  return payload;
+}
+
+function saveCloudflareProfile(name: string, photo: File | null) {
+  const body = new FormData();
+  body.set('name', name);
+  if (photo) body.set('photo', photo);
+  return readProfile<{ avatarPath: string | null; avatarUrl: string; avatarWarning?: string }>({ method: 'POST', body });
+}
 
 function ProfileReturnLink() {
   const searchParams = useSearchParams();
@@ -52,7 +63,7 @@ export default function Profile() {
   useEffect(() => {
     let active = true;
     Promise.resolve()
-      .then(() => loadProfileSettings(browserClient()))
+      .then(() => readProfile<{ name: string; email: string; avatar: string; avatarWarning?: string }>())
       .then((data) => {
         if (!active) return;
         setName(data.name);
@@ -90,6 +101,7 @@ export default function Profile() {
     setSaved(false);
     setMessage('');
     try {
+      if (file.size > 4_000_000) throw new Error('Choose a photo under 4 MB.');
       await validateAvatar(file);
       setPhoto(file);
       setPreview(URL.createObjectURL(file));
@@ -114,7 +126,7 @@ export default function Profile() {
     setSaved(false);
     setMessage('');
     try {
-      const result = await saveProfileSettings(browserClient(), name, photo);
+      const result = await saveCloudflareProfile(name, photo);
       if (result.avatarPath) setAvatar(result.avatarUrl ?? '');
       setPhoto(null);
       setPreview('');
@@ -206,7 +218,7 @@ export default function Profile() {
           </div>
           <div className={styles.photoDetails}>
             <h2 id="profile-photo-heading">Profile photo</h2>
-            <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 10 MB'}</p>
+            <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 4 MB'}</p>
             <div className={styles.photoControl}>
               <input
                 id="profile-avatar"

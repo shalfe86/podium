@@ -20,7 +20,7 @@ export function scoringEntries(picks, adjustments, distribution) {
   return leaguePointEngine(distribution.participant_count, Number(distribution.scoring_percentage), distribution.maximum_scoring_positions, ordered);
 }
 
-function providerFor(db, scheduledGames) {
+export function providerFor(db, scheduledGames) {
   async function mappings(sql, ids) {
     if (!ids.length) return new Map();
     const records = await all(db.prepare(sql).bind(JSON.stringify(ids)));

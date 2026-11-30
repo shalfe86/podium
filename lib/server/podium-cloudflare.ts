@@ -1,10 +1,10 @@
 import 'server-only';
 import { headers } from 'next/headers';
 
-const worker = 'https://podium-legends.halfenst-e68.workers.dev';
+export const podiumWorkerOrigin = 'https://podium-legends.halfenst-e68.workers.dev';
 
 export async function podiumRequest(path: string, init: RequestInit = {}) {
-  return fetch(new URL(path, worker), {
+  return fetch(new URL(path, podiumWorkerOrigin), {
     ...init, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
   });
 }
@@ -19,7 +19,7 @@ export async function forwardPodium(request: Request, path: string, signin = fal
   const cookie = request.headers.get('cookie');
   if (cookie) outbound.set('cookie', cookie);
   if (writes) {
-    outbound.set('origin', worker);
+    outbound.set('origin', podiumWorkerOrigin);
     outbound.set('content-type', 'application/json');
   }
   const body = writes ? await request.text() : undefined;

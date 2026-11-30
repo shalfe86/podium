@@ -1,3 +1,4 @@
+import { profileRoute } from "./profile.mjs";
 import { loadCloudflareSchedule } from "./schedule.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { resolveDashboardLandingSlate, resolveLeagueLandingSlate } from "../../../lib/features/leagues/period-selection.ts";
@@ -103,14 +104,16 @@ async function playerProfile(db, parameters) {
 
 async function leagueScreen(db, league, user) {
   const [members, results, slates] = (await db.batch([
-    db.prepare("SELECT m.user_id,m.role,p.display_name FROM league_members m JOIN profiles p ON p.id=m.user_id WHERE m.league_id=? ORDER BY m.joined_at").bind(league.id),
+    db.prepare("SELECT m.user_id,m.role,p.display_name,p.avatar_url FROM league_members m JOIN profiles p ON p.id=m.user_id WHERE m.league_id=? ORDER BY m.joined_at").bind(league.id),
     db.prepare(resultSql).bind(league.id),
     db.prepare(slatesSql).bind(league.current_season),
   ])).map((r) => r.results);
   const current = resolveLeagueLandingSlate(slateOrder(slates), Date.now());
   const lineupStatuses = current ? await all(db.prepare("SELECT user_id,submitted_at FROM lineups WHERE league_id=? AND slate_id=?").bind(league.id,current.slateId)) : [];
   return { userId:user.id,league,results:booleanResults(results),slates,activeSlateId:current?.slateId??null,lineupStatuses,
-    members:members.map(({user_id,role,display_name}) => ({user_id,role,profiles:{display_name,avatar_url:null},avatarSrc:null})) };
+    members:members.map(({user_id,role,display_name,avatar_url}) => ({user_id,role,
+      profiles:{display_name,avatar_url:avatar_url?.startsWith("r2/")?avatar_url:null},
+      avatarSrc:avatar_url?.startsWith("r2/")?"/api/profile/avatar?member="+encodeURIComponent(user_id)+"&v="+encodeURIComponent(avatar_url.split("/").at(-1)):null})) };
 }
 
 async function dashboard(db, league, user) {
@@ -250,6 +253,7 @@ export async function originalUi(request,env,user,leagueId){
   const path=url.pathname;
   const requestedLeague=url.searchParams.get("league")??url.searchParams.get("id");
   if(requestedLeague&&requestedLeague!==leagueId) return json({error:"League not found."},404);
+  if(path==="/original-ui/profile"||path==="/original-ui/profile/avatar") return await profileRoute(request,env,user,leagueId);
   if(path==="/original-ui/lineups"&&request.method==="POST"){
     const input=await request.json();
     if(input.leagueId!==leagueId) return json({error:"League not found."},404);
