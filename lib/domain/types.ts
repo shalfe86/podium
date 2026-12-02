@@ -93,6 +93,7 @@ export interface Player {
   availabilityStatus?: AvailabilityStatus | null;
   availabilityRawStatus?: string | null;
   availabilityPracticeSquad?: boolean;
+  hideFromPicker?: boolean;
   number: number;
   available?: boolean;
   stats: Stats;

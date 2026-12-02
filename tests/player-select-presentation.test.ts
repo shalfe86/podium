@@ -503,6 +503,10 @@ void test('display availability stays separate from authoritative selection elig
     { ...player('Unavailable'), available: false },
   ]).render({ reasonFor: () => 'Unavailable for this slate' });
   assert.ok(content(unavailable).includes('Unavailable'));
+  const outsidePool = harness([
+    { ...player('Outside pool'), available: false, hideFromPicker: true },
+  ]).render();
+  assert.ok(!content(outsidePool).includes('Outside pool'));
   assert.equal(
     button(unavailable, 'Add Unavailable: Unavailable for this slate').props
       .disabled,

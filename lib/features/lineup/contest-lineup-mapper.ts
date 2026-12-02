@@ -45,6 +45,7 @@ export function toLineupViewModel(
         availabilityRawStatus: player.currentAvailability?.injuryStatus ?? null,
         availabilityPracticeSquad: player.currentAvailability?.practiceSquad ?? false,
         number: player.jerseyNumber ?? 0,
+        ...(player.currentAvailability?.availableForGame === false ? { hideFromPicker: true } : {}),
         available: player.currentAvailability?.availableForGame === undefined
           ? player.active && (eligibility?.availableForGame ?? true)
           : player.currentAvailability.availableForGame ||

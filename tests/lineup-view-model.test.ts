@@ -154,6 +154,7 @@ void test('Cloudflare availability changes eligibility until a saved slot starts
   contest.games[0].kickoff = new Date(Date.now() + 60_000).toISOString();
   contest.players[0].currentAvailability!.availableForGame = false;
   assert.equal(toLineupViewModel(contest, context).players[0].available, false);
+  assert.equal(toLineupViewModel(contest, context).players[0].hideFromPicker, true);
   contest.players[0].currentAvailability!.availableForGame = true;
   contest.availability![0].availableForGame = false;
   assert.equal(toLineupViewModel(contest, context).players[0].available, true);
