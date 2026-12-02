@@ -112,7 +112,10 @@ function editor(slate, pool, selectedPlayers) {
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "7,22,37,52 * * * *") {
-      ctx.waitUntil(publishNextCloudflareSlate(env.PODIUM_DB,leagueId));
+      ctx.waitUntil(publishNextCloudflareSlate(env.PODIUM_DB, leagueId).catch((error) => {
+        console.error("podium_salary_publish_failed", String(error));
+        throw error;
+      }));
       return;
     }
     if (event.cron === "*/5 * * * *") {

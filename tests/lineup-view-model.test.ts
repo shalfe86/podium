@@ -148,3 +148,17 @@ void test('demo adapts its persisted practice roster and preserves all existing 
   model.roster.playerIds.push('local-change');
   assert.equal(JSON.stringify(state), before);
 });
+
+void test('Cloudflare availability changes eligibility until a saved slot starts', () => {
+  const contest = fixture();
+  contest.games[0].kickoff = new Date(Date.now() + 60_000).toISOString();
+  contest.players[0].currentAvailability!.availableForGame = false;
+  assert.equal(toLineupViewModel(contest, context).players[0].available, false);
+  assert.equal(toLineupViewModel(contest, context).players[0].hideFromPicker, true);
+  contest.players[0].currentAvailability!.availableForGame = true;
+  contest.availability![0].availableForGame = false;
+  assert.equal(toLineupViewModel(contest, context).players[0].available, true);
+  contest.players[0].currentAvailability!.availableForGame = false;
+  contest.games[0].status = 'live';
+  assert.equal(toLineupViewModel(contest, context).players[0].available, true);
+});

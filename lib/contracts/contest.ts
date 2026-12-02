@@ -28,12 +28,13 @@ export interface GameSummary {
   awayScore: number;
 }
 
-/** Latest display snapshot, not frozen submission eligibility. */
+/** Latest status and, when supplied, the Cloudflare lineup eligibility. */
 export interface CurrentPlayerAvailability {
   status: AvailabilityStatus;
   injuryStatus: string | null;
   capturedAt: string;
   practiceSquad: boolean;
+  availableForGame?: boolean;
 }
 
 export interface PlayerSummary {

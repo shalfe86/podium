@@ -57,7 +57,8 @@ export function validateLineupPicks(picks, byId, oldBySlot = new Map(), now = Da
     const old=oldBySlot.get(i+1);
     if(started && (!old||old.player_id!==row.player_id)) return { error:"player_game_started" };
     if(old && (epoch(old.kickoff)<=now||old.game_status!=="upcoming") && old.player_id!==picks[i]) return { error:"started_player_locked" };
-    if(row.available_for_game===0 || row.available_for_game===false) return { error:"player_unavailable" };
+    if (!started && (row.available_for_game === 0 || row.available_for_game === false))
+      return { error: "player_unavailable" };
     const expected=ROSTER[i];
     if(expected!=="FLEX"?row.position!==expected:!['RB','WR','TE'].includes(row.position)) return { error:"invalid_roster_position" };
     if(![row.home_team,row.away_team].includes(row.team_id)) return { error:"player_game_team_mismatch" };
@@ -194,7 +195,9 @@ export async function submitLineup(request,env,user,leagueId) {
           LEFT JOIN lineup_players lp ON lp.lineup_id=s.lineup_id AND lp.slot=json_extract(j.value,'$.slot')
           LEFT JOIN weekly_player_salaries prev ON prev.slate_id=s.id AND prev.player_id=lp.player_id
           LEFT JOIN games old_game ON old_game.id=prev.game_id
-          WHERE w.salary=json_extract(j.value,'$.salary') AND COALESCE(sp.available_for_game,1)=1
+          WHERE w.salary=json_extract(j.value,'$.salary')
+            AND (COALESCE(sp.available_for_game,1)=1 OR
+              (lp.player_id=w.player_id AND (g.status<>'upcoming' OR julianday(g.kickoff)<=julianday('now'))))
             AND (lp.player_id=w.player_id OR (
               g.status='upcoming' AND julianday(g.kickoff)>julianday('now')
               AND (lp.player_id IS NULL OR (old_game.status='upcoming' AND julianday(old_game.kickoff)>julianday('now')))

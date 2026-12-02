@@ -122,7 +122,7 @@ export async function loadSalaryQbRoles(input: {
       let capturedAt: string;
       try {
         const response = await fetch(source, {
-          cache: 'no-store', signal: AbortSignal.timeout(20_000),
+          headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12_000),
         });
         if (!response.ok) throw new Error(`http_${response.status}`);
         depthIds = quarterbackDepthIds(await response.json() as DepthChart,
