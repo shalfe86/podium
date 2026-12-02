@@ -1,5 +1,5 @@
 import type { ContestResponse } from '../../contracts/contest';
-import { ROSTER } from '../../domain/scoring';
+import { gameHasStarted, ROSTER } from '../../domain/scoring';
 import type { LineupContext, LineupViewModel } from './lineup-view-model';
 
 /** Projects already-safe contest values; no fetching or reveal decisions.
@@ -11,6 +11,8 @@ export function toLineupViewModel(
 ): LineupViewModel {
   const games = new Map(contest.games.map(game => [game.gameId, game]));
   const ownLineup = contest.lineups?.find(lineup => lineup.userId === contest.context.userId);
+  const savedIds = new Set(ownLineup?.slots.flatMap(slot =>
+    slot.visibility === 'visible' ? [slot.playerId] : []) ?? []);
   return {
     context: { ...context },
     roster: {
@@ -43,8 +45,10 @@ export function toLineupViewModel(
         availabilityRawStatus: player.currentAvailability?.injuryStatus ?? null,
         availabilityPracticeSquad: player.currentAvailability?.practiceSquad ?? false,
         number: player.jerseyNumber ?? 0,
-        // Exact existing interpretation; latest display status is not legality.
-        available: player.active && (eligibility?.availableForGame ?? true),
+        available: player.currentAvailability?.availableForGame === undefined
+          ? player.active && (eligibility?.availableForGame ?? true)
+          : player.currentAvailability.availableForGame ||
+            (savedIds.has(player.playerId) && gameHasStarted(game)),
         stats: contest.scores?.find(score => score.playerId === player.playerId)?.stats ?? {},
       };
     }),

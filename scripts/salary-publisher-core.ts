@@ -106,6 +106,7 @@ export async function publishCurrentSalarySlate(
   week: number,
   publish = true,
   refreshExisting = false,
+  verifiedAvailability?: readonly AvailabilityRow[],
 ) {
   if (!Number.isInteger(season) || season < 2000 || season > 2100)
     throw new Error('Pass a valid season, for example: 2026');
@@ -141,7 +142,7 @@ const [
     )
     .eq('season', season)
     .or(`week.eq.0,week.eq.${week}`),
-  db
+  verifiedAvailability ? Promise.resolve({ data: verifiedAvailability, error: null }) : db
     .from('player_availability_snapshots')
     .select('player_id,status,injury_status,metadata,available_for_game,captured_at')
     .eq('season', season)
@@ -533,6 +534,7 @@ for (const group of identityGroups.values()) {
     currentPoints.length >= 2 ? currentPoints : previousSeasonPoints,
   );
   const availability = latestAvailability.get(player.id);
+  if (verifiedAvailability && !availability) continue;
   const currentUsage = average(
     currentRows
       .map((row) => opportunity(player.position, row.stats ?? {}))
@@ -600,7 +602,7 @@ for (const group of identityGroups.values()) {
 
 const availableCandidates = candidates.filter((item) => item.available);
 const salaryHistory = await loadSalaryHistory(db, season, week, sourceCutoff, allPlayers);
-const salaryAvailability = await paged<AvailabilityRow>((from, to) => db
+const salaryAvailability = verifiedAvailability ?? await paged<AvailabilityRow>((from, to) => db
   .from('player_availability_snapshots')
   .select('player_id,status,injury_status,metadata,available_for_game,captured_at')
   .eq('season', season).eq('week', week).lte('captured_at', sourceCutoff)
@@ -633,14 +635,21 @@ for (const candidate of availableCandidates) {
     : -1;
   if (!current || score > currentScore) starterByTeam.set(candidate.player.team_id, candidate.player.id);
 }
+function projectionRole(candidate: Candidate) {
+  if (!verifiedAvailability || candidate.player.position !== 'QB')
+    return candidate.player.position === 'QB' &&
+      starterByTeam.get(candidate.player.team_id) !== candidate.player.id
+      ? 0.25 : candidate.roleMultiplier;
+  const role = qbRoles.get(candidate.player.id);
+  if (!candidate.available) return 0;
+  return (role?.status === 'verified_backup' ? 0.25
+    : role?.status === 'unknown' && starterByTeam.get(candidate.player.team_id) !== candidate.player.id
+      ? 0.25 : 1) * candidate.roleMultiplier;
+}
 const priced: PricedPlayer[] = [];
 const expectedByPlayer = new Map<string, number>();
 for (const candidate of candidates) {
-  const roleMultiplier =
-    candidate.player.position === 'QB' &&
-    starterByTeam.get(candidate.player.team_id) !== candidate.player.id
-      ? 0.25
-      : candidate.roleMultiplier;
+  const roleMultiplier = projectionRole(candidate);
   const expected = expectedPointsV1({
     baseProjection: candidate.projectionPpg,
     previousSeasonAverage: candidate.previousSeasonAverage,
@@ -666,6 +675,7 @@ const salaryInputs = new Map<string, {
   role: SalaryQbRole | null;
   rawValue: number;
   roleValue: number;
+  roleAdjustment: number;
   value: number;
   fallbackReasons: string[];
   diagnostics: typeof salaryHistory.diagnostics;
@@ -686,8 +696,17 @@ for (const candidate of candidates) {
   const samples = salaryHistory.opponentSamples(position, opponentTeam);
   const opponent = salaryV2Opponent({ position, ...samples });
   const role = position === 'QB' ? qbRoles.get(candidate.player.id) ?? null : null;
-  const rawValue = production.production;
-  const roleValue = Math.max(0, rawValue) * (role?.adjustment ?? 1);
+  const noTrackedProduction = !production.previousSeasonGames && !production.currentSeasonGames;
+  const rawValue = verifiedAvailability && noTrackedProduction && candidate.projectionPpg !== null
+    ? candidate.projectionPpg : production.production;
+  const roleAdjustment = verifiedAvailability
+    ? !candidate.available || (position !== 'DST' && noTrackedProduction &&
+          role?.status !== 'effective_starter' && !candidate.projectionPpg)
+      ? 0
+      : role?.status === 'verified_backup' ? role.adjustment
+        : role?.status === 'effective_starter' ? 1 : projectionRole(candidate)
+    : role?.adjustment ?? 1;
+  const roleValue = Math.max(0, rawValue) * roleAdjustment;
   const value = roleValue * (1 + opponent.opponentAdjustment);
   const fallbackReasons = [
     ...(production.previousSeasonGames === 0 ? ['no_prior_history'] : []),
@@ -707,7 +726,7 @@ for (const candidate of candidates) {
     Number(samples.priorOpponent.length === 0) +
     Number(samples.currentOpponent.length === 0);
   salaryInputs.set(candidate.player.id, {
-    production, opponent, role, rawValue, roleValue, value,
+    production, opponent, role, rawValue, roleValue, roleAdjustment, value,
     fallbackReasons, diagnostics,
   });
 }
@@ -715,18 +734,17 @@ const replacementByPosition = new Map<Position, ReturnType<typeof salaryV2Replac
 for (const position of ['QB', 'RB', 'WR', 'TE', 'DST'] as Position[]) {
   const peerValues = availableCandidates
     .filter((candidate) => candidate.player.position === position)
-    .filter((candidate) => salaryInputs.get(candidate.player.id)?.role?.status !== 'verified_backup')
+    .filter((candidate) => {
+      const input = salaryInputs.get(candidate.player.id);
+      return input?.role?.status !== 'verified_backup' && (!verifiedAvailability || (input?.roleAdjustment ?? 0) >= 0.75);
+    })
     .map((candidate) => salaryInputs.get(candidate.player.id)?.roleValue)
     .filter((value): value is number => value !== undefined);
   replacementByPosition.set(position, salaryV2Replacement(position, peerValues));
 }
 for (const candidate of candidates) {
-  const roleMultiplier =
-    candidate.player.position === 'QB' &&
-    starterByTeam.get(candidate.player.team_id) !== candidate.player.id
-      ? 0.25
-      : candidate.roleMultiplier;
-  const expected = expectedByPlayer.get(candidate.player.id);
+  const roleMultiplier = projectionRole(candidate);
+  const expected = expectedByPlayer.get(candidate.player.id) ?? (verifiedAvailability ? 0 : undefined);
   if (expected === undefined || expected < 0) continue;
   const input = salaryInputs.get(candidate.player.id)!;
   const replacement = replacementByPosition.get(candidate.player.position)!;
@@ -772,7 +790,8 @@ for (const candidate of candidates) {
     opponent_ratio: o.opponentRatio,
     opponent_adjustment: o.opponentAdjustment,
     role_status: input.role?.status ?? (candidate.player.position === 'QB' ? 'unknown' : 'not_applicable'),
-    role_adjustment: input.role?.adjustment ?? 1,
+    role_adjustment: input.roleAdjustment,
+    ...(verifiedAvailability ? { roster_verified: true } : {}),
     role_source: input.role?.source ?? null,
     role_captured_at: input.role?.capturedAt ?? null,
     role_depth_ids: input.role?.depthIds ?? [],

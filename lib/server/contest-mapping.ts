@@ -57,7 +57,7 @@ export interface ContestEligibilityRecord {
 }
 export interface CurrentAvailabilityRecord {
   status: AvailabilityStatus; injury_status: string | null;
-  captured_at: string; practice_squad: boolean;
+  captured_at: string; practice_squad: boolean; available_for_game?: boolean;
 }
 export interface EnrichedContestPlayer extends Omit<ContestPoolRecord, 'pricing_detail'> {
   current_season_fppg: number | null;
@@ -73,6 +73,7 @@ function mapAvailability(value: CurrentAvailabilityRecord): CurrentPlayerAvailab
     injuryStatus: value.injury_status,
     capturedAt: value.captured_at,
     practiceSquad: value.practice_squad,
+    ...(value.available_for_game === undefined ? {} : { availableForGame: value.available_for_game }),
   };
 }
 

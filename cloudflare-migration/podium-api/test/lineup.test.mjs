@@ -30,6 +30,8 @@ test("kickoff locks preserve an existing started slot and reject replacements",(
   map.set("qb",{...map.get("qb"),kickoff:"2026-11-08T18:00:00.000Z",game_status:"live"});
   const old=new Map([[1,{player_id:"qb",kickoff:"2026-11-08T18:00:00.000Z",game_status:"live"}]]);
   assert.equal(validateLineupPicks(ids,map,old,now).salary,50000);
+  map.get("qb").available_for_game = 0;
+  assert.equal(validateLineupPicks(ids,map,old,now).salary,50000);
   map.set("rb-new",{...map.get("rb1"),player_id:"rb-new",salary:6000});
   assert.equal(validateLineupPicks(["qb","rb-new",...ids.slice(2)],map,old,now).salary,50000);
   map.set("qb2",{...map.get("qb"),player_id:"qb2",kickoff:future,game_status:"upcoming"});

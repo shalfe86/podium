@@ -64,6 +64,7 @@ export function PlayerBrowser({
   const positionPlayers = useMemo(
     () =>
       players.filter((player) =>
+        player.available !== false &&
         !player.availabilityPracticeSquad &&
         !resolveAvailability(player.availabilityStatus, player.availabilityRawStatus).practiceSquad && (
         position === 'FLEX'

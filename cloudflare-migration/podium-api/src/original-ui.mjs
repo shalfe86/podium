@@ -151,10 +151,14 @@ async function contest(db, league, user, parameters) {
     const games=await all(db.prepare("SELECT id AS gameId,schedule_game_id AS scheduleGameId,home_team AS homeTeam,away_team AS awayTeam,kickoff,status,clock,home_score AS homeScore,away_score AS awayScore FROM games WHERE slate_id=? ORDER BY kickoff,id").bind(slate.id));
     return json({context,games});
   }
-  const availabilityRead = () => all(db.prepare(`SELECT player_id,status,injury_status,captured_at,metadata FROM (
+  const availabilityRead = () => all(db.prepare(`SELECT a.player_id,a.status,a.injury_status,a.captured_at,a.metadata,sp.available_for_game FROM (
     SELECT player_id,status,injury_status,captured_at,metadata,ROW_NUMBER() OVER(PARTITION BY player_id ORDER BY julianday(captured_at) DESC,id DESC) AS sequence
-    FROM player_availability_snapshots WHERE season=? AND week=?) WHERE sequence=1`).bind(slate.season,slate.week));
-  const latest = (rows) => new Map(rows.map((r) => [r.player_id,{...r,practice_squad:readObject(r.metadata).practice_squad===true}]));
+    FROM player_availability_snapshots WHERE season=? AND week=?) a
+    JOIN slate_players sp ON sp.slate_id=? AND sp.player_id=a.player_id WHERE a.sequence=1`).bind(slate.season,slate.week,slate.id));
+  const latest = (rows) => new Map(rows.map((r) => [r.player_id, {
+    ...r, practice_squad: readObject(r.metadata).practice_squad === true,
+    available_for_game: Boolean(r.available_for_game),
+  }]));
   if(part==="availability") return json(mapContestAvailability(context,latest(await availabilityRead())));
   const pool = part === "live"
     ? (await all(db.prepare("SELECT w.player_id,w.game_id,g.id,g.kickoff,g.status,g.clock,g.home_score,g.away_score FROM weekly_player_salaries w JOIN games g ON g.id=w.game_id AND g.slate_id=w.slate_id WHERE w.slate_id=?").bind(slate.id))).map(({player_id,game_id,...games})=>({player_id,game_id,games}))

@@ -1,3 +1,4 @@
+import { canonicalTeamId } from "../../../lib/domain/salary.ts";
 import { normalizeEspnAvailability, resolveAvailability } from "../../../lib/domain/availability.ts";
 
 const base = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
@@ -22,23 +23,13 @@ async function teamRoster(id) {
   }
 }
 
-export async function refreshLegendsAvailability(db, leagueId) {
-  const slate = await db.prepare(`SELECT s.id,s.season,s.week
-    FROM slates s JOIN leagues l ON l.current_season=s.season
-    WHERE l.id=? AND s.status IN ('live','upcoming')
-      AND EXISTS (SELECT 1 FROM weekly_player_salaries w WHERE w.slate_id=s.id)
-    ORDER BY CASE WHEN s.status='live' THEN 0 ELSE 1 END, s.week LIMIT 1`).bind(leagueId).first();
-  if (!slate) return;
-
-  const players = await all(db.prepare(`SELECT p.id,p.team_id,p.position,p.provider_id AS athlete_id,
-    (SELECT external_id FROM provider_teams WHERE provider_id='espn' AND team_id=p.team_id
-      ORDER BY external_id LIMIT 1) AS espn_team_id
-    FROM weekly_player_salaries w JOIN nfl_players p ON p.id=w.player_id WHERE w.slate_id=?`).bind(slate.id));
-  const teams = new Set(players.filter((p) => p.position !== "DST").map((p) => p.espn_team_id));
-  if (teams.has(null)) throw new Error("Missing ESPN team mapping");
+export async function readSlateAvailability(season, players, teamMappings) {
+  const mapping = new Map(teamMappings.map((team) => [canonicalTeamId(team.team_id), team.external_id]));
+  const teams = new Set(players.filter((p) => p.position !== "DST").map((p) => mapping.get(canonicalTeamId(p.team_id))));
+  if (teams.has(undefined)) throw new Error("Missing ESPN team mapping");
 
   const report = await readEspn("/injuries");
-  if (report.season?.year !== slate.season || report.season?.type !== 2 || !Array.isArray(report.injuries))
+  if (report.season?.year !== season || report.season?.type !== 2 || !Array.isArray(report.injuries))
     throw new Error("ESPN injury report is not for this regular season");
   const injuries = new Map();
   for (const team of report.injuries) {
@@ -67,37 +58,76 @@ export async function refreshLegendsAvailability(db, leagueId) {
     }));
   }
 
-  const rows = players.map((player) => {
-    const key = player.espn_team_id + ":" + player.athlete_id;
+  const capturedAt = new Date().toISOString();
+  return players.map((player) => {
+    const key = mapping.get(canonicalTeamId(player.team_id)) + ":" + player.provider_id;
     const athlete = athletes.get(key);
     const injury = injuries.get(key);
     const rosterRaw = athlete?.status?.name ?? athlete?.status?.type ?? null;
     const injuryRaw = injury?.status ?? injury?.type?.description ?? null;
-    const label = resolveAvailability(null, injuryRaw).label;
+    const rosterLabel = resolveAvailability(rosterRaw).label;
     const rosterState = normalizeEspnAvailability(athlete?.status?.type ?? rosterRaw ?? undefined);
     const injuryState = normalizeEspnAvailability(injuryRaw ?? undefined);
-    const designation = ["OUT","INACTIVE","DOUBTFUL","QUESTIONABLE","DAY-TO-DAY"].includes(label);
+    const onRoster = Boolean(athlete && athlete.position?.abbreviation === player.position);
     const state = player.position === "DST" ? { status: "active", available: true }
-      : designation ? injuryState
       : !rosterState.available ? rosterState
       : !injuryState.available ? injuryState
-      : athlete ? { status: "active", available: true } : { status: "unknown", available: true };
-    return { id: player.id, team: player.team_id, status: state.status,
-      injury: label === "ACTIVE" ? null : injuryRaw, available: Number(state.available),
-      updated: injury?.date && Number.isFinite(Date.parse(injury.date)) ? new Date(injury.date).toISOString() : null,
-      metadata: { source: "espn", cloudflare_refresh: true, roster_status: rosterRaw,
-        practice_squad: resolveAvailability(rosterRaw).practiceSquad, injury_detail: injury?.details ?? null } };
+      : !onRoster ? { status: "inactive", available: false }
+      : injuryState.status !== "unknown" ? injuryState
+      : rosterLabel === "DAY-TO-DAY" ? { status: "questionable", available: true }
+      : { status: "active", available: true };
+    return {
+      player_id: player.id, team_id: player.team_id, status: state.status,
+      injury_status: injuryRaw, available_for_game: state.available, captured_at: capturedAt,
+      provider_updated_at: injury?.date && Number.isFinite(Date.parse(injury.date))
+        ? new Date(injury.date).toISOString() : null,
+      metadata: { source: "espn", cloudflare_refresh: true, roster_verified: true,
+        on_roster: onRoster, roster_status: rosterRaw, practice_squad: rosterLabel === "PRACTICE SQUAD" },
+    };
   });
-  const now = new Date().toISOString();
+}
+
+export function availabilityStatements(db, slate, rows) {
   const statements = [];
   for (let start = 0; start < rows.length; start += 60) {
     statements.push(db.prepare(`INSERT INTO player_availability_snapshots (
       player_id,team_id,season,week,status,injury_status,available_for_game,provider_id,
       provider_updated_at,captured_at,metadata)
-      SELECT json_extract(value,'$.id'),json_extract(value,'$.team'),?,?,json_extract(value,'$.status'),
-        json_extract(value,'$.injury'),json_extract(value,'$.available'),'espn',
-        json_extract(value,'$.updated'),?,json_extract(value,'$.metadata') FROM json_each(?)`)
-      .bind(slate.season,slate.week,now,JSON.stringify(rows.slice(start,start+60))));
+      SELECT json_extract(value,'$.player_id'),json_extract(value,'$.team_id'),?,?,json_extract(value,'$.status'),
+        json_extract(value,'$.injury_status'),json_extract(value,'$.available_for_game'),'espn',
+        json_extract(value,'$.provider_updated_at'),json_extract(value,'$.captured_at'),json_extract(value,'$.metadata') FROM json_each(?) WHERE EXISTS(SELECT 1 FROM slates WHERE id=?)`)
+      .bind(slate.season,slate.week,JSON.stringify(rows.slice(start,start+60)),slate.id));
   }
-  if (statements.length) await db.batch(statements);
+  return statements;
+}
+
+export async function refreshLegendsAvailability(db, leagueId) {
+  const slates = await all(db.prepare(`SELECT s.id,s.season,s.week
+    FROM slates s JOIN leagues l ON l.current_season=s.season
+    WHERE l.id=? AND s.status IN ('live','upcoming')
+      AND EXISTS (SELECT 1 FROM games g WHERE g.slate_id=s.id AND g.status='upcoming'
+        AND julianday(g.kickoff)>julianday('now'))`).bind(leagueId));
+  for (const slate of slates) {
+    const players = await all(db.prepare(`SELECT p.id,p.team_id,p.position,p.provider_id
+      FROM weekly_player_salaries w JOIN nfl_players p ON p.id=w.player_id
+      JOIN games g ON g.id=w.game_id AND g.slate_id=w.slate_id
+      WHERE w.slate_id=? AND g.status='upcoming' AND julianday(g.kickoff)>julianday('now')`).bind(slate.id));
+    if (!players.length) continue;
+    const teams = await all(db.prepare("SELECT external_id,team_id FROM provider_teams WHERE provider_id='espn'"));
+    const observations = await readSlateAvailability(slate.season, players, teams);
+    const updates = availabilityStatements(db, slate, observations);
+    for (let start = 0; start < observations.length; start += 60) {
+      updates.push(db.prepare(`UPDATE slate_players AS sp
+        SET availability_status=json_extract(observation.value,'$.status'),
+          available_for_game=json_extract(observation.value,'$.available_for_game'),
+          catalog_snapshot_at=json_extract(observation.value,'$.captured_at')
+        FROM json_each(?) AS observation
+        WHERE sp.slate_id=? AND sp.player_id=json_extract(observation.value,'$.player_id')
+          AND julianday(sp.catalog_snapshot_at)<=julianday(json_extract(observation.value,'$.captured_at'))
+          AND EXISTS (SELECT 1 FROM games g WHERE g.id=sp.game_id AND g.slate_id=sp.slate_id
+            AND g.status='upcoming' AND julianday(g.kickoff)>julianday('now'))`)
+        .bind(JSON.stringify(observations.slice(start, start + 60)), slate.id));
+    }
+    await db.batch(updates);
+  }
 }
