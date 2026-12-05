@@ -5,7 +5,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { use3DCapability } from '@/components/motion/use-3d-capability';
 import styles from './podium-launch-intro.module.css';
 
-const INTRO_STORAGE_KEY = 'podium:launch-intro:v5';
+const INTRO_STORAGE_KEY = 'podium:launch-intro:v1';
 
 export function triggerPodiumIntroReplay() {
   if (typeof window !== 'undefined') {

@@ -6,6 +6,7 @@ import {
 } from 'next/font/google';
 import { MotionProvider } from '@/components/motion/motion-provider';
 import { PodiumLaunchIntro } from '@/components/intro/podium-launch-intro';
+import { getAppIconSet } from '@/lib/config/app-icon';
 import './globals.css';
 
 const fontDisplay = Barlow_Condensed({
@@ -37,7 +38,16 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const siteOrigin =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : 'http://localhost:3000');
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteOrigin),
   title: 'Podium — Sunday belongs to your league',
   description:
     'Your Sunday fantasy football command center. Build a lineup. Chase the lead. Own the season.',
@@ -53,6 +63,7 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const appIcons = getAppIconSet();
   return (
     <html
       lang="en"
@@ -63,6 +74,17 @@ export default function RootLayout({
           rel="manifest"
           href="/manifest.webmanifest"
           crossOrigin="use-credentials"
+        />
+        <link
+          rel="apple-touch-icon"
+          sizes="180x180"
+          href={appIcons.appleTouch}
+        />
+        <link
+          rel="icon"
+          href={appIcons.favicon32}
+          type="image/png"
+          sizes="32x32"
         />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="icon" href="/favicon.ico" sizes="any" />
