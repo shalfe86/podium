@@ -7,12 +7,19 @@
   padding: calc(16px + env(safe-area-inset-top)) 16px
     calc(24px + env(safe-area-inset-bottom));
   background:
-    radial-gradient(ellipse 90% 45% at 50% 95%, rgba(28, 56, 36, 0.22), transparent 65%),
-    radial-gradient(ellipse 75% 45% at 50% 5%, rgba(229, 184, 75, 0.14), transparent 62%),
+    radial-gradient(ellipse 90% 45% at 50% 95%, rgba(28, 56, 36, 0.2), transparent 65%),
+    radial-gradient(ellipse 75% 48% at 50% 6%, rgba(229, 184, 75, 0.14), transparent 62%),
     #050608;
   color: #f6f5f0;
   overflow: hidden;
   cursor: pointer;
+}
+
+.christmasOverlay {
+  background:
+    radial-gradient(ellipse 85% 42% at 50% 95%, rgba(120, 22, 34, 0.2), transparent 66%),
+    radial-gradient(ellipse 78% 48% at 50% 8%, rgba(160, 200, 240, 0.16), transparent 62%),
+    #05070b;
 }
 
 /* Harsh stadium tower floodlights */
@@ -24,15 +31,29 @@
     conic-gradient(
       from 156deg at 50% -6%,
       transparent 0deg,
-      rgba(255, 224, 140, 0.16) 9deg,
+      rgba(255, 224, 140, 0.15) 9deg,
       transparent 17deg,
-      rgba(255, 236, 175, 0.26) 24deg,
+      rgba(255, 236, 175, 0.24) 24deg,
       transparent 33deg,
-      rgba(255, 224, 140, 0.16) 44deg,
+      rgba(255, 224, 140, 0.15) 44deg,
       transparent 54deg
     );
   filter: blur(10px);
   pointer-events: none;
+}
+
+.christmasOverlay .floodlights {
+  background:
+    conic-gradient(
+      from 156deg at 50% -6%,
+      transparent 0deg,
+      rgba(190, 222, 255, 0.16) 9deg,
+      transparent 17deg,
+      rgba(255, 238, 195, 0.22) 24deg,
+      transparent 33deg,
+      rgba(190, 222, 255, 0.16) 44deg,
+      transparent 54deg
+    );
 }
 
 /* Chalked gridiron yard lines receding in 3D perspective */
@@ -68,8 +89,26 @@
       rgba(255, 255, 255, 0.014) 0 1px,
       transparent 1px 4px
     ),
-    radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.82) 100%);
+    radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.84) 100%);
   pointer-events: none;
+}
+
+/* Falling winter snowfield (Christmas theme) */
+.snowfield {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowflake {
+  position: absolute;
+  top: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle, #ffffff 35%, rgba(214, 232, 252, 0.65) 100%);
+  box-shadow: 0 0 8px rgba(210, 232, 255, 0.75);
+  will-change: transform, opacity;
 }
 
 .skipButton {
@@ -100,16 +139,16 @@
   will-change: transform;
 }
 
-/* 3-2-1 Forged Gridiron Podium Stage */
+/* 3-2-1 Battle-Forged Armor Podium Stage */
 .podiumStage {
   position: relative;
   width: min(100%, 380px);
-  height: clamp(220px, 38vh, 290px);
+  height: clamp(248px, 41vh, 322px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 1fr);
   align-items: end;
-  gap: clamp(8px, 2.4vw, 14px);
-  padding-inline: 12px;
+  gap: clamp(6px, 2vw, 12px);
+  padding-inline: 10px;
   padding-bottom: 8px;
 }
 
@@ -122,144 +161,256 @@
   height: 100%;
 }
 
+/* Battle-Worn Gunmetal Silver (#2) */
 .podium2 {
-  --h: 62%;
-  --cap-bg: linear-gradient(90deg, #4b5563, #e5edf5 48%, #475261);
-  --metal-bg:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.03) 0 2px,
-      transparent 2px 6px
-    ),
-    linear-gradient(
-      90deg,
-      #14181e 0%,
-      #424d5c 18%,
-      #aebac9 38%,
-      #6a7687 58%,
-      #272f3b 86%,
-      #0e1116 100%
-    );
-  --border-metal: #8a99ad;
-  --num-grad: linear-gradient(180deg, #ffffff 0%, #c8d3e0 55%, #5c6878 100%);
+  --h: 58%;
+  --cap-top: linear-gradient(180deg, #dde5ee 0%, #99a5b5 55%, #556070 100%);
+  --cap-face: linear-gradient(90deg, #323944 0%, #8b97a8 22%, #cfd8e3 50%, #7d8999 78%, #282e38 100%);
+  --outer-frame: linear-gradient(
+    90deg,
+    #1c2129 0%,
+    #525d6c 14%,
+    #8894a6 34%,
+    #5f6a7a 66%,
+    #353d49 88%,
+    #161a20 100%
+  );
+  --hammered-bg:
+    radial-gradient(circle at 26% 24%, rgba(255, 255, 255, 0.24) 0 10%, transparent 22%),
+    radial-gradient(circle at 68% 36%, rgba(0, 0, 0, 0.26) 0 11%, transparent 24%),
+    radial-gradient(circle at 38% 58%, rgba(255, 255, 255, 0.16) 0 12%, transparent 26%),
+    radial-gradient(circle at 72% 74%, rgba(0, 0, 0, 0.28) 0 12%, transparent 26%),
+    radial-gradient(circle at 22% 82%, rgba(255, 255, 255, 0.14) 0 10%, transparent 22%),
+    linear-gradient(165deg, #98a4b5 0%, #5b6675 48%, #2a313b 100%);
+  --border-metal: #95a4b8;
+  --bolt-bg: radial-gradient(circle at 32% 30%, #edf3fa 0%, #788596 58%, #232830 100%);
+  --num-grad: linear-gradient(180deg, #ffffff 0%, #d3dde8 52%, #596575 100%);
   --impact-color: #dce9f7;
 }
 
+/* Battle-Forged 24K Gold (#1) */
 .podium1 {
-  --h: 86%;
-  --cap-bg: linear-gradient(90deg, #734c0b, #ffe799 50%, #6b4508);
-  --metal-bg:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 240, 180, 0.045) 0 2px,
-      transparent 2px 6px
-    ),
-    linear-gradient(
-      90deg,
-      #221503 0%,
-      #805610 16%,
-      #e6b647 38%,
-      #b8821b 58%,
-      #593a08 86%,
-      #1c1102 100%
-    );
-  --border-metal: #e5b84b;
-  --num-grad: linear-gradient(180deg, #fffbe6 0%, #f7d06a 52%, #8c5c0c 100%);
+  --h: 76%;
+  --cap-top: linear-gradient(180deg, #fff5be 0%, #e5b33d 55%, #8a5b0c 100%);
+  --cap-face: linear-gradient(90deg, #5c3a06 0%, #c89122 22%, #ffe899 50%, #bd841a 78%, #472b04 100%);
+  --outer-frame: linear-gradient(
+    90deg,
+    #2e1c03 0%,
+    #8c5e11 14%,
+    #dfad3b 36%,
+    #a87416 66%,
+    #634008 88%,
+    #241502 100%
+  );
+  --hammered-bg:
+    radial-gradient(circle at 34% 28%, rgba(255, 250, 210, 0.36) 0 14%, transparent 30%),
+    radial-gradient(circle at 70% 44%, rgba(64, 36, 2, 0.28) 0 12%, transparent 26%),
+    radial-gradient(circle at 30% 66%, rgba(255, 240, 175, 0.2) 0 12%, transparent 28%),
+    radial-gradient(circle at 66% 78%, rgba(56, 32, 2, 0.32) 0 14%, transparent 28%),
+    linear-gradient(165deg, #f3c857 0%, #b57e19 52%, #523405 100%);
+  --border-metal: #ecc154;
+  --bolt-bg: radial-gradient(circle at 32% 30%, #fff7c7 0%, #c98e20 58%, #3d2403 100%);
+  --num-grad: linear-gradient(180deg, #fffbe8 0%, #f8d26c 50%, #865709 100%);
   --impact-color: #ffd76a;
 }
 
+/* Hammered Dark Weathered Bronze (#3) */
 .podium3 {
-  --h: 50%;
-  --cap-bg: linear-gradient(90deg, #4d2612, #f2ba94 48%, #47210e);
-  --metal-bg:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 220, 190, 0.035) 0 2px,
-      transparent 2px 6px
-    ),
-    linear-gradient(
-      90deg,
-      #1c0d06 0%,
-      #63351b 18%,
-      #c9855a 38%,
-      #8c502c 58%,
-      #3d1d0d 86%,
-      #140904 100%
-    );
-  --border-metal: #b87349;
-  --num-grad: linear-gradient(180deg, #fff0e3 0%, #e09e75 55%, #6e391b 100%);
+  --h: 48%;
+  --cap-top: linear-gradient(180deg, #d7b198 0%, #8c5c40 55%, #4a2a19 100%);
+  --cap-face: linear-gradient(90deg, #2b160c 0%, #7d4d34 22%, #bf8b6d 50%, #6e422b 78%, #211008 100%);
+  --outer-frame: linear-gradient(
+    90deg,
+    #1c0e07 0%,
+    #573320 14%,
+    #8f5d42 36%,
+    #5c3723 66%,
+    #361d11 88%,
+    #140904 100%
+  );
+  --hammered-bg:
+    radial-gradient(circle at 28% 26%, rgba(255, 224, 198, 0.2) 0 10%, transparent 24%),
+    radial-gradient(circle at 68% 40%, rgba(16, 6, 2, 0.32) 0 12%, transparent 26%),
+    radial-gradient(circle at 36% 64%, rgba(240, 196, 162, 0.16) 0 12%, transparent 26%),
+    radial-gradient(circle at 72% 76%, rgba(18, 8, 3, 0.34) 0 12%, transparent 26%),
+    linear-gradient(165deg, #8f5c41 0%, #573320 50%, #241209 100%);
+  --border-metal: #a56e50;
+  --bolt-bg: radial-gradient(circle at 32% 30%, #e8c3aa 0%, #825036 58%, #261209 100%);
+  --num-grad: linear-gradient(180deg, #fff1e5 0%, #dea07a 52%, #68361a 100%);
   --impact-color: #f0ab7d;
 }
 
 .crownWrap {
   margin-bottom: 6px;
-  z-index: 4;
+  z-index: 6;
 }
 
 .crown {
-  width: clamp(40px, 10.5vw, 54px);
+  width: clamp(66px, 18vw, 94px);
   height: auto;
   filter:
-    drop-shadow(0 0 8px rgba(229, 184, 75, 0.85))
-    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.9));
+    drop-shadow(0 0 10px rgba(229, 184, 75, 0.65))
+    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.92));
 }
 
-/* Rugged Chamfered Armor Monolith */
+.santaHatWrap {
+  margin-bottom: -16px;
+  margin-left: 14px;
+  z-index: 7;
+}
+
+.santaHat {
+  width: clamp(92px, 25vw, 132px);
+  height: auto;
+  filter:
+    drop-shadow(0 0 12px rgba(220, 236, 255, 0.28))
+    drop-shadow(0 10px 16px rgba(0, 0, 0, 0.92));
+}
+
+/* Battle-Forged Armored Pedestal Monolith */
 .monolith {
   position: relative;
   z-index: 2;
   width: 100%;
   height: var(--h);
   transform-origin: center bottom;
-  background: var(--metal-bg);
-  border: 1.5px solid var(--border-metal);
-  border-bottom: 0;
-  clip-path: polygon(
-    10% 0%,
-    90% 0%,
-    100% 7%,
-    100% 100%,
-    0% 100%,
-    0% 7%
-  );
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.25),
-    inset 0 -22px 30px rgba(0, 0, 0, 0.72),
-    0 20px 36px rgba(0, 0, 0, 0.95);
   display: flex;
   flex-direction: column;
   align-items: center;
-  overflow: hidden;
   will-change: transform, opacity;
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.95));
 }
 
+/* Snow drift + jagged icicles hanging over the top armor cap (Christmas theme) */
+.snowCap {
+  position: absolute;
+  top: -7px;
+  left: -5%;
+  width: 110%;
+  height: 36px;
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.72));
+}
+
+/* Heavy Octagonal Beveled Armor Cap */
 .armorCap {
-  width: 100%;
-  height: 11px;
-  background: var(--cap-bg);
-  border-bottom: 2px solid rgba(0, 0, 0, 0.7);
+  position: relative;
+  z-index: 3;
+  width: 106%;
+  height: 20px;
   flex-shrink: 0;
+  background: var(--cap-face);
+  border: 1.5px solid var(--border-metal);
+  clip-path: polygon(
+    7% 0%,
+    93% 0%,
+    100% 34%,
+    100% 100%,
+    0% 100%,
+    0% 34%
+  );
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 5px 8px rgba(0, 0, 0, 0.85);
 }
 
-.rivetRow {
-  width: 82%;
+.capBevelTop {
+  position: absolute;
+  inset: 0 4% auto;
+  height: 7px;
+  background: var(--cap-top);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.45);
+}
+
+/* Small battle-worn notch on cap edge */
+.capNotch {
+  position: absolute;
+  right: 22%;
+  top: 5px;
+  width: 7px;
+  height: 6px;
+  background: rgba(12, 10, 8, 0.65);
+  clip-path: polygon(0 0, 100% 0, 55% 100%);
+}
+
+/* Outer Armored Pillar Body with Recessed Hammered Panel & 4 Corner Rivets */
+.armorBody {
+  position: relative;
+  flex: 1;
+  width: 96%;
+  background: var(--outer-frame);
+  border-inline: 1.5px solid var(--border-metal);
+  border-top: 2px solid rgba(0, 0, 0, 0.85);
+  box-shadow:
+    inset 0 6px 10px rgba(0, 0, 0, 0.75),
+    inset 0 -18px 24px rgba(0, 0, 0, 0.78);
+  padding: 12px 9px 12px;
   display: flex;
-  justify-content: space-between;
-  margin-top: 7px;
+  overflow: hidden;
 }
 
-.rivetRow i {
-  width: 5px;
-  height: 5px;
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.45);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+/* 4 Heavy Forged Corner Rivets / Bolts */
+.bolt {
+  position: absolute;
+  z-index: 4;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bolt-bg);
+  border: 1px solid rgba(0, 0, 0, 0.78);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+
+.boltTL {
+  top: 6px;
+  left: 6px;
+}
+
+.boltTR {
+  top: 6px;
+  right: 6px;
+}
+
+.boltBL {
+  bottom: 6px;
+  left: 6px;
+}
+
+.boltBR {
+  bottom: 6px;
+  right: 6px;
+}
+
+/* Recessed Hammered-Metal Inner Plate with Notched Corner Bevels */
+.hammeredPanel {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: var(--hammered-bg);
+  border: 1.5px solid rgba(0, 0, 0, 0.78);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.82),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  clip-path: polygon(
+    10px 0%,
+    calc(100% - 10px) 0%,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0% calc(100% - 10px),
+    0% 10px
+  );
 }
 
 .numeral {
-  margin-top: 4px;
   font-family: var(--font-display), sans-serif;
-  font-size: clamp(2.8rem, 11vw, 4rem);
+  font-size: clamp(2.5rem, 10vw, 3.8rem);
   font-weight: 800;
   line-height: 0.9;
   background: var(--num-grad);
@@ -267,27 +418,12 @@
   background-clip: text;
   color: transparent;
   filter:
-    drop-shadow(0 2px 0 rgba(0, 0, 0, 0.85))
-    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
+    drop-shadow(0 2px 0 rgba(0, 0, 0, 0.9))
+    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.8));
 }
 
 .podium1 .numeral {
-  font-size: clamp(3.3rem, 13vw, 4.7rem);
-}
-
-.treadLines {
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: 12px;
-  height: 18px;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.45) 0 2px,
-    rgba(255, 255, 255, 0.08) 2px 4px,
-    transparent 4px 7px
-  );
-  pointer-events: none;
+  font-size: clamp(3.1rem, 12.5vw, 4.5rem);
 }
 
 /* Sharp Horizontal Ground Impact Fracture Flash (zero circle sitting beforehand) */
@@ -343,7 +479,7 @@
 /* Rugged Wordmark SLAM + Light Flash Across */
 .wordmarkStage {
   position: relative;
-  margin-top: 22px;
+  margin-top: 20px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -465,7 +601,7 @@
 }
 
 .enterPrompt {
-  margin-top: 26px;
+  margin-top: 24px;
   padding: 7px 16px;
   border-radius: 4px;
   border: 1px solid rgba(229, 184, 75, 0.35);
@@ -480,6 +616,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .floodlights,
+  .snowfield,
   .lightFlashBeam,
   .anamorphicFlash,
   .impactStreak,

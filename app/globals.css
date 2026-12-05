@@ -95,6 +95,14 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
+html[data-podium-intro='pending'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: #050608;
+  pointer-events: none;
+}
 button,
 a,
 input,

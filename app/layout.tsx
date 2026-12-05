@@ -70,6 +70,11 @@ export default function RootLayout({
       className={`dark ${fontDisplay.variable} ${fontSans.variable} ${fontMono.variable}`}
     >
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(!sessionStorage.getItem('podium:launch-intro:v1')){document.documentElement.dataset.podiumIntro='pending';}}catch(e){}`,
+          }}
+        />
         <link
           rel="manifest"
           href="/manifest.webmanifest"
