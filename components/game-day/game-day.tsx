@@ -1,7 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { m } from 'motion/react';
 import { MemberAvatar } from '@/components/league/member-avatar';
+import { AnimatedNumber } from '@/components/motion/animated-number';
+import { ScrollHeroStage, ScrollReveal } from '@/components/motion/scroll-motion';
 import { usePregameStatus } from './use-pregame-status';
 import { gameCenterHref } from '@/lib/features/game-center/game-center-navigation';
 import type { GameSummary } from '@/lib/contracts/contest';
@@ -52,13 +55,16 @@ function gameStatus(game: GameSummary) {
 function FantasyDelta({ value }: { value: number | null | undefined }) {
   if (value == null || value === 0) return null;
   return (
-    <span
+    <m.span
+      initial={{ opacity: 0, y: 6, scale: 0.86 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 460, damping: 24 }}
       className={`${styles.delta} ${value > 0 ? styles.positive : styles.negative}`}
       aria-hidden="true"
     >
       {value > 0 ? '+' : '−'}
       {Math.abs(value).toFixed(2)}
-    </span>
+    </m.span>
   );
 }
 
@@ -90,7 +96,9 @@ function Leaderboard({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr
+          <m.tr
+            layout="position"
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
             key={row.userId}
             className={row.viewer ? styles.viewerRow : undefined}
           >
@@ -137,7 +145,7 @@ function Leaderboard({
               {row.leaguePoints}
               <small>{row.provisional ? 'Provisional' : 'Final'}</small>
             </td>
-          </tr>
+          </m.tr>
         ))}
         {unranked.map((member) => (
           <tr
@@ -210,6 +218,7 @@ export function GameDay({
         : 'Upcoming';
   return (
     <div className={styles.gameDay}>
+      <ScrollHeroStage>
       <section
         className={styles.scoreboard}
         aria-labelledby="game-day-score-title"
@@ -236,7 +245,14 @@ export function GameDay({
                 : 'Fantasy score'}
             </dt>
             <dd>
-              {gameDayScore(result?.fantasyScore)?.toFixed(2) ?? '—'}
+              {(() => {
+                const score = gameDayScore(result?.fantasyScore);
+                return score !== null ? (
+                  <AnimatedNumber value={score} decimals={2} />
+                ) : (
+                  '—'
+                );
+              })()}
               <FantasyDelta key={result?.fantasyScore} value={deltas.viewer} />
             </dd>
           </div>
@@ -300,7 +316,9 @@ export function GameDay({
           </div>
         )}
       </section>
+      </ScrollHeroStage>
 
+      <ScrollReveal delay={0.04}>
       <section
         className={styles.section}
         aria-labelledby="live-leaderboard-title"
@@ -374,6 +392,7 @@ export function GameDay({
           Season Standings
         </button>
       </section>
+      </ScrollReveal>
 
       <div className={`${styles.layout} ${!showNflScoreboard ? styles.withoutScoreboard : ''}`}>
         <div className={styles.mainColumn}>

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { resolveMotionStub } from './support/motion-stubs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -191,6 +192,8 @@ function harness(pool = players) {
       if (dependency === '@/components/player-detail/player-profile-format')
         return { currentSeasonFppg, kickoffLabel };
       if (dependency.startsWith('./')) return load(dependency.slice(2));
+      const motionStub = resolveMotionStub(dependency, jsx);
+      if (motionStub !== undefined) return motionStub;
       throw new Error(`Unexpected Player Select dependency: ${dependency}`);
     };
     runInNewContext(output, {

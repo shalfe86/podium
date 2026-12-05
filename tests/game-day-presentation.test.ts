@@ -1,6 +1,7 @@
 import { showPregameSubmissionStatus } from '../lib/features/game-day/pregame-status';
 import { renderMemberAvatar } from './support/member-avatar-harness';
 import { test } from 'node:test';
+import { resolveMotionStub } from './support/motion-stubs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -178,6 +179,8 @@ function harness(
     if (dependency.endsWith('member-avatar')) return { MemberAvatar: renderMemberAvatar };
     if (dependency === 'react/jsx-runtime')
       return { jsx, jsxs: jsx, Fragment: 'fragment' };
+    const motionStub = resolveMotionStub(dependency, jsx);
+    if (motionStub !== undefined) return motionStub;
     if (dependency.endsWith('.module.css'))
       return {
         __esModule: true,

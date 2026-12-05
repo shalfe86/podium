@@ -203,6 +203,68 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
+.fieldHeadingActions {
+  display: flex;
+  align-items: center;
+  gap: var(--podium-space-3);
+}
+.fieldModeToggle {
+  min-height: 30px !important;
+  padding: 4px 10px;
+  border: 1px solid rgba(130, 195, 250, 0.28);
+  border-radius: 999px;
+  background: rgba(16, 29, 44, 0.85);
+  color: var(--podium-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.fieldModeToggle:hover {
+  border-color: var(--podium-accent);
+  color: var(--podium-text-primary);
+  background: var(--podium-surface-raised);
+}
+.field3DStage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1200 / 440;
+  min-height: 220px;
+  max-height: 340px;
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    rgba(24, 71, 48, 0.45),
+    rgba(11, 20, 32, 0.96) 75%
+  );
+  cursor: grab;
+}
+.field3DStage:active {
+  cursor: grabbing;
+}
+.endZoneBadgeLeft,
+.endZoneBadgeRight {
+  position: absolute;
+  top: 10px;
+  z-index: 4;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(11, 20, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #dce8f5;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+.endZoneBadgeLeft {
+  left: 12px;
+}
+.endZoneBadgeRight {
+  right: 12px;
+}
 .fieldFrame {
   overflow: hidden;
   border: 1px solid #335943;

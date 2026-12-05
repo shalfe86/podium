@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { resolveMotionStub } from './support/motion-stubs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -204,6 +205,8 @@ function harness(
             jsx('player-detail', props),
         };
       if (dependency.startsWith('./')) return load(dependency.slice(2));
+      const motionStub = resolveMotionStub(dependency, jsx);
+      if (motionStub !== undefined) return motionStub;
       throw new Error(`Unexpected Lineup dependency: ${dependency}`);
     };
     class FixtureDate extends Date {

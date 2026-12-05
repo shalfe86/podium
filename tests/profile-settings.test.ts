@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolveMotionStub } from './support/motion-stubs';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -595,6 +596,8 @@ function profilePage(fail = false) {
             };
           },
         };
+      const motionStub = resolveMotionStub(name, jsx);
+      if (motionStub !== undefined) return motionStub;
       throw new Error(`Unexpected Profile dependency: ${name}`);
     },
   });

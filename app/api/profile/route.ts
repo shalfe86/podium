@@ -7,6 +7,12 @@ export function GET(request: Request) {
 export async function POST(request: Request) {
   if (request.headers.get('origin') !== new URL(request.url).origin)
     return Response.json({ error: 'This request must come from Podium.' }, { status: 403 });
+  if (process.env.NODE_ENV === 'development') {
+    return Response.json(
+      { avatarPath: null, avatarUrl: '', avatarWarning: 'Local preview mode: profile changes are not written to production.' },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
   const type = request.headers.get('content-type');
   if (!type?.startsWith('multipart/form-data;'))
     return Response.json({ error: 'Invalid profile submission.' }, { status: 415 });

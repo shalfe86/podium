@@ -15,6 +15,7 @@ import { LiveScoreTicker } from '@/components/league/live-score-ticker';
 import { toLiveScoreTicker } from '@/lib/features/live-score-ticker/ticker-model';
 import { LeagueShell } from '@/components/league/league-shell';
 import { LeagueOverview } from '@/components/league/league-overview';
+import { LeaguePodium } from '@/components/league/league-podium';
 import destinationStyles from '@/components/league/league-destinations.module.css';
 import dialogStyles from '@/components/league/league-dialogs.module.css';
 import { WeekResults } from '@/components/league/week-results';
@@ -892,6 +893,12 @@ function ConnectedLeagueView({
         />
       )}
       {tab === 'standings' && (
+        <div style={{ display: 'grid', gap: 'var(--podium-space-5)' }}>
+          <LeaguePodium
+            standings={seasonStandings}
+            viewerId={data.userId}
+            subtitle={`${data.league.current_season} SEASON STANDINGS`}
+          />
         <section className={destinationStyles.section}>
           <div className={destinationStyles.sectionHeading}>
             <h2>Season rankings</h2>
@@ -982,6 +989,7 @@ function ConnectedLeagueView({
             </table>
           </div>
         </section>
+        </div>
       )}
       {tab === 'history' && (
         historyDetailId === slate && active?.status === 'final' ? (

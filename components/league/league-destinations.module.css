@@ -1,8 +1,13 @@
 .section {
   min-width: 0;
   color: var(--podium-text-primary);
-  border-top: 1px solid var(--podium-divider);
-  padding-top: var(--podium-space-4);
+  padding: 20px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--podium-divider);
+  background: linear-gradient(165deg, #141824 0%, #0b0e15 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 36px -16px rgba(0, 0, 0, 0.8);
 }
 .sectionHeading {
   display: flex;

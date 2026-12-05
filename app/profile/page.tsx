@@ -7,6 +7,8 @@ import { ArrowLeft, Camera, Check, UserRound } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/ui/page-header';
 import { FeedbackState } from '@/components/ui/feedback-state';
+import { FlipCard3D, FlipTriggerButton } from '@/components/motion/flip-card-3d';
+import { ScrollHeroStage } from '@/components/motion/scroll-motion';
 import {
   AVATAR_ACCEPT,
   validateAvatar,
@@ -184,68 +186,103 @@ export default function Profile() {
         onSubmit={save}
         aria-busy={loading || busy}
       >
-        <section
-          className={styles.photoSection}
-          aria-labelledby="profile-photo-heading"
-        >
-          <div className={styles.avatar}>
-            {displayedAvatar ? (
-              <Image
-                unoptimized
-                src={displayedAvatar}
-                alt="Your profile photo"
-                width={72}
-                height={72}
-                onError={() => {
-                  if (preview) {
-                    setPreview('');
-                    setPhoto(null);
-                    setSaved(false);
-                    setMessage(
-                      'This photo could not be displayed. Please choose another PNG, JPEG, or WebP image.',
-                    );
-                  } else {
-                    setAvatar('');
-                    setMessage(
-                      'Your photo could not be displayed. Please reload your profile to try again.',
-                    );
-                  }
-                }}
-              />
-            ) : (
-              <span aria-label="Profile initials">{initials}</span>
+        <ScrollHeroStage>
+          <FlipCard3D
+            front={({ flipped, toggle }) => (
+              <section
+                className={styles.photoSection}
+                aria-labelledby="profile-photo-heading"
+              >
+                <div className={styles.avatar}>
+                  {displayedAvatar ? (
+                    <Image
+                      unoptimized
+                      src={displayedAvatar}
+                      alt="Your profile photo"
+                      width={72}
+                      height={72}
+                      onError={() => {
+                        if (preview) {
+                          setPreview('');
+                          setPhoto(null);
+                          setSaved(false);
+                          setMessage(
+                            'This photo could not be displayed. Please choose another PNG, JPEG, or WebP image.',
+                          );
+                        } else {
+                          setAvatar('');
+                          setMessage(
+                            'Your photo could not be displayed. Please reload your profile to try again.',
+                          );
+                        }
+                      }}
+                    />
+                  ) : (
+                    <span aria-label="Profile initials">{initials}</span>
+                  )}
+                </div>
+                <div className={styles.photoDetails}>
+                  <div className={styles.badgeTopRow}>
+                    <h2 id="profile-photo-heading">Profile photo</h2>
+                    <FlipTriggerButton
+                      flipped={flipped}
+                      onToggle={toggle}
+                      frontLabel="Pass ↻"
+                      backLabel="Photo ↺"
+                    />
+                  </div>
+                  <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 4 MB'}</p>
+                  <div className={styles.photoControl}>
+                    <input
+                      id="profile-avatar"
+                      name="avatar"
+                      type="file"
+                      accept={AVATAR_ACCEPT}
+                      onChange={choosePhoto}
+                      disabled={disabled}
+                      aria-label="Choose profile photo"
+                      aria-describedby="photo-save-context"
+                    />
+                    <span aria-hidden="true">
+                      <Camera size={16} />
+                      {checkingPhoto
+                        ? 'Checking photo…'
+                        : photo
+                          ? 'Change photo'
+                          : 'Choose photo'}
+                    </span>
+                  </div>
+                  <p id="photo-save-context" className={styles.photoHint}>
+                    {photo
+                      ? 'Photo ready to save'
+                      : 'Your photo is saved with your profile.'}
+                  </p>
+                </div>
+              </section>
             )}
-          </div>
-          <div className={styles.photoDetails}>
-            <h2 id="profile-photo-heading">Profile photo</h2>
-            <p>{photo ? photo.name : 'PNG, JPEG or WebP · up to 4 MB'}</p>
-            <div className={styles.photoControl}>
-              <input
-                id="profile-avatar"
-                name="avatar"
-                type="file"
-                accept={AVATAR_ACCEPT}
-                onChange={choosePhoto}
-                disabled={disabled}
-                aria-label="Choose profile photo"
-                aria-describedby="photo-save-context"
-              />
-              <span aria-hidden="true">
-                <Camera size={16} />
-                {checkingPhoto
-                  ? 'Checking photo…'
-                  : photo
-                    ? 'Change photo'
-                    : 'Choose photo'}
-              </span>
-            </div>
-            <p id="photo-save-context" className={styles.photoHint}>
-              {photo
-                ? 'Photo ready to save'
-                : 'Your photo is saved with your profile.'}
-            </p>
-          </div>
-        </section>
+            back={({ flipped, toggle }) => (
+              <section className={`${styles.photoSection} ${styles.photoSectionBack}`}>
+                <div className={styles.photoDetails} style={{ width: '100%' }}>
+                  <div className={styles.badgeTopRow}>
+                    <h2>Podium All-Access ID</h2>
+                    <FlipTriggerButton
+                      flipped={flipped}
+                      onToggle={toggle}
+                      frontLabel="Pass ↻"
+                      backLabel="Photo ↺"
+                    />
+                  </div>
+                  <p style={{ color: '#e5b84b', fontWeight: 700 }}>
+                    {name || 'Sunday Competitor'} · {email || 'Verified Account'}
+                  </p>
+                  <p className={styles.photoHint}>
+                    Your display name and avatar appear on the 3D Season Podium and live Sunday leaderboards across all leagues.
+                  </p>
+                </div>
+              </section>
+            )}
+          />
+        </ScrollHeroStage>
         <section
           className={styles.fields}
           aria-labelledby="profile-details-heading"

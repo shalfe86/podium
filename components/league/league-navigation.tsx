@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { m } from 'motion/react';
 import { handleLeagueQueryClick } from '@/lib/client/league-local-navigation';
 import {
   Activity,
@@ -64,17 +65,27 @@ export function LeagueNavigationDestination({
   onSignOut,
   busy,
   onNavigate,
+  layoutGroup,
 }: {
   item: LeagueNavigationItem;
   active: LeagueView;
   onSignOut: () => void;
   busy?: boolean;
   onNavigate?: () => void;
+  layoutGroup?: 'desktop' | 'mobile';
 }) {
   const Icon = icons[item.icon];
   const current = isLeagueDestinationActive(item, active);
   const content = (
     <>
+      {current && layoutGroup && (
+        <m.span
+          layoutId={`league-nav-pill-${layoutGroup}`}
+          className={styles.activePill}
+          aria-hidden="true"
+          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+        />
+      )}
       <Icon size={20} aria-hidden="true" />
       <span>{item.label}</span>
     </>
@@ -128,6 +139,7 @@ export function LeagueDesktopNavigation({
             active={active}
             onSignOut={onSignOut}
             busy={busy}
+            layoutGroup="desktop"
           />
         ))}
       </nav>
@@ -161,6 +173,7 @@ export function LeagueMobileNavigation({
           active={active}
           onSignOut={onSignOut}
           busy={busy}
+          layoutGroup="mobile"
         />
       ))}
       <LeagueMoreMenu
