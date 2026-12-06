@@ -39,8 +39,9 @@ export default function Auth() {
             <h1 style={{ fontSize: 30, marginTop: 15 }}>Welcome back.</h1>
           </div>
         </div>
+        <p className="muted">Sign in with your existing Podium email and password.</p>
         <form className="form-stack" onSubmit={submit}>
-          <label>Email<input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
+          <label>Email<input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" /></label>
           <label>Password<input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
           {message && <output className="notice">{message}</output>}
           <button className="btn primary" disabled={busy}>{busy ? 'One moment…' : 'Sign in'}</button>
