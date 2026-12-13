@@ -24,13 +24,24 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    function readRecoveryLink() {
       const fragment = window.location.hash;
       const candidate = new URLSearchParams(fragment.slice(1)).get('token');
       if (fragment) window.history.replaceState(window.history.state, '', window.location.pathname);
       setToken(candidate && /^[A-Za-z0-9]{24}$/.test(candidate) ? candidate : '');
-    });
-    return () => cancelAnimationFrame(frame);
+      setError('');
+    }
+
+    const frame = requestAnimationFrame(readRecoveryLink);
+    function onHashChange() {
+      cancelAnimationFrame(frame);
+      readRecoveryLink();
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, []);
 
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
