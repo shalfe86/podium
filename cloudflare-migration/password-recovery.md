@@ -13,6 +13,10 @@ The reset page and redemption endpoint work before Gmail is configured. Issue a 
 
 Set `NEXT_PUBLIC_PODIUM_RECOVERY_EMAIL_ENABLED=true` and redeploy Vercel after verifying the email sender.
 
+## Admin view
+
+Set the Worker's `PODIUM_RECOVERY_ADMIN_ID` variable to the verified administrator's Podium user UUID. The account can open Password recovery from More, select a user with a verified password account, and copy a link. The Worker checks the signed-in account before listing users or issuing a link. Creating a fresh link replaces any outstanding link for the selected account.
+
 ## Release and verification
 
 1. Verify the baseline Worker and Vercel versions and record their IDs. Review the pending migration against the remote auth schema and record a D1 time-travel bookmark.

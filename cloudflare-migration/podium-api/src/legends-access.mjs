@@ -1,5 +1,6 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
 import { createRecoveryEmail } from "./recovery-email.mjs";
+import { recoveryAdmin } from "./recovery-admin.mjs";
 import { isRecoveryRoute, recoveryProxyAuthorized } from "./recovery-proxy.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { publishNextCloudflareSlate } from "./publish.mjs";
@@ -176,6 +177,10 @@ export default {
       if (url.pathname.startsWith("/api/podium-auth/")) {
         if (request.method !== "GET" && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
         return await handlePodiumAuth(request, auth);
+      }
+      if (url.pathname === "/recovery-admin") {
+        const session = await auth.api.getSession({ headers: request.headers });
+        return await recoveryAdmin(request, env, session?.user);
       }
       const lineupWrite = request.method === "POST" && url.pathname === "/lineup";
       const original = url.pathname.startsWith("/original-ui/");

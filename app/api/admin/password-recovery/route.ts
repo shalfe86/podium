@@ -1,0 +1,5 @@
+import { forwardPodium } from '@/lib/server/podium-cloudflare';
+
+export function POST(request: Request) {
+  return forwardPodium(request, '/recovery-admin');
+}
