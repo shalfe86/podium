@@ -16,6 +16,7 @@ import {
   ArrowLeftRight,
   LogOut,
   Ellipsis,
+  KeyRound,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ const icons: Record<LeagueNavigationIcon, LucideIcon> = {
   schedule: CalendarDays,
   switch: ArrowLeftRight,
   signout: LogOut,
+  recovery: KeyRound,
 };
 
 type NavigationProps = {

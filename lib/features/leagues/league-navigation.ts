@@ -19,7 +19,8 @@ export type LeagueNavigationIcon =
   | 'profile'
   | 'schedule'
   | 'switch'
-  | 'signout';
+  | 'signout'
+  | 'recovery';
 export type LeagueNavigationItem = {
   id: string;
   label: string;
@@ -47,9 +48,19 @@ export function isGameDayDestination(view: LeagueView) {
   return view === 'live';
 }
 
+export const passwordRecoveryDestination = {
+  id: 'password-recovery',
+  label: 'Password recovery',
+  icon: 'recovery',
+  group: 'utility',
+  mobile: 'more',
+  href: '/admin/password-recovery',
+} satisfies LeagueNavigationItem;
+
 export function createLeagueNavigation(
   leagueId: string,
   commissioner: boolean,
+  canManagePasswordRecovery = false,
 ): LeagueNavigationItem[] {
   const base = `/leagues/${encodeURIComponent(leagueId)}`;
   return [
@@ -101,6 +112,7 @@ export function createLeagueNavigation(
           },
         ]
       : []),
+    ...(canManagePasswordRecovery ? [passwordRecoveryDestination] : []),
     {
       id: 'schedule',
       label: 'NFL schedule',

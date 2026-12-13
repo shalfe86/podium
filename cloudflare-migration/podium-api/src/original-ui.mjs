@@ -1,3 +1,4 @@
+import { canManagePasswordRecovery } from "./recovery-admin.mjs";
 import { manageLeague, joinLegends } from "./commissioner.mjs";
 import { profileRoute } from "./profile.mjs";
 import { loadCloudflareSchedule } from "./schedule.mjs";
@@ -263,9 +264,9 @@ export async function originalUi(request,env,user,leagueId){
     return await submitLineup(new Request(request.url,{method:"POST",headers:request.headers,body:JSON.stringify(input)}),env,user,leagueId);
   }
   if(request.method!=="GET") return json({error:"That action is currently unavailable."},405);
-  if(path==="/original-ui/leagues") return json(await dashboard(db,league,user));
+  if(path==="/original-ui/leagues") return json({...await dashboard(db,league,user),canManagePasswordRecovery:canManagePasswordRecovery(user,env)});
   if(path==="/original-ui/schedule") return loadCloudflareSchedule(db,url.searchParams);
-  if(path==="/original-ui/league") return json(await leagueScreen(db,league,user));
+  if(path==="/original-ui/league") return json({...await leagueScreen(db,league,user),canManagePasswordRecovery:canManagePasswordRecovery(user,env)});
   if(path==="/original-ui/game-center") return await gameCenterContext(db,url.searchParams.get("game"));
   if(path==="/original-ui/player-profile") return await playerProfile(db,url.searchParams);
   if(path==="/original-ui/contest") return await contest(db,league,user,url.searchParams);

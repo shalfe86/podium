@@ -53,6 +53,7 @@ type Result = {
   tied: boolean;
 };
 type LeagueData = {
+  canManagePasswordRecovery?: boolean;
   userId: string;
   league: {
     id: string;
@@ -635,7 +636,7 @@ function ConnectedLeagueView({
         })),
       )
     : null;
-  const navigation = createLeagueNavigation(leagueId, commissioner);
+  const navigation = createLeagueNavigation(leagueId, commissioner, data?.canManagePasswordRecovery);
   const pageTitle = tab === 'live' ? 'Game Day' : navigation.find((item) => item.view === tab)?.label ?? 'Overview';
   const ownProfile = data?.members.find(member => member.user_id === data.userId)?.profiles;
   const account = data ? {

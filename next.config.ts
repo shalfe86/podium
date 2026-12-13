@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/auth/:recovery(forgot-password|reset-password)',
+        source: '/:section(auth|admin)/:recovery(forgot-password|reset-password|password-recovery)',
         headers: [
           { key: 'Cache-Control', value: 'no-store' },
           { key: 'Referrer-Policy', value: 'no-referrer' },

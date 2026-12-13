@@ -3,12 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { passwordRecoveryDestination } from '@/lib/features/leagues/league-navigation';
 import {
   CalendarCheck,
   CalendarDays,
   Check,
   ChevronRight,
   CircleAlert,
+  Ellipsis,
+  KeyRound,
   ClipboardList,
   Plus,
   Shield,
@@ -37,6 +41,7 @@ type League = {
 };
 
 type DashboardData = {
+  canManagePasswordRecovery?: boolean;
   user: { id: string; email: string; displayName: string };
   leagues: League[];
   upcomingGames: {
@@ -157,6 +162,22 @@ export default function Leagues() {
           </span>
         </Link>
         <div className="dashboard-appbar-actions">
+          {data?.canManagePasswordRecovery && (
+            <Sheet>
+              <SheetTrigger className="btn ghost" aria-label="More options">
+                <Ellipsis size={20} aria-hidden="true" /> More
+              </SheetTrigger>
+              <SheetContent side="bottom" className="podium-sheet more-sheet">
+                <SheetTitle>More</SheetTitle>
+                <SheetDescription>Account administration</SheetDescription>
+                <nav className="more-destinations" aria-label="More options">
+                  <Link href={passwordRecoveryDestination.href} prefetch={false}>
+                    <KeyRound size={20} aria-hidden="true" /> {passwordRecoveryDestination.label}
+                  </Link>
+                </nav>
+              </SheetContent>
+            </Sheet>
+          )}
           <Link href="/schedule" aria-label="View NFL schedule">
             <CalendarDays size={22} />
           </Link>
