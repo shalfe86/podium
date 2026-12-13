@@ -11,5 +11,9 @@
     { "binding": "PODIUM_DB", "database_name": "podium-live", "database_id": "48fd5a49-3654-4034-aa15-114bb9050071" }
   ],
   "r2_buckets": [{ "binding": "PODIUM_AVATARS", "bucket_name": "podium-avatars" }],
-  "vars": { "PODIUM_AUTH_URL": "https://podium-legends.halfenst-e68.workers.dev" }
+  "keep_vars": true,
+  "vars": {
+    "PODIUM_AUTH_URL": "https://podium-legends.halfenst-e68.workers.dev",
+    "PODIUM_RECOVERY_ORIGIN": "https://podium-snowy.vercel.app"
+  }
 }

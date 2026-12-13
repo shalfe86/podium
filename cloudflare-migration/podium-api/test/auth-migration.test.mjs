@@ -88,3 +88,92 @@ test("refuses unsupported accounts and conflicting destination credentials", asy
   assert.equal((await target.query("SELECT count(*) AS n FROM podium_auth_accounts"))[0].n, 1);
   target.db.close();
 });
+
+void test("recovers a migrated account with one single-use link and preserves other accounts", async (t) => {
+  const target = database();
+  t.after(() => target.db.close());
+  target.db.exec(readFileSync(new URL("../../podium-live/migrations/0007_password_recovery.sql", import.meta.url), "utf8"));
+  const migrated = await fixture();
+  const other = { ...migrated, id: crypto.randomUUID(), email: "unaffected@example.com" };
+  await reconcileAuth([migrated, other], { ...target, apply: true });
+
+  const mail = [];
+  const background = [];
+  const keys = new Set();
+  const createAuth = () => createPodiumAuth(target.db, {
+    baseURL,
+    secret: "An isolated integration-test secret with sufficient length",
+    recovery: {
+      sendResetPassword: async ({ token }) => { mail.push({ token }); },
+      onPasswordReset: async ({ user }) => { mail.push({ changed: user.id }); },
+      waitUntil: (promise) => background.push(promise),
+    },
+    allowRecoveryEmail: async (key) => {
+      if (keys.has(key)) return false;
+      keys.add(key);
+      return true;
+    },
+  });
+  const authRequest = (path, body, { cookie, ip = "192.0.2.1" } = {}) => {
+    const headers = { origin: baseURL, "content-type": "application/json", "x-podium-client-ip": ip };
+    if (cookie) headers.cookie = cookie;
+    return handlePodiumAuth(new Request(`${baseURL}/api/podium-auth/${path}`, {
+      headers, ...(body && { method: "POST", body: JSON.stringify(body) }),
+    }), createAuth());
+  };
+  const signIn = (email, password) => authRequest("sign-in/email", { email, password });
+  const cookieOf = (response) => response.headers.getSetCookie()[0].split(";")[0];
+  const requestLink = async (email) => {
+    const response = await authRequest("request-password-reset", { email });
+    assert.equal(response.status, 200, await response.clone().text());
+    await Promise.all(background);
+    return response.json();
+  };
+  const newPassword = "fixture-only replacement password";
+  const reset = (token, password = newPassword) => authRequest("reset-password", { token, newPassword: password });
+
+  const migratedCookie = cookieOf(await signIn(migrated.email, fixturePassword));
+  const otherCookie = cookieOf(await signIn(other.email, fixturePassword));
+  assert.deepEqual(await requestLink("unknown@example.com"), await requestLink(migrated.email));
+  const firstToken = mail[0].token;
+  assert.match(firstToken, /^[A-Za-z0-9]{24}$/);
+  const verification = target.db.prepare("SELECT * FROM podium_auth_verifications").get();
+  assert.ok(!verification.identifier.includes(firstToken));
+  const remaining = new Date(verification.expiresAt).getTime() - Date.now();
+  assert.ok(remaining <= 30 * 60_000 && remaining > 29 * 60_000);
+  assert.equal((await authRequest("request-password-reset", {
+    email: migrated.email, redirectTo: "https://external.example/reset",
+  }, { ip: "192.0.2.5" })).status, 403);
+  assert.equal((await authRequest(`reset-password/${firstToken}`)).status, 404);
+  await requestLink(migrated.email.toUpperCase());
+  assert.equal(mail.length, 1, "the email cooldown also applies after case normalization");
+
+  keys.clear();
+  await requestLink(migrated.email);
+  const expired = mail[1].token;
+  assert.equal((await reset(firstToken)).status, 400);
+  target.db.prepare("UPDATE podium_auth_verifications SET expiresAt = ?").run(new Date(0).toISOString());
+  assert.equal((await reset(expired)).status, 400);
+
+  keys.clear();
+  await requestLink(migrated.email);
+  const valid = mail[2].token;
+  assert.equal((await reset("A".repeat(24))).status, 400);
+  assert.equal((await reset(valid, "short")).status, 400);
+  const attempts = await Promise.all([reset(valid), reset(valid)]);
+  assert.deepEqual(attempts.map((response) => response.status).sort((a, b) => a - b), [200, 400]);
+  assert.equal((await reset(valid)).status, 400);
+  assert.deepEqual(mail[3], { changed: migrated.id });
+  assert.equal((await signIn(migrated.email, fixturePassword)).status, 401);
+  assert.equal((await signIn(migrated.email, newPassword)).status, 200);
+  assert.equal(await (await authRequest("get-session", null, { cookie: migratedCookie })).json(), null);
+  assert.equal((await (await authRequest("get-session", null, { cookie: otherCookie })).json()).user.id, other.id);
+  const stored = target.db.prepare("SELECT password FROM podium_auth_accounts WHERE userId = ?");
+  assert.equal(stored.get(other.id).password, migrated.password);
+  assert.notEqual(stored.get(migrated.id).password, newPassword);
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await authRequest("request-password-reset", { email: "unknown@example.com" }, { ip: "192.0.2.12" })).status, 200);
+  }
+  assert.equal((await authRequest("request-password-reset", { email: "unknown@example.com" }, { ip: "192.0.2.12" })).status, 429);
+});

@@ -976,6 +976,20 @@ small {
   max-width: 460px;
   margin: 50px auto;
 }
+.auth-link {
+  color: var(--primary);
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.form-stack-password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.form-stack-password label {
+  grid-column: 1 / -1;
+}
 .modal-roster {
   max-height: 60vh;
   overflow: auto;

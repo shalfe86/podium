@@ -1,3 +1,6 @@
+import { createHash, createHmac } from "node:crypto";
+import { createAuthMiddleware } from "better-auth/api";
+import { RESET_LINK_MINUTES } from "./recovery-email.mjs";
 import { betterAuth } from "better-auth";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { compare } from "bcryptjs";
@@ -7,6 +10,8 @@ const authMethods = new Map([
   ["/api/podium-auth/sign-in/email", "POST"],
   ["/api/podium-auth/sign-out", "POST"],
   ["/api/podium-auth/get-session", "GET"],
+  ["/api/podium-auth/request-password-reset", "POST"],
+  ["/api/podium-auth/reset-password", "POST"],
 ]);
 
 export function isLegacyPasswordHash(hash) {
@@ -37,7 +42,9 @@ export async function handlePodiumAuth(request, auth) {
   return Response.json(data, { status: response.status, headers });
 }
 
-export function createPodiumAuth(database, { baseURL, secret, secureCookies = true }) {
+export function createPodiumAuth(database, {
+  baseURL, secret, secureCookies = true, recovery, allowRecoveryEmail,
+}) {
   return betterAuth({
     appName: "Podium",
     baseURL,
@@ -49,6 +56,12 @@ export function createPodiumAuth(database, { baseURL, secret, secureCookies = tr
       disableSignUp: true,
       requireEmailVerification: true,
       password: { hash: hashPassword, verify: verifyMigratedPassword },
+      ...(recovery && {
+        sendResetPassword: recovery.sendResetPassword,
+        onPasswordReset: recovery.onPasswordReset,
+        resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,
+        revokeSessionsOnPasswordReset: true,
+      }),
     },
     session: {
       modelName: "podium_auth_sessions",
@@ -57,7 +70,8 @@ export function createPodiumAuth(database, { baseURL, secret, secureCookies = tr
     },
     advanced: {
       useSecureCookies: secureCookies,
-      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      ipAddress: { ipAddressHeaders: [recovery ? "x-podium-client-ip" : "cf-connecting-ip"] },
+      ...(recovery && { backgroundTasks: { handler: recovery.waitUntil } }),
       database: { generateId: "uuid" },
     },
     rateLimit: {
@@ -66,12 +80,41 @@ export function createPodiumAuth(database, { baseURL, secret, secureCookies = tr
       storage: "database",
       window: 60,
       max: 100,
-      customRules: { "/sign-in/email": { window: 60, max: 5 } },
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 5 },
+        "/reset-password": { window: 60, max: 10 },
+      },
     },
     logger: { disabled: true },
     onAPIError: { onError: () => {} },
     user: { modelName: "podium_auth_users" },
     account: { modelName: "podium_auth_accounts" },
-    verification: { modelName: "podium_auth_verifications" },
+    verification: {
+      modelName: "podium_auth_verifications",
+      storeIdentifier: {
+        default: "plain",
+        overrides: {
+          "reset-password:": {
+            hash: async (id) => `podium-reset:${createHash("sha256").update(id).digest("hex")}`,
+          },
+        },
+      },
+    },
+    ...(recovery && allowRecoveryEmail && {
+      hooks: {
+        before: createAuthMiddleware(async (ctx) => {
+          if (ctx.path !== "/request-password-reset") return;
+          const email = ctx.body.email.trim().toLowerCase();
+          const key = `podium-recovery-email:${createHmac("sha256", secret).update(email).digest("hex")}`;
+          if (!await allowRecoveryEmail(key)) {
+            return ctx.json({
+              status: true,
+              message: "If this email exists in our system, check your email for the reset link",
+            });
+          }
+        }),
+      },
+    }),
   });
 }

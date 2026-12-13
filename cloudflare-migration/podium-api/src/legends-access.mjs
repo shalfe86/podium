@@ -1,4 +1,6 @@
 import { createPodiumAuth, handlePodiumAuth } from "./auth.mjs";
+import { createRecoveryEmail } from "./recovery-email.mjs";
+import { isRecoveryRoute, recoveryProxyAuthorized } from "./recovery-proxy.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { publishNextCloudflareSlate } from "./publish.mjs";
 import { ingestCompletedGames } from "./history.mjs";
@@ -113,6 +115,11 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "7,22,37,52 * * * *") {
       ctx.waitUntil(publishNextCloudflareSlate(env.PODIUM_DB,leagueId));
+      if (event.scheduledTime && new Date(event.scheduledTime).getUTCMinutes() === 7) {
+        ctx.waitUntil(env.PODIUM_DB.prepare(
+          "DELETE FROM podium_auth_rate_limits WHERE key GLOB 'podium-recovery-email:*' AND lastRequest < ?"
+        ).bind(Date.now() - 86400000).run());
+      }
       return;
     }
     if (event.cron === "*/5 * * * *") {
@@ -131,12 +138,33 @@ export default {
       throw error;
     }));
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.origin !== env.PODIUM_AUTH_URL) return new Response(null, { status: 404 });
     if (!env.PODIUM_AUTH_SECRET) return new Response(null, { status: 503 });
     try {
-      const auth = createPodiumAuth(env.PODIUM_DB, { baseURL: url.origin, secret: env.PODIUM_AUTH_SECRET });
+      let recovery;
+      if (isRecoveryRoute(url.pathname)) {
+        if (url.search || !recoveryProxyAuthorized(request, env.PODIUM_RECOVERY_PROXY_SECRET)) {
+          return new Response(null, { status: 403 });
+        }
+        recovery = createRecoveryEmail(env, ctx);
+        if (!recovery) return new Response(null, { status: 503 });
+      }
+      const auth = createPodiumAuth(env.PODIUM_DB, {
+        baseURL: url.origin,
+        secret: env.PODIUM_AUTH_SECRET,
+        recovery,
+        async allowRecoveryEmail(key) {
+          const now = Date.now();
+          const result = await env.PODIUM_DB.prepare(`
+            INSERT INTO podium_auth_rate_limits (id, key, count, lastRequest) VALUES (?, ?, 1, ?)
+            ON CONFLICT (key) DO UPDATE SET lastRequest = excluded.lastRequest
+            WHERE lastRequest <= ?
+          `).bind(crypto.randomUUID(), key, now, now - 60_000).run();
+          return result.meta.changes === 1;
+        },
+      });
       if (url.pathname.startsWith("/api/podium-auth/")) {
         if (request.method !== "GET" && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
         return await handlePodiumAuth(request, auth);
@@ -148,7 +176,7 @@ export default {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session) {
         if (lineupWrite || original) return Response.json({error:"Sign in to Podium."},{status:401});
-        return page("Legends sign-in", '<h1>Legends</h1><p>Sign in with your existing Podium account to view the league.</p><section><form id="login"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">Sign in</button><p id="message" class="error" aria-live="polite"></p></form></section>');
+        return page("Legends sign-in", '<h1>Legends</h1><p>Sign in with your existing Podium account to view the league.</p><section><form id="login"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required><p><a href="https://podium-snowy.vercel.app/auth/forgot-password">Forgot password?</a></p><button type="submit">Sign in</button><p id="message" class="error" aria-live="polite"></p></form></section>');
       }
       if (original) return await originalUi(request,env,session.user,leagueId);
       const db = env.PODIUM_DB;
