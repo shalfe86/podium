@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <RecoveryPanel title="Forgot password?">
-      <form className="form-stack" onSubmit={submit} aria-busy={busy}>
+      <form className="form-stack" method="post" onSubmit={submit} aria-busy={busy}>
         <label>
           Email
           <input className="input" name="email" type="email" autoComplete="email" maxLength={254} required />

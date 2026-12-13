@@ -93,7 +93,7 @@ export default function ResetPasswordPage() {
           <Link href="/auth" className="auth-link">Back to sign in</Link>
         </div>
       ) : (
-        <form className="form-stack" onSubmit={submit} aria-busy={busy}>
+        <form className="form-stack" method="post" onSubmit={submit} aria-busy={busy}>
           <div id="password-rules">Use between 8 and 128 characters.</div>
           <PasswordField name="password" label="New password" />
           <PasswordField name="confirmation" label="Confirm password" />
