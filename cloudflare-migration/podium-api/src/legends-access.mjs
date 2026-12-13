@@ -149,7 +149,15 @@ export default {
           return new Response(null, { status: 403 });
         }
         recovery = createRecoveryEmail(env, ctx);
-        if (!recovery) return new Response(null, { status: 503 });
+        if (!recovery) {
+          if (url.pathname.endsWith("/request-password-reset")) return new Response(null, { status: 503 });
+          recovery = {
+            waitUntil: (task) => ctx.waitUntil(task),
+            async onPasswordReset() {
+              console.info("podium_password_reset", { result: "completed", method: "manual" });
+            },
+          };
+        }
       }
       const auth = createPodiumAuth(env.PODIUM_DB, {
         baseURL: url.origin,
@@ -176,7 +184,7 @@ export default {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session) {
         if (lineupWrite || original) return Response.json({error:"Sign in to Podium."},{status:401});
-        return page("Legends sign-in", '<h1>Legends</h1><p>Sign in with your existing Podium account to view the league.</p><section><form id="login"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required><p><a href="https://podium-snowy.vercel.app/auth/forgot-password">Forgot password?</a></p><button type="submit">Sign in</button><p id="message" class="error" aria-live="polite"></p></form></section>');
+        return page("Legends sign-in", '<h1>Legends</h1><p>Sign in with your existing Podium account to view the league.</p><section><form id="login"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>' + (env.PODIUM_RECOVERY_FROM && env.PODIUM_GMAIL_APP_PASSWORD ? '<p><a href="https://podium-snowy.vercel.app/auth/forgot-password">Forgot password?</a></p>' : '') + '<button type="submit">Sign in</button><p id="message" class="error" aria-live="polite"></p></form></section>');
       }
       if (original) return await originalUi(request,env,session.user,leagueId);
       const db = env.PODIUM_DB;

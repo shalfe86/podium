@@ -52,7 +52,8 @@ export default function Auth() {
         <form className="form-stack" onSubmit={submit}>
           <label>Email<input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
           <label>Password<input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
-          <Link href="/auth/forgot-password" className="auth-link">Forgot password?</Link>
+          {process.env.NEXT_PUBLIC_PODIUM_RECOVERY_EMAIL_ENABLED === 'true' &&
+            <Link href="/auth/forgot-password" className="auth-link">Forgot password?</Link>}
           {passwordUpdated && <output className="notice">Password updated. Sign in with your new password.</output>}
           {message && <output className="notice">{message}</output>}
           <button className="btn primary" disabled={busy}>{busy ? 'One moment…' : 'Sign in'}</button>

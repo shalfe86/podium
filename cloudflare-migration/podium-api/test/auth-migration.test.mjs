@@ -177,3 +177,31 @@ void test("recovers a migrated account with one single-use link and preserves ot
   }
   assert.equal((await authRequest("request-password-reset", { email: "unknown@example.com" }, { ip: "192.0.2.12" })).status, 429);
 });
+
+void test("redeems a manually issued link without initializing any email sender", async (t) => {
+  const target = database();
+  t.after(() => target.db.close());
+  target.db.exec(readFileSync(new URL("../../podium-live/migrations/0007_password_recovery.sql", import.meta.url), "utf8"));
+  await reconcileAuth([await fixture()], { ...target, apply: true });
+  const token = "Q".repeat(24);
+  const bytes = new TextEncoder().encode(`reset-password:${token}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const identifier = `podium-reset:${Buffer.from(digest).toString("hex")}`;
+  const now = new Date().toISOString();
+  const expires = new Date(Date.now() + 30 * 60_000).toISOString();
+  target.db.prepare("INSERT INTO podium_auth_verifications VALUES (?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), identifier, userId, expires, now, now);
+  const auth = createPodiumAuth(target.db, {
+    baseURL,
+    secret: "An isolated integration-test secret with sufficient length",
+    recovery: {},
+  });
+  const reset = () => handlePodiumAuth(new Request(`${baseURL}/api/podium-auth/reset-password`, {
+    method: "POST",
+    headers: { origin: baseURL, "content-type": "application/json", "x-podium-client-ip": "192.0.2.8" },
+    body: JSON.stringify({ token, newPassword: "replacement for the fixture only" }),
+  }), auth);
+  const response = await reset();
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await reset()).status, 400);
+});

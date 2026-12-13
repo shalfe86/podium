@@ -89,7 +89,9 @@ export default function ResetPasswordPage() {
       ) : !token ? (
         <div className="form-stack">
           <p className="notice error" role="alert">This reset link is expired, invalid, or has already been used.</p>
-          <Link className="btn primary" href="/auth/forgot-password">Request a new reset link</Link>
+          {process.env.NEXT_PUBLIC_PODIUM_RECOVERY_EMAIL_ENABLED === 'true'
+            ? <Link className="btn primary" href="/auth/forgot-password">Request a new reset link</Link>
+            : <p>Ask your league admin for a new reset link.</p>}
           <Link href="/auth" className="auth-link">Back to sign in</Link>
         </div>
       ) : (
@@ -99,7 +101,8 @@ export default function ResetPasswordPage() {
           <PasswordField name="confirmation" label="Confirm password" />
           {error && <p className="notice error" role="alert">{error}</p>}
           <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
-          <Link href="/auth/forgot-password" className="auth-link">Request a new reset link</Link>
+          {process.env.NEXT_PUBLIC_PODIUM_RECOVERY_EMAIL_ENABLED === 'true' &&
+            <Link href="/auth/forgot-password" className="auth-link">Request a new reset link</Link>}
         </form>
       )}
     </RecoveryPanel>

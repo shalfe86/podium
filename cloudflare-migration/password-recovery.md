@@ -7,6 +7,12 @@
 - Create one high-entropy `PODIUM_RECOVERY_PROXY_SECRET` and set it as a Worker secret and a sensitive Vercel environment variable for Production only. Keep Worker invocation logging and preview URLs disabled. The Worker sends links to `https://podium-snowy.vercel.app`. The Vercel proxy accepts recovery requests only on that origin.
 - For previews use intercepted email in local tests and exercise the frontend on Vercel with recovery proxy calls disabled. A full preview requires its own D1 database and test SMTP credentials.
 
+## Manual recovery
+
+The reset page and redemption endpoint work before Gmail is configured. Issue a link after verifying the account and recipient. Generate a cryptographically random 24-character alphanumeric token. In `podium_auth_verifications`, store its identifier as `podium-reset:` followed by the SHA-256 hex digest of `reset-password:` plus the token. Store the auth user's UUID in `value` and ISO UTC timestamps with a 30-minute expiry. The insert trigger replaces any previous link. Share `https://podium-snowy.vercel.app/auth/reset-password#token=TOKEN` privately. Issuing the link leaves the user's password and sessions in place.
+
+Set `NEXT_PUBLIC_PODIUM_RECOVERY_EMAIL_ENABLED=true` and redeploy Vercel after verifying the email sender.
+
 ## Release and verification
 
 1. Verify the baseline Worker and Vercel versions and record their IDs. Review the pending migration against the remote auth schema and record a D1 time-travel bookmark.
