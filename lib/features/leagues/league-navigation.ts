@@ -48,14 +48,14 @@ export function isGameDayDestination(view: LeagueView) {
   return view === 'live';
 }
 
-export const passwordRecoveryDestination: LeagueNavigationItem = {
+export const passwordRecoveryDestination = {
   id: 'password-recovery',
   label: 'Password recovery',
   icon: 'recovery',
   group: 'utility',
   mobile: 'more',
   href: '/admin/password-recovery',
-};
+} satisfies LeagueNavigationItem;
 
 export function createLeagueNavigation(
   leagueId: string,
