@@ -43,8 +43,9 @@ export async function recoveryAdmin(request, env, user) {
     INSERT INTO podium_auth_verifications (id, identifier, value, expiresAt, createdAt, updatedAt)
     SELECT ?, ?, u.id, ?, ?, ? FROM podium_auth_users u
     WHERE u.id = ? AND ${credentialUser}
-  `).bind(crypto.randomUUID(), identifier, expiresAt, now.toISOString(), now.toISOString(), input.userId).run();
-  if (result.meta.changes !== 1) return json({ error: "That user cannot reset a password." }, 404);
+    RETURNING id
+  `).bind(crypto.randomUUID(), identifier, expiresAt, now.toISOString(), now.toISOString(), input.userId).first();
+  if (!result) return json({ error: "That user cannot reset a password." }, 404);
   console.info("podium_recovery_link_issued", { administrator: user.id, account: input.userId });
 
   const url = new URL("/auth/reset-password", origin);
