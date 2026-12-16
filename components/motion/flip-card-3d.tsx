@@ -38,6 +38,7 @@ function TiltContainer({
   });
 
   function handleMouseMove(event: MouseEvent<HTMLDivElement>) {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     pointerX.set((event.clientX - rect.left) / rect.width - 0.5);
@@ -102,19 +103,9 @@ export function FlipCard3D({
       : null;
 
   const inner = (
-    <m.div
-      className={styles.flipInner}
-      initial={false}
-      animate={{ rotateY: isFlipped ? 180 : 0 }}
-      transition={{
-        type: 'spring',
-        stiffness: 230,
-        damping: 24,
-        mass: 0.85,
-      }}
-    >
+    <div className={styles.flipInner} data-flipped={isFlipped}>
       <div
-        className={`${styles.face} ${styles.front}`}
+        className={styles.face}
         data-active={!isFlipped ? 'true' : 'false'}
         aria-hidden={isFlipped || undefined}
         inert={isFlipped}
@@ -131,7 +122,7 @@ export function FlipCard3D({
           {backContent}
         </div>
       )}
-    </m.div>
+    </div>
   );
 
   if (enableTilt) {

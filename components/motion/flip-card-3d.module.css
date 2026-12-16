@@ -8,21 +8,21 @@
 }
 .flipInner {
   display: grid;
+  transition: transform 440ms cubic-bezier(.22, 1, .36, 1);
   transform-style: preserve-3d;
   will-change: transform;
+}
+.flipInner[data-flipped='true'] {
+  transform: rotateY(180deg);
 }
 .face {
   grid-area: 1 / 1;
   min-width: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transform-style: preserve-3d;
-}
-.front {
-  transform: rotateY(0deg) translateZ(1px);
 }
 .back {
-  transform: rotateY(180deg) translateZ(1px);
+  transform: rotateY(180deg);
 }
 .face[data-active='false'] {
   pointer-events: none;
@@ -62,9 +62,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .flipInner,
-  .front,
   .back {
     transform: none !important;
+    transition: none;
   }
   .face[data-active='false'] {
     visibility: hidden;
