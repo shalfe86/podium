@@ -16,6 +16,8 @@ export const viewport: Viewport = {
   themeColor: '#07080c',
   width: 'device-width',
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
 };
 
@@ -49,8 +51,12 @@ export default function RootLayout({
     <html
       lang="en"
       className="dark"
+      style={{ touchAction: 'pan-x pan-y' }}
     >
       <head>
+        {process.env.VERCEL_ENV === 'production' && (
+          <style>{'vercel-live-feedback { display: none !important; }'}</style>
+        )}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{if(!sessionStorage.getItem('podium:launch-intro:v1')){document.documentElement.dataset.podiumIntro='pending';}}catch(e){}`,
