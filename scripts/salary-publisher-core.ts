@@ -6,7 +6,7 @@
  * Usage:
  *   pnpm publish:slate 2026 1             # dry run
  *   pnpm publish:slate 2026 1 --publish   # create the immutable slate
- *   pnpm publish:slate 2026 2 --publish --refresh # refresh before lock
+
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { eligibleGame } from '../lib/domain/scoring';
@@ -105,7 +105,7 @@ export async function publishCurrentSalarySlate(
   season: number,
   week: number,
   publish = true,
-  refreshExisting = false,
+  _refreshExisting = false,
 ) {
   if (!Number.isInteger(season) || season < 2000 || season > 2100)
     throw new Error('Pass a valid season, for example: 2026');
@@ -392,7 +392,7 @@ function opportunity(position: Position, stats: Record<string, unknown>) {
   const passing = Number(stats.passing_attempts);
   const rushing = Number(stats.rushing_attempts);
   const targets = Number(stats.targets);
-  if (position === 'QB') return Number.isFinite(passing) ? passing : null;
+  if (position === 'QB') return Number.isFinite(passing) ? passing + (Number.isFinite(rushing) ? rushing * 2 : 0) : null;
   if (position === 'RB')
     return Number.isFinite(rushing) || Number.isFinite(targets)
       ? (Number.isFinite(rushing) ? rushing : 0) +
@@ -468,6 +468,7 @@ type Candidate = {
   opponentPositionFpAllowed: number | null;
   roleMultiplier: number;
 };
+const workload = new Map<string, { usage: number | null; exits: Set<number> }>();
 const candidates: Candidate[] = [];
 let skippedUnmapped = 0;
 for (const group of identityGroups.values()) {
@@ -533,6 +534,14 @@ for (const group of identityGroups.values()) {
     currentPoints.length >= 2 ? currentPoints : previousSeasonPoints,
   );
   const availability = latestAvailability.get(player.id);
+  const exits = new Set(currentRows.filter(row => {
+    const stats: Record<string, unknown> = row.stats ?? {};
+    return stats.left_game_injured === true || stats.injury_exit === true;
+  }).map(row => row.week));
+  const usage = average(currentRows.filter(row => !exits.has(row.week)).slice(-4)
+    .map(row => opportunity(player.position, row.stats ?? {}))
+    .filter((n): n is number => n !== null));
+  workload.set(player.id, { usage, exits });
   const currentUsage = average(
     currentRows
       .map((row) => opportunity(player.position, row.stats ?? {}))
@@ -660,10 +669,27 @@ for (const candidate of candidates) {
   if (expected !== null && expected >= 0)
     expectedByPlayer.set(candidate.player.id, expected);
 }
+type PreviousPrice = { player_id: string; salary: number; pricing_detail: unknown };
+const previousPrices = new Map<string, PreviousPrice>();
+if (week > 1) {
+  const prior = await db.from('slates').select('id').eq('season', season)
+    .eq('week', week - 1).maybeSingle();
+  if (prior.error) throw prior.error;
+  if (prior.data) {
+    const id = prior.data.id;
+    const rows = await paged<PreviousPrice>((from, to) => db.from('weekly_player_salaries')
+      .select('player_id,salary,pricing_detail').eq('slate_id', id)
+      .order('player_id').range(from, to));
+    for (const row of rows) previousPrices.set(row.player_id, row);
+  }
+}
 const salaryInputs = new Map<string, {
   production: ReturnType<typeof salaryV2Production>;
   opponent: ReturnType<typeof salaryV2Opponent>;
   role: SalaryQbRole | null;
+  opportunityValue: number;
+  workloadValue: number;
+  promoted: boolean;
   rawValue: number;
   roleValue: number;
   value: number;
@@ -676,18 +702,37 @@ for (const candidate of candidates) {
   const games = position === 'DST'
     ? salaryHistory.teamGames.get(team) ?? []
     : salaryHistory.playerGames.get(playerIdentity(team, position, candidate.player.name)) ?? [];
+  const work = workload.get(candidate.player.id);
   const production = salaryV2Production({
     position, targetSeason: season, targetWeek: week,
     previousGames: games.filter((game) => game.season === season - 1),
-    currentGames: games.filter((game) => game.season === season && game.week < week),
+    currentGames: games.filter((game) => game.season === season && game.week < week && !work?.exits.has(game.week)),
   });
   const opponentTeam = candidate.game.home_team === team
     ? candidate.game.away_team : candidate.game.home_team;
   const samples = salaryHistory.opponentSamples(position, opponentTeam);
   const opponent = salaryV2Opponent({ position, ...samples });
-  const role = position === 'QB' ? qbRoles.get(candidate.player.id) ?? null : null;
-  const rawValue = production.production;
-  const roleValue = Math.max(0, rawValue) * (role?.adjustment ?? 1);
+  const role = qbRoles.get(candidate.player.id) ?? null;
+  const base = Math.max(0, production.production);
+  const promoted = role?.status === 'effective_starter' &&
+    role.depthIds.indexOf(role.effectiveStarterId ?? '') > 0;
+  // Translate touches and targets to point equivalents, with neutral missing data.
+  const rate = { QB: 0.48, RB: 0.8, WR: 1.7, TE: 1.5, DST: 0 }[position];
+  const opportunityValue = work?.usage == null || position === 'DST'
+    ? base : Math.min(35, work.usage * rate);
+  const starter = { QB: 16, RB: 12, WR: 10, TE: 8, DST: 0 }[position];
+  const workloadValue = role?.status === 'effective_starter'
+    ? Math.max(starter, opportunityValue, base)
+    : role?.status === 'verified_backup'
+      ? opportunityValue * role.adjustment : opportunityValue;
+  const rawValue = position === 'DST' ? base :
+    (production.effectiveWeek < 6 ? 0.65 * base :
+      0.05 * production.priorAnchorFppg +
+      0.35 * (production.recentAdjustedFppg ?? base) +
+      0.25 * (production.earlierCurrentFppg ?? base)) +
+      0.20 * opportunityValue + 0.15 * workloadValue;
+  const roleValue = Math.max(0, promoted ? Math.max(rawValue, starter) : rawValue) *
+    (position === 'QB' ? role?.adjustment ?? 1 : 1);
   const value = roleValue * (1 + opponent.opponentAdjustment);
   const fallbackReasons = [
     ...(production.previousSeasonGames === 0 ? ['no_prior_history'] : []),
@@ -707,6 +752,7 @@ for (const candidate of candidates) {
     Number(samples.priorOpponent.length === 0) +
     Number(samples.currentOpponent.length === 0);
   salaryInputs.set(candidate.player.id, {
+    opportunityValue, workloadValue, promoted,
     production, opponent, role, rawValue, roleValue, value,
     fallbackReasons, diagnostics,
   });
@@ -740,7 +786,25 @@ for (const candidate of candidates) {
     .filter((reason, index, reasons) => reasons.indexOf(reason) === index).sort();
   const p = input.production;
   const o = input.opponent;
+  const previous = previousPrices.get(candidate.player.id);
+  const detail = typeof previous?.pricing_detail === 'string'
+    ? JSON.parse(previous.pricing_detail) : previous?.pricing_detail;
+  const oldRole = detail?.salary?.role_status;
+  const newRole = input.role?.status;
+  const roleChanged = (oldRole === 'effective_starter' && newRole === 'verified_backup') ||
+    (newRole === 'effective_starter' && ['verified_backup', 'unavailable'].includes(oldRole)) ||
+    (input.promoted && oldRole !== 'effective_starter');
+  const finalSalary = previous && previous.salary > 0 && !roleChanged
+    ? Math.max(Math.ceil(previous.salary * 85 / 10000) * 100,
+        Math.min(Math.floor(previous.salary * 115 / 10000) * 100, salaryDetail.finalSalary))
+    : salaryDetail.finalSalary;
   const salaryAudit = {
+    previous_salary: previous?.salary ?? null,
+    role_change_exemption: roleChanged,
+    before_movement_limit: salaryDetail.finalSalary,
+    opportunity_value: input.opportunityValue,
+    workload_value: input.workloadValue,
+    excluded_injury_weeks: [...(workload.get(candidate.player.id)?.exits ?? [])],
     season, week, effective_week: p.effectiveWeek, source_cutoff: sourceCutoff,
     player_id: candidate.player.id, game_id: candidate.game.id,
     opponent_team_id: candidate.game.home_team === candidate.player.team_id
@@ -762,7 +826,10 @@ for (const candidate of candidates) {
     recent_upper_cap: p.recentUpperCap,
     earlier_current_games: p.earlierCurrentGames,
     earlier_current_fppg: p.earlierCurrentFppg,
-    weights: p.weights,
+    weights: candidate.player.position === 'DST' ? p.weights :
+      p.effectiveWeek >= 6 ? { prior: .05, recent: .35, earlier: .25, opportunity: .2, workload: .15 } :
+      { prior: .65 * p.weights.prior, recent: .65 * p.weights.recent,
+        earlier: .65 * p.weights.earlier, opportunity: .2, workload: .15 },
     opponent_prior_games: o.opponentPriorGames,
     opponent_current_games: o.opponentCurrentGames,
     opponent_prior_fp_allowed: o.opponentPriorFpAllowed,
@@ -771,7 +838,7 @@ for (const candidate of candidates) {
     league_current_fp_allowed: o.leagueCurrentFpAllowed,
     opponent_ratio: o.opponentRatio,
     opponent_adjustment: o.opponentAdjustment,
-    role_status: input.role?.status ?? (candidate.player.position === 'QB' ? 'unknown' : 'not_applicable'),
+    role_status: input.role?.status ?? (candidate.player.position !== 'DST' ? 'unknown' : 'not_applicable'),
     role_adjustment: input.role?.adjustment ?? 1,
     role_source: input.role?.source ?? null,
     role_captured_at: input.role?.capturedAt ?? null,
@@ -789,13 +856,13 @@ for (const candidate of candidates) {
     mapped_salary: salaryDetail.mappedSalary,
     slate_adjustment: salaryDetail.slateAdjustment,
     unrounded_salary: salaryDetail.unroundedSalary,
-    final_salary: salaryDetail.finalSalary,
+    final_salary: finalSalary,
     fallback_used: fallbackReasons.length > 0,
     fallback_reasons: fallbackReasons,
   };
   priced.push({
     ...candidate,
-    salary: salaryDetail.finalSalary,
+    salary: finalSalary,
     expected: Math.round(expected * 100) / 100,
     salaryAudit,
     historicalPpg:
@@ -942,62 +1009,10 @@ console.log(
 );
 if (!publish)
   return { published: false, slateId: null, players: priced.length };
-if (existingSlateResult.data && !refreshExisting)
+if (existingSlateResult.data)
   throw new Error(
     `Week ${week} already has slate ${existingSlateResult.data.id}; salaries are immutable after publication`,
   );
-
-if (existingSlateResult.data && refreshExisting) {
-  const existing = existingSlateResult.data;
-  if (existing.status !== 'upcoming' || Date.parse(existing.lock_at) <= Date.now())
-    throw new Error('Existing slate is locked and cannot be refreshed');
-  const [{ data: salaryRows, error: salaryError }, { data: gameRows, error: gameError }] =
-    await Promise.all([
-      db
-        .from('weekly_player_salaries')
-        .select('player_id,game_id')
-        .eq('slate_id', existing.id),
-      db
-        .from('games')
-        .select('id,schedule_game_id')
-        .eq('slate_id', existing.id),
-    ]);
-  if (salaryError) throw salaryError;
-  if (gameError) throw gameError;
-  const existingPlayers = new Set(
-    (salaryRows ?? []).map((row) => row.player_id as string),
-  );
-  const gameIds = new Map(
-    (gameRows ?? []).map((row) => [row.schedule_game_id as string, row.id as string]),
-  );
-  const refreshRows = priced
-    .filter((item) => existingPlayers.has(item.player.id))
-    .map((item) => ({
-      slate_id: existing.id,
-      player_id: item.player.id,
-      game_id: gameIds.get(item.game.id) ?? item.game.id,
-      salary: item.salary,
-      source: SALARY_MODEL_VERSION,
-      expected_fantasy_points: item.expected,
-      pricing_detail: pricingDetail(item),
-    }));
-  if (!refreshRows.length) throw new Error('Existing slate has no matching salary rows');
-  for (let index = 0; index < refreshRows.length; index += 200) {
-    const { error } = await db
-      .from('weekly_player_salaries')
-      .upsert(refreshRows.slice(index, index + 200), {
-        onConflict: 'slate_id,player_id',
-      });
-    if (error) throw error;
-  }
-  console.log(`Refreshed slate ${existing.id} with ${refreshRows.length} salaries`);
-  return {
-    published: true,
-    slateId: String(existing.id),
-    players: refreshRows.length,
-    refreshed: true,
-  };
-}
 
 const teams = (teamsResult.data ?? []) as TeamRow[];
 const providerTeamRows = (providerTeamsResult.data ?? []) as ProviderTeamRow[];
