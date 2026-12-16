@@ -53,5 +53,6 @@ export function composeContestResponse(
     scores: live.scores,
     events: live.events,
     availability: stable.eligibility,
+    ...(live.championshipSprint ? { championshipSprint: live.championshipSprint } : {}),
   };
 }

@@ -1,3 +1,6 @@
+import { sprintRules } from "./championship-sprint.mjs";
+import { persistRanking, refreshSprintFinals } from "./live-scoring.mjs";
+
 export async function manageLeague(request,db,user,league) {
   const reply=(value,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
   if(request.method!=="POST") return reply({error:"Method not allowed."},405);
@@ -15,11 +18,12 @@ export async function manageLeague(request,db,user,league) {
   if(input.action!=="adjust"&&input.action!=="recalculate") return reply({error:"Unknown commissioner action."},400);
   const slate=input.slateId;
   if(typeof slate!=="string") return reply({error:"Choose a slate."},400);
-  const dist=await db.prepare(`SELECT d.finalized_at,d.participant_count FROM weekly_point_distributions d
+  const dist=await db.prepare(`SELECT d.finalized_at,d.participant_count,s.season,s.week FROM weekly_point_distributions d
     JOIN slates s ON s.id=d.slate_id WHERE d.league_id=? AND d.slate_id=? AND s.status IN ('live','final')`)
     .bind(league.id,slate).first();
   if(!dist) return reply({error:"No contest results for this week."},404);
   const commands=[];
+  const sprint=sprintRules(dist);
   if(input.action==="adjust") {
     if(!dist.finalized_at) return reply({error:"Only finalized weeks can be corrected."},409);
     const reason=typeof input.reason==="string"?input.reason.trim():"";
@@ -37,6 +41,23 @@ export async function manageLeague(request,db,user,league) {
       VALUES (?,?,?,?,?,?) ON CONFLICT(league_id,slate_id,user_id) DO UPDATE SET
         delta=excluded.delta,reason=excluded.reason,actor_id=excluded.actor_id,updated_at=CURRENT_TIMESTAMP`)
       .bind(league.id,slate,input.memberId,input.delta,reason,user.id));
+  }
+  if (sprint) {
+    try {
+      if (input.action==="recalculate" && dist.finalized_at && !await refreshSprintFinals(db,slate)) {
+        return reply({error:"Final NFL stats are temporarily unavailable. Try again shortly."},503);
+      }
+      const override=input.action==="adjust"?{user_id:input.memberId,delta:input.delta}:undefined;
+      const results=await persistRanking(db,league.id,slate,Boolean(dist.finalized_at),{
+        rules:sprint,actorId:user.id,override,before:commands,
+      });
+      return reply(results?.map(({id,score,rank,points,tied})=>({id,score,rank,points,tied}))??[]);
+    } catch (error) {
+      if (String(error?.message).includes("podium_lineup_write_allowed")) {
+        return reply({error:"Scores changed while recalculating. Try again."},409);
+      }
+      throw error;
+    }
   }
   commands.push(db.prepare("UPDATE slates SET stats_version=stats_version+1 WHERE id=?").bind(slate));
   commands.push(db.prepare("DELETE FROM weekly_results WHERE league_id=? AND slate_id=?").bind(league.id,slate));

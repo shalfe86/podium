@@ -1,3 +1,4 @@
+import type { ChampionshipSprint } from './championship-sprint';
 import type {
   ContestContext, ContestLiveEvent, ContestPlayerEligibility,
   ContestPointDistribution, ContestResult, CurrentPlayerAvailability,
@@ -21,6 +22,7 @@ export interface ContestStableData {
 
 /** Mutable contest facts. Lineup identities are already server-redacted. */
 export interface ContestLiveState {
+  championshipSprint?: ChampionshipSprint;
   context: ContestReadScope;
   games: LiveContestGame[];
   lineups: SavedLineup[] | null;

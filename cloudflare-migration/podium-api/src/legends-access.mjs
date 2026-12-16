@@ -6,7 +6,7 @@ import { ROSTER, submitLineup } from "./index.mjs";
 import { publishNextCloudflareSlate } from "./publish.mjs";
 import { ingestCompletedGames } from "./history.mjs";
 import { fantasyScore } from "../../../lib/domain/scoring.ts";
-import { providerFor, syncLegends } from "./live-scoring.mjs";
+import { providerFor, refreshSprintFinals, syncLegends } from "./live-scoring.mjs";
 import { refreshLegendsAvailability } from "./availability.mjs";
 import { originalUi } from "./original-ui.mjs";
 
@@ -117,6 +117,10 @@ export default {
     if (event.cron === "7,22,37,52 * * * *") {
       ctx.waitUntil(publishNextCloudflareSlate(env.PODIUM_DB,leagueId));
       if (event.scheduledTime && new Date(event.scheduledTime).getUTCMinutes() === 7) {
+        ctx.waitUntil(refreshSprintFinals(env.PODIUM_DB).catch((error) => {
+          console.error("podium_sprint_correction_failed", String(error));
+          throw error;
+        }));
         ctx.waitUntil(env.PODIUM_DB.prepare(
           "DELETE FROM podium_auth_rate_limits WHERE key GLOB 'podium-recovery-email:*' AND lastRequest < ?"
         ).bind(Date.now() - 86400000).run());
