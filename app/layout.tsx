@@ -59,7 +59,19 @@ export default function RootLayout({
         )}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(!sessionStorage.getItem('podium:launch-intro:v1')){document.documentElement.dataset.podiumIntro='pending';}}catch(e){}`,
+            __html: `
+              (() => {
+                const options = { capture: true, passive: false };
+                const preventPinch = event => {
+                  if (event.cancelable && (!event.touches || event.touches.length > 1)) {
+                    event.preventDefault();
+                  }
+                };
+                for (const type of ['gesturestart', 'gesturechange', 'touchstart', 'touchmove']) {
+                  document.addEventListener(type, preventPinch, options);
+                }
+              })();
+              try{if(!sessionStorage.getItem('podium:launch-intro:v1')){document.documentElement.dataset.podiumIntro='pending';}}catch(e){}`,
           }}
         />
         <link
