@@ -22,15 +22,14 @@ function PlayerImage({ player }: { player: Leader }) {
         referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
-export function SprintPanel({ sprint, standings, standingsHref, projectedRank, lineupOnly, showLeaderboard }: {
+export function SprintPanel({ sprint, viewer, standingsHref, projectedRank, lineupOnly, showLeaderboard }: {
   sprint: ChampionshipSprint;
-  standings: { viewer: Standing | undefined; above: Standing | undefined };
+  viewer: Standing | undefined;
   standingsHref: string;
   projectedRank: number | null;
   lineupOnly: boolean;
   showLeaderboard: boolean;
 }) {
-  const { viewer, above } = standings;
   const { breakdown } = sprint;
   const projected = sprint.status === 'projected';
   const previous = useRef<{ sprint: ChampionshipSprint; rank: number | null } | null>(null);
@@ -73,12 +72,12 @@ export function SprintPanel({ sprint, standings, standingsHref, projectedRank, l
         <Trophy size={20} aria-hidden="true" />
         <div>
           <h2>Final Sprint</h2>
-          <p>Week {sprint.week} · {sprint.weeksAfter ? `${sprint.weeksAfter} ${sprint.weeksAfter === 1 ? 'week' : 'weeks'} after this` : 'Final week'}</p>
+          <p>Week {sprint.week} of 18</p>
         </div>
         <strong className={styles.multiplier}>{sprint.multiplier}× <span>placement</span></strong>
       </div>
       {sprint.status !== 'final' && (
-        <p className={styles.note}>Weeks 15–18 are the Final Sprint. It’s still anyone’s game.</p>
+        <p className={styles.note}>Weeks 15–18 · It’s still anyone’s game.</p>
       )}
       {lineupOnly ? (
         <p className={styles.note}>
@@ -88,9 +87,8 @@ export function SprintPanel({ sprint, standings, standingsHref, projectedRank, l
       ) : (
         <>
           <div className={styles.summary}>
-            <span><strong>+{sprint.maxBonus}</strong> bonus points available</span>
-            {viewer && <Link className={styles.standingsLink} href={standingsHref}><strong>#{viewer.rank} · {viewer.points} pts</strong> in league standings</Link>}
-            {above && viewer && <span><strong>{above.points - viewer.points + 1} pts</strong> to pass {above.name} on points</span>}
+            <span><strong>+{sprint.maxBonus}</strong> bonus pts available</span>
+            {viewer && <Link className={styles.standingsLink} href={standingsHref}><strong>#{viewer.rank} · {viewer.points} pts</strong> in standings</Link>}
             {projectedRank !== null && <span><strong>#{projectedRank}</strong> projected season rank</span>}
           </div>
           <output aria-atomic="true">

@@ -18,6 +18,8 @@ import { LeagueOverview } from '@/components/league/league-overview';
 import { LeaguePodium } from '@/components/league/league-podium';
 import destinationStyles from '@/components/league/league-destinations.module.css';
 import dialogStyles from '@/components/league/league-dialogs.module.css';
+import { sprintRules } from '@/lib/domain/scoring';
+import type { ChampionshipSprint } from '@/lib/contracts/championship-sprint';
 import { SprintPanel } from '@/components/league/championship-sprint';
 import { WeekResults } from '@/components/league/week-results';
 import { GameDayModeSelector } from '@/components/game-day/game-day-mode-selector';
@@ -588,12 +590,23 @@ function ConnectedLeagueView({
         b.fantasyPoints - a.fantasyPoints,
     )
     .map((standing, index) => ({ ...standing, rank: index + 1 }));
-  const sprint = contestResponse?.championshipSprint;
+  // Render the summary with the league. Only scoped live data can supply awards.
+  const rules = active && data && sprintRules({ season: data.league.current_season, week: active.week });
+  const sprint: ChampionshipSprint | undefined = liveResource.data?.championshipSprint ??
+    (rules && !liveResource.data && !contestError
+      ? { ...rules, status: 'waiting', breakdown: null, leaderboard: [] }
+      : undefined);
+  const easternDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York' });
+  const showGameChecks = gameDay && !finishedWeeks && active?.status !== 'final' && (
+    liveResource.data?.games.some(game => game.status === 'live' || game.status === 'halftime') ||
+    stableResource.data?.games.some(game => Number.isFinite(Date.parse(game.kickoff)) &&
+      easternDate.format(Date.parse(game.kickoff)) === easternDate.format(selectedDisplayTime))
+  );
   const viewerStandingIndex = seasonStandings.findIndex(standing => standing.id === data?.userId);
   const viewerStanding = seasonStandings[viewerStandingIndex];
   const sprintProjection = sprint?.status === 'projected' && sprint.breakdown && viewerStanding
     ? (() => {
-        const weekly = new Map(contestResponse?.results?.filter(result => result.provisional)
+        const weekly = new Map(liveResource.data?.results?.filter(result => result.provisional)
           .map(result => [result.userId, result]));
         const viewerPoints = viewerStanding.points + sprint.breakdown.total;
         const viewerFantasy = viewerStanding.fantasyPoints + Number(weekly.get(viewerStanding.id)?.fantasyScore ?? 0);
@@ -773,12 +786,9 @@ function ConnectedLeagueView({
               Showing the last available update. {leagueError || contestError}
             </FeedbackState>
           )}
-          {scoreboardError && <FeedbackState tone="warning">NFL scores may be behind. Automatic checks continue every minute.</FeedbackState>}
-          {!finishedWeeks && connection !== 'Connected' && (
-            <FeedbackState tone="warning">
-              {connection}. Scores may be behind; automatic checks continue every
-              minute.
-            </FeedbackState>
+          {scoreboardError && <FeedbackState tone="warning">NFL scores may be behind.</FeedbackState>}
+          {!finishedWeeks && connection.startsWith('Offline') && (
+            <FeedbackState tone="warning">{connection}</FeedbackState>
           )}
           {slate && !contest && !contestError && (
             <FeedbackState>
@@ -836,11 +846,11 @@ function ConnectedLeagueView({
         <SprintPanel
           key={slate}
           sprint={sprint}
-          standings={{ viewer: viewerStanding, above: seasonStandings[viewerStandingIndex - 1] }}
+          viewer={viewerStanding}
           standingsHref={leagueDestinationHref(leagueId, 'standings')}
           projectedRank={sprintProjection}
           lineupOnly={tab === 'lineup'}
-          showLeaderboard={tab === 'live' || tab === 'history'}
+          showLeaderboard={Boolean(liveResource.data) && (tab === 'live' || tab === 'history')}
         />
       )}
       {tab === 'lineup' &&
@@ -914,7 +924,7 @@ function ConnectedLeagueView({
           model={gameDayModel}
           showNflScoreboard={!ticker.visible || gameDayModel.historical || gameDayModel.phase === 'final'}
           live={liveResource.data}
-          connection={connection}
+          connection={showGameChecks ? connection : 'Connected'}
           refreshing={liveResource.refreshing}
           onLineup={() => setTab('lineup')}
           onResults={() => setTab('history')}

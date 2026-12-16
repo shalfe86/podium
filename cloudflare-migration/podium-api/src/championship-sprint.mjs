@@ -1,14 +1,6 @@
-import { fits, ROSTER } from "../../../lib/domain/scoring.ts";
+import { fits, ROSTER, sprintPositions as positions, perfectLineupPoints } from "../../../lib/domain/scoring.ts";
 
-const positions = [...new Set(ROSTER.filter((slot) => slot !== "FLEX"))];
-const finalWeek = 18;
-const perfectLineupPoints = 2;
-
-export function sprintRules({ season, week }) {
-  if (season !== 2026 || week < 15 || week > finalWeek) return null;
-  return { week, multiplier: week === finalWeek ? 3 : 2, weeksAfter: finalWeek - week,
-    positions, maxBonus: positions.length * 2 + perfectLineupPoints };
-}
+export { sprintRules } from "../../../lib/domain/scoring.ts";
 
 function validStarters(picks) {
   const byUser = Map.groupBy(picks, (pick) => pick.user_id);
