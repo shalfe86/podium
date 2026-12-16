@@ -1,16 +1,16 @@
 import type { Position } from './types';
 
-export const SALARY_MODEL_VERSION = 'podium_fantasy_salary_v2';
+export const SALARY_MODEL_VERSION = 'podium_fantasy_salary_v3';
 
 const salaryBands: Record<
   Position,
   { minimum: number; maximum: number; dollarsPerPoint: number }
 > = {
-  QB: { minimum: 4000, maximum: 8500, dollarsPerPoint: 180 },
-  RB: { minimum: 3000, maximum: 9500, dollarsPerPoint: 220 },
-  WR: { minimum: 3000, maximum: 9500, dollarsPerPoint: 220 },
-  TE: { minimum: 2500, maximum: 7500, dollarsPerPoint: 220 },
-  DST: { minimum: 2000, maximum: 5000, dollarsPerPoint: 240 },
+  QB: { minimum: 4000, maximum: 9500, dollarsPerPoint: 180 },
+  RB: { minimum: 3000, maximum: 10500, dollarsPerPoint: 220 },
+  WR: { minimum: 3000, maximum: 10500, dollarsPerPoint: 220 },
+  TE: { minimum: 2500, maximum: 8500, dollarsPerPoint: 220 },
+  DST: { minimum: 2000, maximum: 5500, dollarsPerPoint: 240 },
 };
 
 const salaryCurves: Record<Position, readonly { points: number; salary: number }[]> = {
@@ -435,11 +435,11 @@ const salaryV2Scales: Record<Position, number> = {
   QB: 6, RB: 6, WR: 6, TE: 5, DST: 3,
 };
 const salaryV2Curves: Record<Position, readonly (readonly [number, number])[]> = {
-  QB: [[12, 4000], [15, 5000], [19, 6200], [22, 7000], [25, 7800], [30, 8500]],
-  RB: [[4, 3000], [8, 4200], [10, 4800], [14, 6000], [17, 7000], [20, 7800], [24, 8800], [28, 9500]],
-  WR: [[5, 3000], [8, 4100], [12, 5400], [15, 6500], [18, 7600], [22, 8700], [28, 9500]],
-  TE: [[3, 2500], [6, 3500], [10, 4800], [14, 6100], [18, 7000], [22, 7500]],
-  DST: [[-2, 2000], [3, 2400], [5, 2900], [7, 3500], [9, 4100], [12, 4700], [16, 5000]],
+  QB: [[12, 4000], [15, 5000], [19, 6200], [22, 7000], [25, 7800], [30, 9500]],
+  RB: [[4, 3000], [8, 4200], [10, 4800], [14, 6000], [17, 7000], [20, 7800], [24, 8800], [28, 10500]],
+  WR: [[5, 3000], [8, 4100], [12, 5400], [15, 6500], [18, 7600], [22, 8700], [28, 10500]],
+  TE: [[3, 2500], [6, 3500], [10, 4800], [14, 6100], [18, 7000], [22, 8500]],
+  DST: [[-2, 2000], [3, 2400], [5, 2900], [7, 3500], [9, 4100], [12, 4700], [16, 5500]],
 };
 
 function salaryV2Average(values: readonly number[]) {
@@ -575,8 +575,8 @@ export function salaryV2Opponent(input: {
       (count + k)
     : priorRatio;
   const adjustment = input.position === 'DST'
-    ? salaryV2Clamp(0.35 * (ratio - 1), -0.1, 0.1)
-    : salaryV2Clamp(0.3 * (ratio - 1), -0.08, 0.08);
+    ? salaryV2Clamp(0.5 * (ratio - 1), -0.15, 0.15)
+    : salaryV2Clamp(0.45 * (ratio - 1), -0.12, 0.12);
   return {
     opponentPriorGames: input.priorOpponent.length,
     opponentCurrentGames: count,
@@ -637,8 +637,8 @@ export function salaryV2Price(input: {
   const band = salaryBands[input.position];
   const vorp = value - input.replacementLevel;
   const limit = Math.min(
-    0.03 * mappedSalary,
-    input.position === 'DST' ? 100 : 200,
+     (input.position === 'DST' ? 0.03 : 0.06) * mappedSalary,
+    input.position === 'DST' ? 100 : 400,
   );
   const slateAdjustment = limit * Math.tanh(vorp / salaryV2Scales[input.position]);
   const unroundedSalary = salaryV2Clamp(
@@ -652,7 +652,7 @@ export function salaryV2Price(input: {
     band.maximum,
   );
   return {
-    curveId: `${input.position.toLowerCase()}_v2`,
+    curveId: `${input.position.toLowerCase()}_v3`,
     mappedSalary,
     valueOverReplacement: vorp,
     slateAdjustment,
