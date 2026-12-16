@@ -28,6 +28,9 @@
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@shadcn/react": "0.3.0",

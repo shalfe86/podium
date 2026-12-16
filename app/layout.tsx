@@ -1,35 +1,16 @@
 import type { Metadata, Viewport } from 'next';
-import {
-  Barlow_Condensed,
-  JetBrains_Mono,
-  Plus_Jakarta_Sans,
-} from 'next/font/google';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-800.css';
+import '@fontsource/barlow-condensed/latin-700-italic.css';
+import '@fontsource/barlow-condensed/latin-800-italic.css';
+import '@fontsource/jetbrains-mono/latin-700.css';
+import '@fontsource/plus-jakarta-sans/latin-400.css';
+import '@fontsource/plus-jakarta-sans/latin-600.css';
+import '@fontsource/plus-jakarta-sans/latin-700.css';
 import { MotionProvider } from '@/components/motion/motion-provider';
 import { PodiumLaunchIntro } from '@/components/intro/podium-launch-intro';
 import { getAppIconSet } from '@/lib/config/app-icon';
 import './globals.css';
-
-const fontDisplay = Barlow_Condensed({
-  subsets: ['latin'],
-  weight: ['700', '800'],
-  style: ['normal', 'italic'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const fontSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '600', '700'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const fontMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['700'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 export const viewport: Viewport = {
   themeColor: '#07080c',
@@ -67,7 +48,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${fontDisplay.variable} ${fontSans.variable} ${fontMono.variable}`}
+      className="dark"
     >
       <head>
         <script

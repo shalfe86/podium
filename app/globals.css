@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 @custom-variant dark (&:is(.dark *));
 :root {
+  --font-display: 'Barlow Condensed';
+  --font-sans: 'Plus Jakarta Sans';
+  --font-mono: 'JetBrains Mono';
   --background: #07080c;
   --foreground: #f6f5f0;
   --card: #0e1118;

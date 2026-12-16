@@ -97,6 +97,7 @@ export default function Auth() {
         </div>
 
         <FlipCard3D
+          enableTilt={false}
           flipped={flipped}
           front={
             <section className={styles.cardShell} aria-label="Sign in to Podium">
