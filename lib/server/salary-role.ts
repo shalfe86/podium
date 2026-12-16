@@ -77,7 +77,7 @@ function availabilityState(snapshot: Availability | undefined) {
   return 'unknown';
 }
 
-/** Salary-only ESPN QB role verification; every provider failure is local to its team. */
+/** Salary-only ESPN offensive role verification; every provider failure is local to its team. */
 export async function loadSalaryQbRoles(input: {
   season: number;
   sourceCutoff: string;
@@ -85,7 +85,7 @@ export async function loadSalaryQbRoles(input: {
   providerTeams: readonly ProviderTeam[];
   availability: readonly Availability[];
 }) {
-  const qbs = input.players.filter((player) => player.position === 'QB');
+  const qbs = input.players.filter((player) => player.position !== 'DST');
   const byTeam = new Map<string, QbPlayer[]>();
   for (const qb of qbs) {
     const team = canonicalTeamId(qb.team_id);
@@ -118,15 +118,14 @@ export async function loadSalaryQbRoles(input: {
           roles.set(member.id, unknown(source, 'missing_team_mapping'));
         return;
       }
-      let depthIds: string[];
+      let report: DepthChart;
       let capturedAt: string;
       try {
         const response = await fetch(source, {
           cache: 'no-store', signal: AbortSignal.timeout(20_000),
         });
         if (!response.ok) throw new Error(`http_${response.status}`);
-        depthIds = quarterbackDepthIds(await response.json() as DepthChart,
-          externalId, input.season);
+        report = await response.json() as DepthChart;
         capturedAt = new Date().toISOString();
       } catch (error) {
         const diagnostic = error instanceof Error ? error.message : 'depthchart_failed';
@@ -137,13 +136,34 @@ export async function loadSalaryQbRoles(input: {
       const memberByEspnId = new Map(members
         .filter((member) => member.provider_id)
         .map((member) => [member.provider_id!, member]));
+      for (const member of members) {
+      let depthIds: string[];
+      try {
+        if (member.position === 'QB') {
+          depthIds = quarterbackDepthIds(report, externalId, input.season);
+        } else {
+          if (report.status !== 'success' || report.season?.year !== input.season ||
+              report.season.type !== 2 || report.team?.id !== externalId) continue;
+          const lanes = (report.depthchart ?? []).flatMap(chart =>
+            Object.entries(chart.positions ?? {}).filter(([key, lane]) =>
+              (lane.position?.abbreviation ?? key).toUpperCase().replace(/\d+$/, '') === member.position)
+              .map(([, lane]) => (lane.athletes ?? []).map(a => String(a.id ?? ''))))
+            .filter(ids => ids.includes(member.provider_id ?? ''));
+          if (!lanes.length || lanes.some(ids => ids.join('|') !== lanes[0].join('|') ||
+              ids.some(id => !id) || new Set(ids).size !== ids.length)) continue;
+          depthIds = lanes[0];
+        }
+      } catch {
+        roles.set(member.id, unknown(source, 'invalid_depth'));
+        continue;
+      }
       const states = depthIds.map((id) =>
         availabilityState(latest.get(memberByEspnId.get(id)?.id ?? '')));
       const nonparticipatingIds = depthIds.filter((_, index) =>
         states[index] === 'nonparticipating');
       const starterIndex = states.findIndex((state) => state !== 'nonparticipating');
       const starterId = starterIndex < 0 ? null : depthIds[starterIndex];
-      for (const member of members) {
+      {
         const index = depthIds.indexOf(member.provider_id ?? '');
         const state = availabilityState(latest.get(member.id));
         const common = {
@@ -167,7 +187,7 @@ export async function loadSalaryQbRoles(input: {
           });
         } else if (index > starterIndex && states[starterIndex] === 'available') {
           roles.set(member.id, {
-            ...common, status: 'verified_backup', adjustment: 0.25,
+            ...common, status: 'verified_backup', adjustment: member.position === 'QB' ? 0.25 : 0.8,
             diagnostic: null,
           });
         } else {
@@ -176,6 +196,7 @@ export async function loadSalaryQbRoles(input: {
             diagnostic: 'role_unknown',
           });
         }
+      }
       }
     }));
   }
