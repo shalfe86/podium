@@ -15,13 +15,13 @@ function starters(user_id, fantasy_points = 10) {
     game_id:"game", kickoff, game_status:"live"}));
 }
 
-test("only configured weeks use the multipliers", () => {
+void test("only configured weeks use the multipliers", () => {
   assert.deepEqual([14,15,16,17,18,19].map(week=>sprintRules({season:2026,week})?.multiplier),[undefined,2,2,2,3,undefined]);
   assert.equal(sprintRules({season:2027,week:15}),null);
   assert.equal(rules.maxBonus,12);
 });
 
-test("shared winner, tied distinct players, FLEX, multiple hits, Perfect Lineup and points outside placement", () => {
+void test("shared winner, tied distinct players, FLEX, multiple hits, Perfect Lineup and points outside placement", () => {
   const a=starters("a"), b=starters("b",1), c=starters("c",1);
   b[0]={...a[0],user_id:"b"};
   c[0].fantasy_points=10;
@@ -48,7 +48,7 @@ test("shared winner, tied distinct players, FLEX, multiple hits, Perfect Lineup 
   assert.ok(!JSON.stringify(viewer).includes('"selectedBy"'));
 });
 
-test("projections ignore hidden, incomplete, duplicate, wrong-slot, and off-slate selections", () => {
+void test("projections ignore hidden, incomplete, duplicate, wrong-slot, and off-slate selections", () => {
   const reveal=Date.parse(kickoff);
   const valid = starters("valid",-3);
   const hidden = starters("hidden",80).map(pick=>({...pick,kickoff:"2026-12-20T21:25:00.000Z"}));
@@ -94,7 +94,7 @@ function database(sqlite) {
   };
 }
 
-test("D1 snapshots and standings converge after finalization, retries, and stat corrections", async (t) => {
+void test("D1 snapshots and standings converge after finalization, retries, and stat corrections", async (t) => {
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
   for (const prefix of ["0001","0002","0006","0008"]) {

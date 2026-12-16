@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import type { ChampionshipSprint } from '@/lib/contracts/championship-sprint';
 import styles from './championship-sprint.module.css';
 
@@ -17,7 +18,7 @@ function PlayerImage({ player }: { player: Leader }) {
     : team ? `https://a.espncdn.com/i/teamlogos/nfl/500/${team}.png` : null;
   return !image || failed
     ? <span className={styles.imageFallback} aria-hidden="true">{player.team}</span>
-    : <img className={styles.playerImage} src={image} alt="" width={36} height={36} loading="lazy"
+    : <Image className={styles.playerImage} src={image} alt="" width={36} height={36} loading="lazy" unoptimized
         referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
@@ -59,7 +60,10 @@ export function SprintPanel({ sprint, standings, standingsHref, projectedRank, l
     if (projectedRank !== null && prior.rank !== null && projectedRank < prior.rank) {
       changes.push(`Up to #${projectedRank} in projected league standings.`);
     }
-    if (changes.length) setUpdate(last => ({ id: last.id + 1, message: changes.join(' ') }));
+    if (changes.length) {
+      const frame = requestAnimationFrame(() => setUpdate(last => ({ id: last.id + 1, message: changes.join(' ') })));
+      return () => cancelAnimationFrame(frame);
+    }
   }, [sprint, breakdown, projected, projectedRank, lineupOnly]);
 
   const bonusCount = (list: string[]) => list.length ? `+${list.length} · ${list.join(', ')}` : '0';
@@ -86,9 +90,9 @@ export function SprintPanel({ sprint, standings, standingsHref, projectedRank, l
             {above && viewer && <span><strong>{above.points - viewer.points + 1} pts</strong> to pass {above.name} on points</span>}
             {projectedRank !== null && <span><strong>#{projectedRank}</strong> projected season rank</span>}
           </div>
-          <div role="status" aria-atomic="true">
-            {projected && update.message && <p key={update.id} className={styles.update}>{update.message}</p>}
-          </div>
+          <output aria-atomic="true">
+            {projected && update.message && <span key={update.id} className={styles.update}>{update.message}</span>}
+          </output>
           {breakdown && (
             <div className={styles.body}>
               <h3>{projected ? 'Your projected points' : 'Your final points'}</h3>
