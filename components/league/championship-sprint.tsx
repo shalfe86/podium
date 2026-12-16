@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Trophy } from 'lucide-react';
+import { ChevronDown, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { ChampionshipSprint } from '@/lib/contracts/championship-sprint';
@@ -79,12 +79,31 @@ export function SprintPanel({ sprint, viewer, standingsHref, projectedRank, line
       {sprint.status !== 'final' && (
         <p className={styles.note}>Weeks 15–18 · It’s still anyone’s game.</p>
       )}
-      {lineupOnly ? (
-        <p className={styles.note}>
-          Earn 1 point per position when you start a league leader, and 1 more if you’re the only member who started that player.
-          FLEX counts at the player’s listed position. Win all {sprint.positions.length} positions for a 2-point Perfect Lineup.
-        </p>
-      ) : (
+      <details className={styles.guide}>
+        <summary>How scoring works <ChevronDown size={18} aria-hidden="true" /></summary>
+        <div>
+          <h3>Weekly placement</h3>
+          <p>Double your usual placement points in Weeks 15–17 and triple them in Week 18. Only placement points multiply. Player fantasy scores and bonuses stay the same.</p>
+          <p className={styles.example}>If your finish normally earns 3 points, you get 6 in Weeks 15–17 or 9 in Week 18.</p>
+          <h3>Position leaders · +1 each</h3>
+          <p>Start the highest-scoring player at a position to earn 1 standings point. Only starters in valid lineups in your league that week count.</p>
+          <ul>
+            <li><b>QB</b> Quarterback</li>
+            <li><b>RB</b> Running back</li>
+            <li><b>WR</b> Wide receiver</li>
+            <li><b>TE</b> Tight end</li>
+            <li><b>D/ST</b> Defense &amp; special teams</li>
+          </ul>
+          <p className={styles.example}>Say your QB scores 24 and the other QBs started in your league score 21 and 18. You earn +1, even if an unpicked QB scores 35.</p>
+          <p>Everyone who starts the winner or a tied leader earns the point. Multiple slots still earn at most 1 leader point per position. FLEX counts at the player’s listed position.</p>
+          <h3>Lone Wolf · +1 each</h3>
+          <p>If you’re the only one who started that winning QB, you get another point. If two of you started him, you each get the leader point only. This applies once per position, even with tied leaders.</p>
+          <h3>Perfect Lineup · +2</h3>
+          <p>Earn all {sprint.positions.length} position leader points in one week for 2 more points. Shared wins count.</p>
+          <p className={styles.example}>Up to {sprint.maxBonus} bonus points each week · {sprint.positions.length} leaders + {sprint.positions.length} Lone Wolf + 2 for a Perfect Lineup. You can earn bonuses even with zero placement points.</p>
+        </div>
+      </details>
+      {!lineupOnly && (
         <>
           <div className={styles.summary}>
             <span><strong>+{sprint.maxBonus}</strong> bonus pts available</span>
