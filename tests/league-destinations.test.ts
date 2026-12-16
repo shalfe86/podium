@@ -48,6 +48,7 @@ function visit(node: ts.Node) {
 visit(source);
 const names = [
   'data',
+  'seasonStandings',
   'completedWeeks',
   'slate',
   'busy',
@@ -129,6 +130,7 @@ for (const [view, expression] of branches) {
       destinationStyles: new Proxy({}, { get: (_target, key) => String(key) }),
       dialogStyles: new Proxy({}, { get: (_target, key) => String(key) }),
       WeekResults: 'week-results',
+      LeaguePodium: 'league-podium',
       MemberAvatar: renderMemberAvatar,
       Dialog: 'dialog',
       DialogContent: 'popup',
@@ -214,10 +216,12 @@ function render(view: string, overrides: Record<string, unknown> = {}) {
       results,
       league: {
         name: 'League',
+        current_season: 2026,
         scoring_percentage: 0.5,
         maximum_scoring_positions: 3,
       },
     },
+    seasonStandings: [],
     completedWeeks: weeks,
     slate: 'old',
     leagueId: 'league',

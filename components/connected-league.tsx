@@ -585,8 +585,7 @@ function ConnectedLeagueView({
     .sort(
       (a, b) =>
         b.points - a.points ||
-        b.fantasyPoints - a.fantasyPoints ||
-        a.name.localeCompare(b.name),
+        b.fantasyPoints - a.fantasyPoints,
     )
     .map((standing, index) => ({ ...standing, rank: index + 1 }));
   const sprint = contestResponse?.championshipSprint;
