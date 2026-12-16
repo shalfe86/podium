@@ -243,3 +243,13 @@ export function rankEntries(
     ordered,
   );
 }
+
+export const sprintPositions = [...new Set(ROSTER.filter((slot) => slot !== "FLEX"))];
+const finalWeek = 18;
+export const perfectLineupPoints = 2;
+
+export function sprintRules({ season, week }: { season: number; week: number }) {
+  if (season !== 2026 || week < 15 || week > finalWeek) return null;
+  return { week, multiplier: week === finalWeek ? 3 : 2, weeksAfter: finalWeek - week,
+    positions: sprintPositions, maxBonus: sprintPositions.length * 2 + perfectLineupPoints };
+}
