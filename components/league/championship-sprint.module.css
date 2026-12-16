@@ -72,3 +72,34 @@
 .fantasy { margin-inline-start: auto; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .bonus, .empty { margin: .5rem 0 0; }
 .bonus { color: var(--podium-text-primary); font-weight: 650; }
+
+.guide { margin: 0 1rem; font-size: .84rem; line-height: 1.55; }
+.guide summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--podium-accent);
+  font-weight: 700;
+  list-style: none;
+}
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary:focus-visible { outline: 2px solid var(--podium-accent); outline-offset: -2px; }
+.guide[open] summary svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .guide summary svg { transition: transform .18s ease; }
+}
+.guide > div { padding: 0 0 .85rem; border-bottom: 1px solid var(--podium-divider); }
+.guide h3 { margin: 1rem 0 .25rem; font-size: 1.1rem; color: #f4cf72; }
+.guide h3:first-child { margin-top: .25rem; }
+.guide p { margin: 0 0 .6rem; color: var(--podium-text-primary); }
+.guide ul { margin: .65rem 0; padding: 0; list-style: none; }
+.guide li { display: grid; grid-template-columns: 3.4rem 1fr; padding: .18rem 0; }
+.guide b { color: #f4cf72; }
+.guide .example {
+  padding: .6rem .75rem;
+  border-left: 2px solid var(--podium-accent);
+  background: linear-gradient(100deg, #e5b84b12, transparent);
+  color: #efe3c7;
+}
