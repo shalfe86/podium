@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { resolveMotionStub } from './support/motion-stubs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -214,6 +215,8 @@ function presentation(path: string): Record<string, Component> {
         SheetTitle: (props: Record<string, unknown>) => jsx('h2', props),
         SheetDescription: (props: Record<string, unknown>) => jsx('p', props),
       };
+    const motionStub = resolveMotionStub(name, jsx);
+    if (motionStub !== undefined) return motionStub;
     throw new Error(`Unexpected presentation dependency: ${name}`);
   };
   runInNewContext(output, {

@@ -36,10 +36,16 @@
   font-size: var(--podium-type-navigation);
 }
 .budget {
-  padding: var(--podium-space-4);
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(229, 184, 75, 0.28);
   border-top: 2px solid var(--podium-accent);
-  border-bottom: 1px solid var(--podium-divider);
-  background: var(--podium-surface);
+  background:
+    radial-gradient(ellipse 80% 60% at 90% 0%, rgba(229, 184, 75, 0.14), transparent 65%),
+    linear-gradient(165deg, #161b26 0%, #0c0f16 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 36px -14px rgba(0, 0, 0, 0.82);
 }
 .budgetCaption {
   overflow-wrap: anywhere;
@@ -54,6 +60,34 @@
   color: var(--podium-text-primary);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.budgetGaugeTrack {
+  position: relative;
+  height: 6px;
+  width: 100%;
+  margin: 0 0 var(--podium-space-4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.budgetGaugeFill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: inherit;
+  transition: background 220ms ease, box-shadow 220ms ease;
+}
+.gaugeNormal {
+  background: linear-gradient(90deg, #b8841e, #e5b84b, #2ee585);
+  box-shadow: 0 0 12px rgba(229, 184, 75, 0.45);
+}
+.gaugeTight {
+  background: linear-gradient(90deg, #c98e2d, #edc47a);
+  box-shadow: 0 0 12px rgba(237, 196, 122, 0.45);
+}
+.gaugeDanger {
+  background: linear-gradient(90deg, #d9534f, #f58383);
+  box-shadow: 0 0 14px rgba(245, 131, 131, 0.55);
 }
 .budgetValues {
   display: grid;
@@ -121,16 +155,22 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--podium-divider);
+  display: grid;
+  gap: 8px;
 }
 .rosterRow {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) minmax(6rem, auto) 44px;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(6rem, auto) 44px;
   align-items: center;
-  column-gap: var(--podium-space-4);
-  min-height: 80px;
-  padding: var(--podium-space-2) var(--podium-space-3);
-  border-bottom: 1px solid var(--podium-divider);
+  column-gap: var(--podium-space-3);
+  min-height: 78px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid #242c3e;
+  background: linear-gradient(165deg, #141923 0%, #0d1017 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 20px -10px rgba(0, 0, 0, 0.72);
 }
 .rosterLocked {
   border-left: 2px solid var(--podium-text-secondary);

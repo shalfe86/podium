@@ -1,10 +1,21 @@
+'use client';
+
+import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { GameSituation, LiveGameState } from '@/lib/contracts/game-center';
 import {
   downDistanceLabel,
   fieldPositionLabel,
   fieldPositionPercent,
 } from '@/lib/features/game-center/field-position';
+import { use3DCapability } from '@/components/motion/use-3d-capability';
+import { WebGLErrorBoundary } from '@/components/motion/webgl-error-boundary';
 import styles from './game-center.module.css';
+
+const FootballField3D = dynamic(
+  () => import('./football-field-3d').then((mod) => mod.FootballField3D),
+  { ssr: false },
+);
 
 export function FootballField({
   game,
@@ -13,6 +24,9 @@ export function FootballField({
   game: LiveGameState;
   situation: GameSituation | null;
 }) {
+  const { canRender3D } = use3DCapability();
+  const [prefer3D, setPrefer3D] = useState(true);
+  const show3D = canRender3D && prefer3D;
   const active = game.status === 'live';
   const percent = active
     ? fieldPositionPercent(situation?.position ?? null)
@@ -55,13 +69,44 @@ export function FootballField({
     >
       <div className={styles.fieldHeading}>
         <h2 id="field-situation-title">On the field</h2>
-        {possessing && (
-          <span className={styles.possession}>
-            {possessing.abbreviation} ball
-          </span>
-        )}
+        <div className={styles.fieldHeadingActions}>
+          {possessing && (
+            <span className={styles.possession}>
+              {possessing.abbreviation} ball
+            </span>
+          )}
+          {canRender3D && (
+            <button
+              type="button"
+              className={styles.fieldModeToggle}
+              onClick={() => setPrefer3D((v) => !v)}
+              aria-pressed={show3D}
+            >
+              {show3D ? '3D Broadcast' : '2D Schematic'}
+            </button>
+          )}
+        </div>
       </div>
       <div className={styles.fieldFrame}>
+        {show3D ? (
+          <div className={styles.field3DStage} aria-hidden="true">
+            <span className={styles.endZoneBadgeLeft}>
+              {game.home.abbreviation}
+            </span>
+            <span className={styles.endZoneBadgeRight}>
+              {game.away.abbreviation}
+            </span>
+            <WebGLErrorBoundary fallback={null}>
+              <FootballField3D
+                percent={percent}
+                direction={direction}
+                distance={situation?.distance ?? null}
+                redZone={Boolean(situation?.redZone)}
+                active={active}
+              />
+            </WebGLErrorBoundary>
+          </div>
+        ) : (
         <svg
           className={styles.field}
           viewBox="0 0 1200 380"
@@ -199,6 +244,7 @@ export function FootballField({
             </g>
           )}
         </svg>
+        )}
       </div>
       <div className={styles.situation}>
         <strong>

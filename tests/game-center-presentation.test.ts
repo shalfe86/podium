@@ -6,6 +6,7 @@ import ts from 'typescript';
 import type { GameCenterResponse } from '../lib/contracts/game-center';
 import type { GameCenterProps } from '../components/game-center/game-center';
 import * as positions from '../lib/features/game-center/field-position';
+import { resolveMotionStub } from './support/motion-stubs';
 
 type Element = {
   type: string | ((props: Record<string, unknown>) => unknown);
@@ -62,8 +63,12 @@ function compile<T>(name: string, require: (dependency: string) => unknown): T {
 const field = compile<{
   FootballField: (props: Record<string, unknown>) => unknown;
 }>('football-field', (dependency) => {
+  if (dependency === 'react')
+    return { useState: <T,>(initial: T) => [initial, () => {}] };
   if (dependency === 'react/jsx-runtime')
     return { jsx, jsxs: jsx, Fragment: 'fragment' };
+  const motionStub = resolveMotionStub(dependency, jsx);
+  if (motionStub !== undefined) return motionStub;
   if (dependency === '@/lib/features/game-center/field-position')
     return positions;
   if (dependency.endsWith('.module.css')) return css;

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { podiumRequest } from '@/lib/server/podium-cloudflare';
 import type { loadSchedule } from '@/lib/server/schedule-service';
+import { ScheduleBoard } from '@/components/schedule/schedule-board';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,51 +84,7 @@ export default async function SchedulePage({
         </form>
       </div>
       {schedule.games.length ? (
-        <section className="panel">
-          <div className="table-wrap">
-            <table className="standings-table">
-              <thead>
-                <tr>
-                  <th>WEEK</th>
-                  <th>DATE</th>
-                  <th>MATCHUP</th>
-                  <th>STATUS</th>
-                  <th>PODIUM</th>
-                </tr>
-              </thead>
-              <tbody>
-                {schedule.games.map((game) => (
-                  <tr key={game.id}>
-                    <td>{game.week}</td>
-                    <td>
-                      {new Date(game.kickoff).toLocaleString('en-US', {
-                        timeZone: 'America/New_York',
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        timeZoneName: 'short',
-                      })}
-                    </td>
-                    <td>
-                      {game.awayTeam.abbreviation} @{' '}
-                      {game.homeTeam.abbreviation}
-                    </td>
-                    <td>{game.status.replace('_', ' ')}</td>
-                    <td>
-                      {game.podiumEligible ? (
-                        <span className="pill">Eligible</span>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <ScheduleBoard games={schedule.games} leagueId={leagueId} />
       ) : (
         <section className="panel panel-heading">
           <div>

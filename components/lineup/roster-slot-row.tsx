@@ -1,3 +1,6 @@
+'use client';
+
+import { m } from 'motion/react';
 import { LockKeyhole, Plus, X } from 'lucide-react';
 import type { Game, Slot } from '@/lib/domain/types';
 import type { LineupPlayer } from '@/components/player-detail/player-profile-format';
@@ -41,7 +44,9 @@ export function RosterSlotRow({
   onDetails: (player: LineupPlayer) => void;
 }) {
   return (
-    <li
+    <m.li
+      layout="position"
+      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
       className={`${styles.rosterRow} ${locked ? styles.rosterLocked : ''} ${!player && !missingPlayer ? styles.rosterEmpty : ''}`}
     >
       <span className={styles.position}>
@@ -125,6 +130,6 @@ export function RosterSlotRow({
           <X size={18} aria-hidden="true" />
         </button>
       )}
-    </li>
+    </m.li>
   );
 }

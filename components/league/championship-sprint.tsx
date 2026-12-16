@@ -72,11 +72,14 @@ export function SprintPanel({ sprint, standings, standingsHref, projectedRank, l
       <div className={styles.banner}>
         <Trophy size={20} aria-hidden="true" />
         <div>
-          <h2>Championship Sprint</h2>
+          <h2>Final Sprint</h2>
           <p>Week {sprint.week} · {sprint.weeksAfter ? `${sprint.weeksAfter} ${sprint.weeksAfter === 1 ? 'week' : 'weeks'} after this` : 'Final week'}</p>
         </div>
         <strong className={styles.multiplier}>{sprint.multiplier}× <span>placement</span></strong>
       </div>
+      {sprint.status !== 'final' && (
+        <p className={styles.note}>Weeks 15–18 are the Final Sprint. It’s still anyone’s game.</p>
+      )}
       {lineupOnly ? (
         <p className={styles.note}>
           Earn 1 point per position when you start a league leader, and 1 more if you’re the only member who started that player.

@@ -12,11 +12,12 @@
   flex: 1 1 18rem;
 }
 .eyebrow {
-  margin-bottom: var(--podium-space-2);
-  color: var(--podium-text-secondary);
-  font-size: var(--podium-type-meta);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  margin-bottom: var(--podium-space-1);
+  color: var(--podium-accent);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -29,10 +30,12 @@
 .title {
   margin: 0;
   color: var(--podium-text-primary);
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
-  font-weight: 750;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2.1rem, 6vw, 3rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 .subtitle {

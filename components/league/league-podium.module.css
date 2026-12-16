@@ -1,246 +1,522 @@
-.stage {
+.arena {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  --sheen-x: 50%;
   position: relative;
   isolation: isolate;
-  list-style: none;
-  padding: 0;
-  width: min(100%, 820px);
-  height: 154px;
-  margin: var(--podium-space-3) auto var(--podium-space-2);
-}
-.stage::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 10px 10% 8px;
-  background: radial-gradient(ellipse at 50% 58%, #d8b36a17, transparent 67%);
-  pointer-events: none;
-}
-.stage::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  left: 8%;
-  right: 8%;
-  bottom: 0;
-  height: 8px;
-  border-radius: 50%;
-  background: #000b;
-  filter: blur(5px);
-}
-.place {
-  position: absolute;
-  bottom: 7px;
-  width: 31.5%;
-  height: 100px;
-  text-align: center;
-  --podium-front-top: #748493;
-  --podium-front-mid: #344454;
-  --podium-front-bottom: #101c2a;
-  --podium-top-highlight: #d0dce7;
-  --podium-top-shadow: #6e8193;
-  --podium-shell-edge: #a9c3d256;
-  --podium-top-edge: #e4f1fcad;
-  --podium-side-edge: #adc8db3b;
-}
-.place.place2 {
-  z-index: 2;
-  left: 4%;
-}
-.place.place1 {
-  z-index: 4;
-  left: 33.5%;
-  width: 33%;
-  height: 122px;
-  --podium-front-top: #b89a57;
-  --podium-front-mid: #5b4c32;
-  --podium-front-bottom: #171f2b;
-  --podium-top-highlight: #f5dfa3;
-  --podium-top-shadow: #b69757;
-  --podium-shell-edge: #e2c77d6c;
-  --podium-top-edge: #ffe8a9d9;
-  --podium-side-edge: #cfac6857;
-}
-.place.place3 {
-  z-index: 2;
-  right: 4%;
-  height: 90px;
-  --podium-front-top: #aa7c60;
-  --podium-front-mid: #594234;
-  --podium-front-bottom: #1d1d28;
-  --podium-top-highlight: #e7b693;
-  --podium-top-shadow: #9a6a4b;
-  --podium-shell-edge: #dcab8059;
-  --podium-top-edge: #f0c39ba6;
-  --podium-side-edge: #a2764f4f;
-}
-.geometry {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
   width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 5px 5px #0009);
+  padding: 22px 10px 26px;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(232, 182, 68, 0.24), transparent 68%),
+    radial-gradient(ellipse 70% 35% at 50% 96%, rgba(232, 182, 68, 0.22), transparent 66%),
+    linear-gradient(180deg, #090705 0%, #07080c 55%, #050508 100%);
+  border: 1px solid rgba(229, 184, 75, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 179, 0.18),
+    0 28px 60px -20px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  perspective: 1200px;
 }
-.place1 .geometry {
-  filter: drop-shadow(0 0 9px #c6a05621) drop-shadow(0 5px 6px #0009);
-}
-.front,
-.side {
-  stroke: var(--podium-shell-edge);
-  stroke-width: 0.65;
-  vector-effect: non-scaling-stroke;
-}
-.reflection {
-  opacity: 0.5;
-}
-.topEdge,
-.sideEdge {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-.topEdge {
-  stroke: var(--podium-top-edge);
-  stroke-width: 1;
-}
-.sideEdge {
-  stroke: var(--podium-side-edge);
-  stroke-width: 0.75;
-}
-.marker {
+
+/* Volumetric golden spotlight beams from top-center */
+.rays {
   position: absolute;
-  z-index: 6;
-  top: -19px;
-  left: 0;
-  right: 8%;
-  display: grid;
-  justify-items: center;
+  inset: -18% -20% 0;
+  z-index: 0;
+  background: conic-gradient(
+    from 152deg at 50% -6%,
+    transparent 0deg,
+    rgba(255, 214, 112, 0.14) 11deg,
+    transparent 21deg,
+    rgba(255, 224, 138, 0.24) 28deg,
+    rgba(255, 205, 92, 0.08) 35deg,
+    transparent 44deg,
+    rgba(255, 214, 112, 0.14) 51deg,
+    transparent 60deg
+  );
+  filter: blur(10px);
   pointer-events: none;
 }
-.place1 .marker {
-  top: -28px;
-}
-.crown {
-  width: 14px;
-  height: 14px;
-  color: #ffda72;
-  fill: #cba854;
-  filter: drop-shadow(0 0 4px #ffc73849);
-}
-.rank {
-  color: #dbe9f8;
-  font-weight: 800;
-  font-size: 13px;
-  line-height: 16px;
-  text-shadow: 0 2px 5px #000;
-}
-.place1 .rank {
-  color: #ffdf91;
-  font-size: 14px;
-}
-.place3 .rank {
-  color: #f0bc94;
-}
-.identity {
+
+.centerGlow {
   position: absolute;
+  left: 50%;
+  top: 24%;
+  width: min(440px, 85%);
+  height: 62%;
+  transform: translateX(-50%);
+  z-index: 0;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    rgba(255, 206, 92, 0.26),
+    rgba(229, 184, 75, 0.06) 52%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+/* Floating metallic gold confetti */
+.confettiField {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.confetti {
+  position: absolute;
+  width: 11px;
+  height: 5px;
+  border-radius: 1px;
+  background: linear-gradient(135deg, #fff1b8, #d49b28 60%, #7d520a);
+  box-shadow: 0 0 8px rgba(255, 215, 110, 0.45);
+  opacity: 0.78;
+  animation: confettiFloat ease-in-out infinite alternate;
+}
+
+@keyframes confettiFloat {
+  0% {
+    translate: 0 0;
+    opacity: 0.55;
+  }
+  100% {
+    translate: 4px 12px;
+    opacity: 0.92;
+  }
+}
+
+/* Top Championship Laurel Crest Header */
+.crestHeader {
+  position: relative;
   z-index: 3;
-  top: 14px;
-  left: 5%;
-  right: 13%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 16px);
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.laurel {
+  width: clamp(36px, 9vw, 54px);
+  height: auto;
+  filter: drop-shadow(0 4px 12px rgba(229, 184, 75, 0.35));
+}
+
+.laurelRight {
+  transform: scaleX(-1);
+}
+
+.crestCopy {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+}
+
+.crestThe {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(0.85rem, 2.5vw, 1.1rem);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.22em;
+  color: #f8f3e3;
+  line-height: 1;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.crestTitle {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2.45rem, 9.5vw, 4rem);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.9;
+  letter-spacing: 0.03em;
+  padding-inline: 4px;
+  background: linear-gradient(
+    180deg,
+    #fff8d6 0%,
+    #ffe082 36%,
+    #dda12b 72%,
+    #9e6810 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(229, 168, 43, 0.38));
+}
+
+.crestSubtitle {
+  margin-top: 5px;
+  font-family: var(--font-sans), sans-serif;
+  font-size: clamp(0.66rem, 2.1vw, 0.82rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e6dfd0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+/* 3-Column 2 / 1 / 3 Podium Stage */
+.stage {
+  position: relative;
+  z-index: 3;
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  width: min(100%, 720px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(4px, 1.4vw, 12px);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  transform-style: preserve-3d;
+}
+
+/* Color & metallic shader variables per rank */
+.place2 {
+  z-index: 2;
+  --barrel-height: clamp(168px, 37vw, 224px);
+  --rim-bright: #f4f9ff;
+  --barrel-bg: linear-gradient(
+    90deg,
+    #141920 0%,
+    #4c5868 15%,
+    #d6e1ee 34%,
+    #ffffff 44%,
+    #9aa8ba 58%,
+    #3d4756 84%,
+    #11151c 100%
+  );
+  --num-gradient: linear-gradient(180deg, #ffffff 0%, #cfdbe8 55%, #7b8899 100%);
+  --plaque-border: #c5d3e3;
+  --plaque-glow: rgba(208, 224, 242, 0.32);
+  --accent-pts: #e4eef9;
+}
+
+.place1 {
+  z-index: 4;
+  --barrel-height: clamp(212px, 46vw, 286px);
+  --rim-bright: #fff3b8;
+  --barrel-bg: linear-gradient(
+    90deg,
+    #261803 0%,
+    #8c6114 15%,
+    #f6cf65 34%,
+    #fff4bd 46%,
+    #dba12c 60%,
+    #784f0c 85%,
+    #211402 100%
+  );
+  --num-gradient: linear-gradient(180deg, #fffdf0 0%, #ffe48f 52%, #b87e14 100%);
+  --plaque-border: #f5cd67;
+  --plaque-glow: rgba(245, 205, 103, 0.55);
+  --accent-pts: #ffe082;
+}
+
+.place3 {
+  z-index: 2;
+  --barrel-height: clamp(154px, 34vw, 206px);
+  --rim-bright: #ffd8bd;
+  --barrel-bg: linear-gradient(
+    90deg,
+    #1f0e06 0%,
+    #6e3b20 15%,
+    #e39f73 34%,
+    #ffe2cc 45%,
+    #b56c41 60%,
+    #572b14 85%,
+    #1a0b04 100%
+  );
+  --num-gradient: linear-gradient(180deg, #fff3e8 0%, #f0b48d 55%, #8c4d27 100%);
+  --plaque-border: #df9d72;
+  --plaque-glow: rgba(223, 157, 114, 0.36);
+  --accent-pts: #f6bfa0;
+}
+
+/* Metallic Football Player Bust Statue */
+.statueWrap {
+  position: relative;
+  z-index: 1;
+  width: 108%;
+  margin-bottom: -24%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transform: translateZ(10px);
+}
+
+.place1 .statueWrap {
+  width: 114%;
+  margin-bottom: -22%;
+}
+
+.neonCrown {
+  width: clamp(36px, 9vw, 56px);
+  height: auto;
+  margin-bottom: -6px;
+  filter:
+    drop-shadow(0 0 8px rgba(255, 218, 106, 0.95))
+    drop-shadow(0 0 20px rgba(229, 169, 34, 0.7));
+  animation: crownFloat 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes crownFloat {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-5px);
+  }
+}
+
+.bustImg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: contrast(1.06) saturate(1.08) drop-shadow(0 12px 20px rgba(0, 0, 0, 0.85));
+}
+
+/* Cylindrical Shield-Crest Pedestal */
+.pedestal {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: var(--barrel-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-style: preserve-3d;
+}
+
+.barrel {
+  position: relative;
+  width: 92%;
+  height: 100%;
+  background: var(--barrel-bg);
+  clip-path: polygon(
+    0% 13%,
+    25% 5.5%,
+    50% 1%,
+    75% 5.5%,
+    100% 13%,
+    100% 100%,
+    0% 100%
+  );
+  border-radius: 0 0 10px 10px;
+  box-shadow:
+    inset 0 -18px 28px rgba(0, 0, 0, 0.55),
+    0 20px 36px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Vertical specular core sheen on #1 gold barrel */
+.place1 .barrel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 38% 28% at var(--sheen-x) 94%,
+    rgba(255, 248, 200, 0.72),
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+.crestRimSvg {
+  width: 100%;
+  height: 15%;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.45));
+}
+
+/* Giant 3D Metallic Rank Number (1 / 2 / 3) */
+.rank {
+  margin-top: -4px;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2.25rem, 7.5vw, 3.6rem);
+  font-weight: 800;
+  line-height: 0.92;
+  background: var(--num-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55))
+    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+  user-select: none;
+}
+
+.place1 .rank {
+  font-size: clamp(2.65rem, 9vw, 4.25rem);
+}
+
+/* Beveled Obsidian & Metallic Nameplate Plaque */
+.plaque {
+  position: absolute;
+  top: 41%;
+  left: -2%;
+  right: -2%;
+  z-index: 5;
+  padding: clamp(7px, 1.8vw, 11px) clamp(5px, 1.5vw, 12px);
+  border-radius: 12px;
+  border: 1.5px solid var(--plaque-border);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.1), transparent 65%),
+    linear-gradient(180deg, #14171f 0%, #07080c 55%, #0d1016 100%);
+  box-shadow:
+    0 0 18px -2px var(--plaque-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 24px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  transform: translateZ(24px);
+}
+
+.place[data-viewer='true'] .plaque {
+  box-shadow:
+    0 0 22px rgba(245, 205, 103, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 12px 26px rgba(0, 0, 0, 0.92);
+}
+
+.nameRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   min-width: 0;
 }
-.place1 .identity {
-  top: 21px;
-  gap: 4px;
-}
+
 .avatar {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
   display: grid;
   place-items: center;
-  border: 1px solid #cfdeea;
   border-radius: 50%;
-  color: #f6faff;
-  background: linear-gradient(145deg, #31445a, #101b27);
-  font-size: 14px;
+  border: 1px solid var(--plaque-border);
+  background: #171c26;
+  color: #f6f5f0;
+  font-size: 10px;
   font-weight: 800;
-  box-shadow:
-    inset 0 1px 0 #fff4,
-    0 2px 5px #0008;
+  overflow: hidden;
 }
-.place1 .avatar {
-  width: 32px;
-  height: 32px;
-  border-color: #e6cb84;
-  background: linear-gradient(145deg, #53472d, #121d2b);
-  box-shadow:
-    inset 0 1px 0 #fff7,
-    0 0 10px #d6b46938,
-    0 3px 7px #0009;
-}
-.place3 .avatar {
-  border-color: #dba580;
-  background: linear-gradient(145deg, #513b2e, #1c1d29);
-}
-.place strong {
-  width: 100%;
-  font-size: 13px;
-  line-height: 16px;
+
+.memberName {
+  font-family: var(--font-sans), sans-serif;
+  font-size: clamp(0.75rem, 2.5vw, 0.98rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
 }
-.points {
-  font-size: 17px;
-  line-height: 19px;
+
+.you {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(229, 184, 75, 0.22);
+  border: 1px solid rgba(229, 184, 75, 0.6);
+  color: #ffe48f;
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.statsStack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+}
+
+.leaguePts {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(0.86rem, 2.8vw, 1.12rem);
   font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--accent-pts);
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 6px #000;
   white-space: nowrap;
 }
-.base {
+.leaguePts span {
+  font-size: 0.84em;
+  opacity: 0.92;
+}
+
+.fantasyPts {
+  font-family: var(--font-mono), monospace;
+  font-size: clamp(0.64rem, 2vw, 0.78rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #b9c2d2;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaguePts abbr,
+.fantasyPts abbr {
+  text-decoration: none;
+  font-size: 0.85em;
+  opacity: 0.9;
+}
+
+/* Stepped circular base beneath 1st place */
+.championBase {
   position: absolute;
-  z-index: 5;
-  left: 1%;
-  right: 1%;
-  bottom: 1px;
-  height: 7px;
-  border: 1px solid #6983994a;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #59728a 0 14%, #10243a 30%, #071321 100%);
+  bottom: -6px;
+  left: -8%;
+  right: -8%;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(
+    90deg,
+    #3d2805 0%,
+    #d69e2b 25%,
+    #fff4bd 50%,
+    #d69e2b 75%,
+    #3d2805 100%
+  );
+  border: 1px solid rgba(255, 240, 176, 0.65);
   box-shadow:
-    inset 0 1px 0 #b1d3f447,
-    0 4px 7px #0008;
+    0 4px 20px rgba(245, 200, 86, 0.6),
+    0 2px 8px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
 }
-.place[data-viewer='true'] .geometry {
-  filter: drop-shadow(0 0 5px #008cff82) drop-shadow(0 5px 6px #0009);
-}
-.you {
-  position: absolute;
-  top: 3px;
-  right: -3px;
-  color: #d9efff;
-  background: #082440;
-  border: 1px solid #50b9ff5c;
-  border-radius: 3px;
-  padding-inline: 3px;
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 650;
-}
+
 .empty {
   color: var(--podium-text-secondary);
   padding-block: var(--podium-space-3);
 }
-.points abbr {
-  font-size: 12px;
-  text-decoration: none;
-}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -248,61 +524,29 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-@media (min-width: 700px) {
-  .stage {
-    height: 232px;
-    margin-top: var(--podium-space-4);
-  }
-  .place {
-    height: 160px;
-  }
-  .place.place1 {
-    height: 185px;
-  }
-  .place.place3 {
-    height: 145px;
-  }
-  .marker {
-    top: -24px;
-  }
-  .place1 .marker {
-    top: -36px;
-  }
-  .crown {
-    width: 20px;
-    height: 20px;
-  }
-  .rank {
-    font-size: 15px;
-  }
-  .identity {
-    top: 25px;
-    gap: 8px;
-  }
-  .place1 .identity {
-    top: 33px;
-    gap: 9px;
+
+@media (max-width: 420px) {
+  .arena {
+    padding: 18px 6px 22px;
   }
   .avatar {
-    width: 38px;
-    height: 38px;
-    font-size: 18px;
+    display: none;
   }
-  .place1 .avatar {
-    width: 46px;
-    height: 46px;
+  .plaque {
+    top: 39%;
+    left: -1%;
+    right: -1%;
+    padding: 6px 4px;
   }
-  .place strong {
-    font-size: 16px;
-    line-height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti,
+  .neonCrown {
+    animation: none;
   }
-  .points {
-    font-size: 22px;
-    line-height: 26px;
-  }
-  .you {
-    top: 8px;
-    right: 12%;
-    font-size: 12px;
+  .stage {
+    transition: none;
+    transform: none;
   }
 }
