@@ -117,6 +117,7 @@ export function FlipCard3D({
         className={`${styles.face} ${styles.front}`}
         data-active={!isFlipped ? 'true' : 'false'}
         aria-hidden={isFlipped || undefined}
+        inert={isFlipped}
       >
         {frontContent}
       </div>
@@ -125,6 +126,7 @@ export function FlipCard3D({
           className={`${styles.face} ${styles.back}`}
           data-active={isFlipped ? 'true' : 'false'}
           aria-hidden={!isFlipped || undefined}
+          inert={!isFlipped}
         >
           {backContent}
         </div>

@@ -59,3 +59,17 @@
 .flipButton:active {
   transform: scale(0.94);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .flipInner,
+  .front,
+  .back {
+    transform: none !important;
+  }
+  .face[data-active='false'] {
+    visibility: hidden;
+  }
+  .flipButton {
+    transition: none;
+  }
+}
