@@ -1,4 +1,5 @@
 import { renderMemberAvatar } from './support/member-avatar-harness';
+import { resolveMotionStub } from './support/motion-stubs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -156,9 +157,13 @@ runInNewContext(
     module: podiumModule,
     exports: podiumModule.exports,
     require: (name: string) => {
+      if (name === 'react')
+        return { useState: <T,>(initial: T) => [initial, () => {}] };
       if (name === './member-avatar') return { MemberAvatar: renderMemberAvatar };
       if (name === 'react/jsx-runtime')
         return { jsx, jsxs: jsx, Fragment: 'fragment' };
+      const motionStub = resolveMotionStub(name, jsx);
+      if (motionStub !== undefined) return motionStub;
       if (name === 'lucide-react')
         return { Crown: (input: Element['props']) => jsx('svg', input) };
       if (name.endsWith('.module.css'))
@@ -195,6 +200,8 @@ runInNewContext(compiled, {
       };
     if (name === './member-avatar') return { MemberAvatar: renderMemberAvatar };
     if (name === './league-podium') return podiumModule.exports;
+    const motionStub = resolveMotionStub(name, jsx);
+    if (motionStub !== undefined) return motionStub;
     throw new Error(`Unexpected Overview dependency: ${name}`);
   },
 });
@@ -638,9 +645,9 @@ void test('Overview leads with the original 2/1/3 podium and keeps viewer contex
     ['place place2', 'place place1', 'place place3'],
   );
   assert.deepEqual(places.map(content), [
-    '2nd placeSSecond5 PPYou',
-    '1st placeFFirst8 PP',
-    '3rd placeTThird3 PP',
+    '2nd placeSSecondYou5 League Pts300.1 FPTS',
+    '1st placeFFirst8 League Pts444.5 FPTS',
+    '3rd placeTThird3 League Pts252.1 FPTS',
   ]);
   assert.equal(places[0].props['data-viewer'], 'true');
   assert.equal(places[1].props['data-viewer'], undefined);
@@ -673,14 +680,16 @@ void test('podium preserves authoritative rank assignments with equal points and
       )
       .map(content);
   assert.deepEqual(placeNames([tied[2], tied[0], tied[1]]), [
-    '2nd placeSSecond5 PP',
-    '1st placeFFirst5 PP',
-    '3rd placeTThird5 PP',
+    '2nd placeSSecond5 League Pts300.1 FPTS',
+    '1st placeFFirst5 League Pts300.1 FPTS',
+    '3rd placeTThird5 League Pts300.1 FPTS',
   ]);
-  assert.deepEqual(placeNames([tied[0]]), ['1st placeFFirst5 PP']);
+  assert.deepEqual(placeNames([tied[0]]), [
+    '1st placeFFirst5 League Pts300.1 FPTS',
+  ]);
   assert.deepEqual(placeNames([tied[0], tied[1]]), [
-    '2nd placeSSecond5 PP',
-    '1st placeFFirst5 PP',
+    '2nd placeSSecond5 League Pts300.1 FPTS',
+    '1st placeFFirst5 League Pts300.1 FPTS',
   ]);
   const empty = content(render({ standings: [] }));
   assert.ok(

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { m } from 'motion/react';
 import { PageHeader, type PageHeaderProps } from '@/components/ui/page-header';
 import type {
   LeagueNavigationItem,
@@ -87,11 +88,15 @@ export function LeagueShell({
           {feedback != null && (
             <div className={styles.feedback}>{feedback}</div>
           )}
-          <div
+          <m.div
+            key={active}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className={`${styles.featureContent} connected-page${pageClassName ? ` ${pageClassName}` : ''}`}
           >
             {children}
-          </div>
+          </m.div>
         </main>
       </div>
       <LeagueMobileNavigation {...navigation} />
