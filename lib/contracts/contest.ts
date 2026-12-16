@@ -1,3 +1,4 @@
+import type { ChampionshipSprint } from './championship-sprint';
 import type { AvailabilityStatus, GameStatus, Position, Stats } from '../domain/types';
 import type { SelectedContestContext, SlateId } from './league-context';
 
@@ -113,6 +114,7 @@ export interface ContestPlayerEligibility {
 }
 
 export interface ContestResponse {
+  championshipSprint?: ChampionshipSprint;
   context: ContestContext;
   players: PlayerSummary[];
   games: GameSummary[];

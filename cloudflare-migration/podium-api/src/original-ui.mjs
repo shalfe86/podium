@@ -2,6 +2,7 @@ import { canManagePasswordRecovery } from "./recovery-admin.mjs";
 import { manageLeague, joinLegends } from "./commissioner.mjs";
 import { profileRoute } from "./profile.mjs";
 import { loadCloudflareSchedule } from "./schedule.mjs";
+import { sprintRules, sprintForViewer } from "./championship-sprint.mjs";
 import { ROSTER, submitLineup } from "./index.mjs";
 import { resolveDashboardLandingSlate, resolveLeagueLandingSlate } from "../../../lib/features/leagues/period-selection.ts";
 import { redactLineups } from "../../../lib/server/lineup-privacy.ts";
@@ -176,7 +177,8 @@ async function contest(db, league, user, parameters) {
   const eligibilityRead = () => all(db.prepare("SELECT player_id,game_id,availability_status,available_for_game,catalog_snapshot_at,locked_at FROM slate_players WHERE slate_id=?").bind(slate.id))
     .then((rows)=>rows.map((row)=>({...row,available_for_game:Boolean(row.available_for_game)})));
   if(part==="stable") return json(mapContestStable({context,players:pool,availability:await eligibilityRead()}));
-  const [lineups, results, distributions, scores, events] = (await db.batch([
+  const rules = sprintRules(slate);
+  const [lineups, results, distributions, scores, events, sprint] = (await db.batch([
     db.prepare(`SELECT l.id,l.user_id,l.submitted_at,l.locked_at,
       (SELECT json_group_array(json_object('slot',p.slot,'player_id',p.player_id)) FROM (SELECT slot,player_id FROM lineup_players WHERE lineup_id=l.id ORDER BY slot) p) AS picks
       FROM lineups l WHERE league_id=? AND slate_id=?`).bind(league.id,slate.id),
@@ -184,15 +186,17 @@ async function contest(db, league, user, parameters) {
     db.prepare("SELECT participant_count,scoring_positions,scoring_percentage,maximum_scoring_positions FROM weekly_point_distributions WHERE league_id=? AND slate_id=?").bind(league.id,slate.id),
     db.prepare("SELECT p.player_id,p.fantasy_points,p.stats FROM player_game_stats p JOIN games g ON g.id=p.game_id WHERE g.slate_id=?").bind(slate.id),
     db.prepare("SELECT id,player_id,delta,stats_before,stats_after,created_at FROM live_events WHERE slate_id=? ORDER BY julianday(created_at) DESC,id DESC LIMIT 20").bind(slate.id),
+    ...(rules ? [db.prepare("SELECT snapshot FROM championship_sprint_results WHERE league_id=? AND slate_id=?").bind(league.id,slate.id)] : []),
   ])).map((r)=>r.results);
   const visibleLineups=redactLineups(lineups.map(({picks,...row})=>({...row,lineup_players:JSON.parse(picks)})),pool,user.id);
   const live={ context,visibleLineups,results:booleanResults(results),distribution:distributions[0]??null,
     scores:scores.map((row)=>({...row,stats:readObject(row.stats),games:{slate_id:slate.id}})),
     events:events.map((row)=>({...row,stats_before:readObject(row.stats_before),stats_after:readObject(row.stats_after)}))};
-  if(part==="live") return json(mapContestLive({...live,games:pool}));
+  const championshipSprint=rules ? sprintForViewer(rules,sprint?.[0] ? JSON.parse(sprint[0].snapshot) : null,user.id) : undefined;
+  if(part==="live") return json({...mapContestLive({...live,games:pool}),championshipSprint});
   const [availability, availabilityRows] = await Promise.all([eligibilityRead(),availabilityRead()]);
   const latestByPlayer=latest(availabilityRows);
-  return json(mapContestResponse({...live,availability,players:pool.map((row)=>({...row,current_availability:latestByPlayer.get(row.player_id)??null}))}));
+  return json({...mapContestResponse({...live,availability,players:pool.map((row)=>({...row,current_availability:latestByPlayer.get(row.player_id)??null}))}),championshipSprint});
 }
 
 async function gameCenterContext(db, scheduleGameId) {

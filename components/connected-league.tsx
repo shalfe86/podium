@@ -17,6 +17,7 @@ import { LeagueShell } from '@/components/league/league-shell';
 import { LeagueOverview } from '@/components/league/league-overview';
 import destinationStyles from '@/components/league/league-destinations.module.css';
 import dialogStyles from '@/components/league/league-dialogs.module.css';
+import { SprintPanel } from '@/components/league/championship-sprint';
 import { WeekResults } from '@/components/league/week-results';
 import { GameDayModeSelector } from '@/components/game-day/game-day-mode-selector';
 import { GameDay } from '@/components/game-day/game-day';
@@ -587,6 +588,25 @@ function ConnectedLeagueView({
         a.name.localeCompare(b.name),
     )
     .map((standing, index) => ({ ...standing, rank: index + 1 }));
+  const sprint = contestResponse?.championshipSprint;
+  const viewerStandingIndex = seasonStandings.findIndex(standing => standing.id === data?.userId);
+  const viewerStanding = seasonStandings[viewerStandingIndex];
+  const sprintProjection = sprint?.status === 'projected' && sprint.breakdown && viewerStanding
+    ? (() => {
+        const weekly = new Map(contestResponse?.results?.filter(result => result.provisional)
+          .map(result => [result.userId, result]));
+        const viewerPoints = viewerStanding.points + sprint.breakdown.total;
+        const viewerFantasy = viewerStanding.fantasyPoints + Number(weekly.get(viewerStanding.id)?.fantasyScore ?? 0);
+        return 1 + seasonStandings.filter(standing => {
+          const result = weekly.get(standing.id);
+          const points = standing.points + (result?.leaguePoints ?? 0);
+          const fantasy = standing.fantasyPoints + Number(result?.fantasyScore ?? 0);
+          return standing.id !== viewerStanding.id && (points > viewerPoints ||
+            (points === viewerPoints && (fantasy > viewerFantasy ||
+              (fantasy === viewerFantasy && standing.rank < viewerStanding.rank))));
+        }).length;
+      })()
+    : null;
   const currentWeekSubmissions = new Map(
     (data?.lineupStatuses ?? []).map((submission) => [
       submission.user_id,
@@ -810,6 +830,18 @@ function ConnectedLeagueView({
             <dd>{active ? phase : 'Preparing'}</dd>
           </div>
         </dl>
+      )}
+      {sprint && (['lineup', 'overview', 'live', 'standings'].includes(tab) ||
+        (tab === 'history' && historyDetailId === slate)) && (
+        <SprintPanel
+          key={slate}
+          sprint={sprint}
+          standings={{ viewer: viewerStanding, above: seasonStandings[viewerStandingIndex - 1] }}
+          standingsHref={leagueDestinationHref(leagueId, 'standings')}
+          projectedRank={sprintProjection}
+          lineupOnly={tab === 'lineup'}
+          showLeaderboard={tab === 'live' || tab === 'history'}
+        />
       )}
       {tab === 'lineup' &&
         (lineupModel && lineupModel.players.length ? (
