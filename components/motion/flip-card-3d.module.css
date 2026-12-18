@@ -7,6 +7,7 @@
   will-change: transform;
 }
 .flipInner {
+  position: relative;
   display: grid;
   transition: transform 440ms cubic-bezier(.22, 1, .36, 1);
   transform-style: preserve-3d;
@@ -25,6 +26,10 @@
   transform: rotateY(180deg);
 }
 .face[data-active='false'] {
+  /* Only the visible face should determine the card height. */
+  position: absolute;
+  inset: 0;
+  overflow: clip;
   pointer-events: none;
 }
 .flipButton {
