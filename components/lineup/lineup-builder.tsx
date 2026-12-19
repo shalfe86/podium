@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveAvailability } from '@/lib/domain/availability';
 import type { Player as LineupPlayer } from '@/lib/domain/types';
 import { lineupPlayersForEditing, type LineupViewModel } from '@/lib/features/lineup/lineup-view-model';
 import { insertPlayer, minimumCompletion } from '@/lib/features/lineup/lineup-editing';
@@ -124,9 +125,15 @@ export function Builder({
       ),
     [games],
   );
+  // Preserve the complete roster for saved picks and removals.
+  const selectablePlayers = useMemo(() => players.filter((player) => {
+    if (player.available === false || player.availabilityPracticeSquad) return false;
+    const status = player.availabilityStatus ?? player.status;
+    return resolveAvailability(status, player.availabilityRawStatus).tone !== 'out';
+  }), [players]);
   const eligible = useMemo(
     () =>
-      players.filter(
+      selectablePlayers.filter(
         (p) =>
           p.available !== false &&
           Number.isFinite(p.salary) &&
@@ -134,7 +141,7 @@ export function Builder({
           !lockedPlayerIds.has(p.id) &&
           eligibleGameIds.has(p.gameId),
       ),
-    [lockedPlayerIds, players, eligibleGameIds],
+    [lockedPlayerIds, selectablePlayers, eligibleGameIds],
   );
   const validation = validateLineup(ids, players, games);
   const eligibleIds = useMemo(
@@ -348,7 +355,7 @@ export function Builder({
           <LineupSummary {...summaryProps} />
         ) : (
           <PlayerBrowser
-            players={players}
+            players={selectablePlayers}
             games={games}
             season={season}
             salaryRemaining={salaryRemaining}
