@@ -1,6 +1,41 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 
+// Retry only idempotent reads. Never replay a lineup submission.
+async function readSnapshot(url: string, signal: AbortSignal) {
+  const unavailable = 'League data is temporarily unavailable. Please refresh again shortly.';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve,
+      (attempt === 1 ? 550 : 1700) + Math.random() * 400));
+    if (signal.aborted) return;
+    let response: Response;
+    let body: string;
+    try {
+      response = await fetch(url, { signal, cache: 'no-store', headers: { Accept: 'application/json' } });
+      body = await response.text();
+    } catch {
+      if (signal.aborted) return;
+      continue;
+    }
+    if (response.status === 401 || response.redirected)
+      throw new Error('Your session may have expired. Please sign in again.');
+    const transient = response.status >= 500 || response.status === 408;
+    if (transient && attempt < 2) continue;
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      if (response.ok || transient) continue;
+    }
+    if (response.status === 429)
+      throw new Error('Too many requests. Please wait a minute before refreshing.');
+    if (!response.ok)
+      throw new Error(typeof data?.error === 'string' ? data.error : unavailable);
+    if (data && typeof data === 'object') return data;
+  }
+  throw new Error(unavailable);
+}
+
 // Each resource shares its in-flight request. Its key and generation prevent a
 // late response from showing the previous week or overwriting a post-save refresh.
 export function useRefreshResource<T>(
@@ -42,13 +77,8 @@ export function useRefreshResource<T>(
       setRefreshing(true);
       const promise = (async () => {
         try {
-          const response = await fetch(url, {
-            signal: controller.signal,
-            cache: 'no-store',
-          });
-          const result = await response.json();
-          if (!response.ok)
-            throw new Error(result.error || 'Unable to refresh your league.');
+          const result = await readSnapshot(url, controller.signal);
+          if (controller.signal.aborted || version !== generation.current) return undefined;
           if (accept && !accept(result as T, url))
             throw new Error('Contest response does not match the requested league and slate.');
           if (!controller.signal.aborted && version === generation.current && scope.current === url) {
