@@ -126,11 +126,54 @@ export function Builder({
     [games],
   );
   // Preserve the complete roster for saved picks and removals.
-  const selectablePlayers = useMemo(() => players.filter((player) => {
+  type Depth = { team: string; year: number; order: string[][] };
+  const [depth, setDepth] = useState<Depth[] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/lineup-quarterbacks', { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) setDepth(Array.isArray(data) ? data : []);
+      } catch {
+        if (!controller.signal.aborted) setDepth([]);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 180000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, []);
+  const availablePlayers = useMemo(() => players.filter((player) => {
     if (player.available === false || player.availabilityPracticeSquad) return false;
     const status = player.availabilityStatus ?? player.status;
     return resolveAvailability(status, player.availabilityRawStatus).tone !== 'out';
   }), [players]);
+  const starters = useMemo(() => {
+    const result = new Set<string>();
+    const teamKey = (team: string) => team.toUpperCase().replace(/^WSH$/, 'WAS');
+    const nameKey = (name: string) => name.normalize('NFKD').toLowerCase()
+      .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/[^a-z]/g, '');
+    for (const row of depth ?? []) {
+      if (row.year !== Number(season)) continue;
+      const pool = players.filter(p => p.position === 'QB' && teamKey(p.team) === teamKey(row.team));
+      for (const names of row.order) {
+        const keys = names.map(nameKey);
+        const matches = pool.filter(p => keys.includes(nameKey(p.name)));
+        // An unmatched starter is not proof that his backup will play.
+        if (matches.length !== 1) break;
+        const qb = matches[0];
+        if (availablePlayers.includes(qb)) {
+          result.add(qb.id);
+          break;
+        }
+        if (resolveAvailability(qb.availabilityStatus ?? qb.status, qb.availabilityRawStatus).tone !== 'out') break;
+      }
+    }
+    return result;
+  }, [depth, season, players, availablePlayers]);
+  const selectablePlayers = useMemo(() => availablePlayers.filter(player =>
+    player.position !== 'QB' || starters.has(player.id)), [availablePlayers, starters]);
   const eligible = useMemo(
     () =>
       selectablePlayers.filter(
@@ -342,6 +385,10 @@ export function Builder({
           />
           {fullyLocked && demo && <p className={styles.dockHint}>Use Practice lineup to try a fresh demo roster.</p>}
         </>
+      )}
+      {view === 'players' && starters.size === 0 && (
+        <p role="status">{depth === null ? 'Loading starting quarterbacks…' :
+          'Starting quarterbacks could not be confirmed. Retrying automatically.'}</p>
       )}
       {view === 'players' && message && (
         <output className={messageError ? 'notice error' : 'notice'} aria-live={messageError ? 'assertive' : 'polite'}>
