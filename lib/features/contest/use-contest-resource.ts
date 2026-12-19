@@ -79,9 +79,12 @@ export function useContestResource(scope: ContestResourceScope, load: () => Prom
   const contestError = stableContestError || liveContestError || contestAvailabilityError;
   const contestRefreshing = stableContestRefreshing || liveContestRefreshing || contestAvailabilityRefreshing;
   // Explicit reconciliation still refreshes every part after mutations or retry.
-  const loadContest = useCallback((force = false) => Promise.all([
-    loadStableContest(force), loadLiveContest(force), loadContestAvailability(force), loadScoreboard(force),
-  ]), [loadStableContest, loadLiveContest, loadContestAvailability, loadScoreboard]);
+  const loadContest = useCallback(async (force = false) => {
+    // Prioritize the saved picks. Defer the ancillary reads until this pair settles.
+    const [stable, live] = await Promise.all([loadStableContest(force), loadLiveContest(force)]);
+    const [availability, games] = await Promise.all([loadContestAvailability(force), loadScoreboard(force)]);
+    return [stable, live, availability, games] as const;
+  }, [loadStableContest, loadLiveContest, loadContestAvailability, loadScoreboard]);
   const shouldRefreshAvailability = Boolean(contestUrl) && scope.stableIsFinal !== true;
   const [connection, setConnection] = useState('Checking every minute');
   useEffect(() => {
