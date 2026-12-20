@@ -844,7 +844,7 @@ function ConnectedLeagueView({
       {sprint && (['lineup', 'overview', 'live', 'standings'].includes(tab) ||
         (tab === 'history' && historyDetailId === slate)) && (
         <SprintPanel
-          key={slate}
+          key={`sprint-${slate}`}
           sprint={sprint}
           viewer={viewerStanding}
           standingsHref={leagueDestinationHref(leagueId, 'standings')}
@@ -856,7 +856,7 @@ function ConnectedLeagueView({
       {tab === 'lineup' &&
         (lineupModel && lineupModel.players.length ? (
           <Builder
-            key={slate}
+            key={`lineup-${slate}`}
             model={lineupModel}
             busy={busy}
             gameDayHref={`/leagues/${leagueId}?view=live`}
